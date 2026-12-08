@@ -63,8 +63,10 @@ mod util;
 pub mod watch;
 mod webview;
 
-#[cfg(any(windows, target_os = "macos"))]
+#[cfg(windows)]
 pub use collector::Collector;
+#[cfg(target_os = "macos")]
+pub use mac::Collector;
 pub use collector::{
     CollectorWith, GpuSource, HardwareSource, ProcessSource, Snapshot, SnapshotBuilder,
     SystemSource,
