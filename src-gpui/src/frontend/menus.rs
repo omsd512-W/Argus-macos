@@ -1759,7 +1759,7 @@ impl Desktop {
             )
             .icon("DumpIcon")
             .disabled(!identity_ready || kernel);
-            items.push(if argus_core::dump::holds_credentials(&primary.name) {
+            items.push(if holds_credentials(&primary.name) {
                 dump.disabled(true)
                     .detail(label("processes.menu.dumpCredentials"))
             } else {
@@ -2421,6 +2421,20 @@ fn window_actions(
         MenuItem::separator(),
         MenuItem::new(label("processes.window.close"), invoke(WindowAction::Close)),
     ]
+}
+
+/// Whether a process of this name may hold credentials, which a dump would
+/// carry. Dumps are a Windows feature; no name is refused for them here.
+fn holds_credentials(name: &str) -> bool {
+    #[cfg(windows)]
+    {
+        return argus_core::dump::holds_credentials(name);
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = name;
+        false
+    }
 }
 
 #[cfg(test)]

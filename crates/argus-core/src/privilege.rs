@@ -1,21 +1,27 @@
 //! Privilege state of the Argus process itself.
 
+#[cfg(windows)]
 use windows::Win32::Foundation::{HANDLE, LUID};
+#[cfg(windows)]
 use windows::Win32::Security::{
     AdjustTokenPrivileges, GetTokenInformation, LUID_AND_ATTRIBUTES, LookupPrivilegeValueW,
     SE_DEBUG_NAME, SE_PRIVILEGE_ENABLED, TOKEN_ADJUST_PRIVILEGES, TOKEN_ELEVATION,
     TOKEN_ELEVATION_TYPE, TOKEN_LINKED_TOKEN, TOKEN_PRIVILEGES, TOKEN_QUERY, TokenElevation,
     TokenElevationType, TokenElevationTypeFull, TokenLinkedToken,
 };
+#[cfg(windows)]
 use windows::Win32::System::Threading::{
     GetCurrentProcess, GetCurrentThread, HIGH_PRIORITY_CLASS, OpenProcessToken, SetPriorityClass,
     SetThreadPriority, THREAD_PRIORITY_BELOW_NORMAL,
 };
+#[cfg(windows)]
 use windows::core::PCWSTR;
 
+#[cfg(windows)]
 use crate::util::OwnedHandle;
 
 /// Whether this process runs with an elevated (administrator) token.
+#[cfg(windows)]
 pub fn is_elevated() -> bool {
     unsafe {
         let mut token = HANDLE::default();
@@ -43,6 +49,7 @@ pub fn is_elevated() -> bool {
 /// identification level, enough for `AccessCheck` but not to act as. `None`
 /// when the process is not elevated or has no linked token (UAC off, the
 /// built-in Administrator, another account's credentials).
+#[cfg(windows)]
 pub(crate) fn standard_token() -> Option<OwnedHandle> {
     unsafe {
         let mut token = HANDLE::default();
@@ -76,10 +83,12 @@ pub(crate) fn standard_token() -> Option<OwnedHandle> {
 
 /// Enables SeDebugPrivilege when the token holds it (i.e. when elevated), which
 /// lets us open nearly every process. Returns whether it is now enabled.
+#[cfg(windows)]
 pub fn enable_debug_privilege() -> bool {
     enable_privilege(SE_DEBUG_NAME)
 }
 
+#[cfg(windows)]
 fn enable_privilege(name: PCWSTR) -> bool {
     unsafe {
         let mut token = HANDLE::default();
@@ -113,6 +122,7 @@ fn enable_privilege(name: PCWSTR) -> bool {
 
 /// Runs Argus at high priority so it stays responsive when the machine is
 /// saturated — exactly when people reach for a task manager.
+#[cfg(windows)]
 pub fn raise_self_priority() {
     unsafe {
         let _ = SetPriorityClass(GetCurrentProcess(), HIGH_PRIORITY_CLASS);
@@ -123,8 +133,34 @@ pub fn raise_self_priority() {
 /// `HIGH_PRIORITY_CLASS` process (base priority 12 vs 13): it still preempts
 /// ordinary (`NORMAL` / `ABOVE_NORMAL`) processes under saturation, while
 /// yielding immediately to Argus's own interactive UI thread.
+#[cfg(windows)]
 pub fn lower_current_thread_priority() {
     unsafe {
         let _ = SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_BELOW_NORMAL);
     }
 }
+/// Whether this process runs as root. macOS has no elevated token: the
+/// effective user is either root or an ordinary account.
+#[cfg(not(windows))]
+pub fn is_elevated() -> bool {
+    unsafe extern "C" {
+        fn geteuid() -> u32;
+    }
+    unsafe { geteuid() == 0 }
+}
+
+/// There is no SeDebugPrivilege here; nothing is enabled.
+#[cfg(not(windows))]
+pub fn enable_debug_privilege() -> bool {
+    false
+}
+
+/// Running at a high priority is the scheduler's business on macOS; a task
+/// manager does not ask for it.
+#[cfg(not(windows))]
+pub fn raise_self_priority() {}
+
+/// The process keeps its ordinary priority on macOS, so its worker threads
+/// have nothing to step down from.
+#[cfg(not(windows))]
+pub fn lower_current_thread_priority() {}
