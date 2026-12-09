@@ -31,9 +31,14 @@ mod hotkey;
 mod installer;
 #[cfg(target_os = "windows")]
 mod instance;
+#[cfg(target_os = "macos")]
+#[path = "instance_macos.rs"]
+mod instance;
 #[cfg(target_os = "windows")]
 mod leftovers;
 mod logging;
+#[cfg(target_os = "macos")]
+mod macos_native;
 #[cfg(target_os = "windows")]
 mod memory_pressure;
 #[cfg(target_os = "macos")]
@@ -258,8 +263,6 @@ pub fn run() -> anyhow::Result<()> {
     if !restart::has_after_exit(&launch_args) && admin::route(&options.identifier, &launch_args) {
         return Ok(());
     }
-    // macOS runs one instance per launch; the platform's own activation
-    // brings a running application forward when it is opened again.
     #[cfg(windows)]
     let _owner = match instance::acquire(&options.identifier, &launch_args) {
         Ok(Some(owner)) => owner,
@@ -270,6 +273,19 @@ pub fn run() -> anyhow::Result<()> {
                 "single-instance startup failed: HRESULT={:#x}",
                 error.code().0
             ));
+        }
+    };
+    // LaunchServices forwards a second launch of the bundled application
+    // itself; the socket covers an executable started from a terminal, which
+    // would otherwise become a second process with its own window.
+    #[cfg(target_os = "macos")]
+    let owner = match instance::acquire(&options.identifier, &launch_args) {
+        Ok(Some(owner)) => Some(owner),
+        Ok(None) => return Ok(()),
+        Err(error) => {
+            argus_core::diagnostics::warn("single-instance startup", &error);
+            log::warn!("single-instance startup failed; starting anyway: {error}");
+            None
         }
     };
     catalog::register();
@@ -439,6 +455,10 @@ pub fn run() -> anyhow::Result<()> {
         updates,
     );
     let state = host.app();
+    #[cfg(target_os = "macos")]
+    if let Some(owner) = &owner {
+        owner.start(host.clone());
+    }
     if record_history {
         state.sampler.send(Control::SetHistoryOptions(
             history.clone(),

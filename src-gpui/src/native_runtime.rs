@@ -172,6 +172,10 @@ pub enum HostEvent {
     FilesDropped(Vec<String>),
     TaskManagerReady,
     WindowPicked(WindowPickOutcome),
+    /// The menu bar item or a second launch asked for the main window.
+    ShowMain,
+    /// A menu command asked for a page, such as Settings or About.
+    ShowPage(argus_view_logic::page::Page),
     /// A change `command` made in effect at once was not saved (saved off
     /// the interface thread, after the command answered).
     SettingsNotSaved {
@@ -210,6 +214,8 @@ impl HostEvent {
             Self::FilesDropped(_) => "argus-files-dropped",
             Self::TaskManagerReady => "argus-taskmgr-ready",
             Self::WindowPicked(_) => "argus-window-picked",
+            Self::ShowMain => "argus-show-main",
+            Self::ShowPage(_) => "argus-show-page",
             Self::SettingsNotSaved { .. } => "argus-settings-not-saved",
             Self::HistoryNotSaved(_) => "argus-history-not-saved",
             Self::HistorySavingChanged => "argus-history-saving-changed",
@@ -228,6 +234,7 @@ impl HostEvent {
                 | (Self::TaskbarAdjust, Self::TaskbarAdjust)
                 | (Self::HistoryNotSaved(_), Self::HistoryNotSaved(_))
                 | (Self::HistorySavingChanged, Self::HistorySavingChanged)
+                | (Self::ShowMain, Self::ShowMain)
         )
     }
 }
@@ -461,7 +468,12 @@ impl NativeWindow {
     pub fn is_visible(&self) -> Result<bool> {
         #[cfg(windows)]
         return Ok(unsafe { IsWindowVisible(self.hwnd()?).as_bool() });
-        #[cfg(not(windows))]
+        #[cfg(target_os = "macos")]
+        {
+            self.hwnd()?;
+            Ok(crate::macos_native::main_window_state().0)
+        }
+        #[cfg(not(any(windows, target_os = "macos")))]
         {
             self.hwnd()?;
             Ok(true)
@@ -470,9 +482,12 @@ impl NativeWindow {
     pub fn is_minimized(&self) -> Result<bool> {
         #[cfg(windows)]
         return Ok(unsafe { IsIconic(self.hwnd()?).as_bool() });
-        // GPUI's zoom state is not read here: the interface treats the window
-        // as restored.
-        #[cfg(not(windows))]
+        #[cfg(target_os = "macos")]
+        {
+            self.hwnd()?;
+            Ok(crate::macos_native::main_window_state().1)
+        }
+        #[cfg(not(any(windows, target_os = "macos")))]
         Ok(false)
     }
 

@@ -246,6 +246,17 @@ impl Desktop {
         }
     }
 
+    /// Brings the main window forward for the menu bar item, the Dock icon,
+    /// a menu command or a second launch. The window may be hidden behind
+    /// the application, miniaturized or ordered out.
+    fn show_main(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        #[cfg(target_os = "macos")]
+        crate::macos_native::show_main_window();
+        cx.activate(true);
+        window.activate_window();
+        cx.notify();
+    }
+
     fn complete_reply(
         &mut self,
         id: u64,
@@ -461,6 +472,8 @@ impl Desktop {
                 HostEvent::LanguageChanged => {
                     changed = true;
                     self.restyle_monitors(cx);
+                    #[cfg(target_os = "macos")]
+                    crate::platform::rebuild_app_menu(cx);
                 }
                 HostEvent::Blur => {
                     self.set_control_paused(false, window, cx);
@@ -501,6 +514,12 @@ impl Desktop {
                 HostEvent::WindowPicked(outcome) => {
                     changed = true;
                     self.window_picked(&outcome, window, cx);
+                }
+                HostEvent::ShowMain => self.show_main(window, cx),
+                HostEvent::ShowPage(page) => {
+                    changed = true;
+                    self.show_main(window, cx);
+                    self.act(FrontendAction::Page(page), window, cx);
                 }
                 HostEvent::TestControl(value) => self.test_control(&value, window, cx),
                 HostEvent::SettingsNotSaved { command, error } => {
