@@ -13,8 +13,15 @@
 use std::io::{Read, Write};
 use std::os::unix::net::{UnixListener, UnixStream};
 use std::path::PathBuf;
+use std::time::Duration;
 
 use crate::native_runtime::Host;
+
+/// How long a launch may take to say what it was given: it says so at once.
+/// The others wait meanwhile, and one that says nothing is no launch.
+const PATIENCE: Duration = Duration::from_secs(1);
+/// More than any launch has to say.
+const LONGEST: u64 = 1 << 20;
 
 /// Keeps the listening socket alive for as long as the application runs and
 /// removes it on exit.
@@ -73,22 +80,27 @@ impl Owner {
             return;
         };
         std::thread::spawn(move || {
-            for stream in listener.incoming() {
-                let Ok(mut stream) = stream else {
-                    continue;
-                };
-                let mut payload = String::new();
-                if stream.read_to_string(&mut payload).is_err() || payload.is_empty() {
-                    continue;
-                }
-                let hidden = serde_json::from_str::<Vec<String>>(payload.trim())
-                    .is_ok_and(|args| args.iter().any(|arg| arg == "--hidden"));
-                if !hidden {
+            for stream in listener.incoming().flatten() {
+                if handed_off(stream, PATIENCE)
+                    .is_some_and(|args| args.iter().all(|arg| arg != "--hidden"))
+                {
                     crate::shell::show_main(&host);
                 }
             }
         });
     }
+}
+
+/// The arguments a second launch was given, or `None` where the other end
+/// was no launch. One whose arguments cannot be read was given none.
+fn handed_off(stream: UnixStream, patience: Duration) -> Option<Vec<String>> {
+    // Without a limit, one that never ends would keep all others out. It is
+    // refused where the other end has hung up, as a launch does at once:
+    // reading what it said waits for nothing then.
+    let _ = stream.set_read_timeout(Some(patience));
+    let mut payload = String::new();
+    stream.take(LONGEST).read_to_string(&mut payload).ok()?;
+    (!payload.is_empty()).then(|| serde_json::from_str(payload.trim()).unwrap_or_default())
 }
 
 impl Drop for Owner {
@@ -105,6 +117,25 @@ mod tests {
     fn the_socket_name_stays_within_the_socket_address_limit() {
         let path = socket_path("dev.argus.taskmanager.test.a-very-long-label");
         assert!(path.as_os_str().len() < 100, "{path:?}");
+    }
+
+    #[test]
+    fn a_connection_that_says_nothing_keeps_no_launch_waiting() {
+        let patience = Duration::from_millis(50);
+        let (silent, end) = UnixStream::pair().unwrap();
+        assert_eq!(handed_off(end, patience), None);
+        drop(silent);
+        // Asked whether an instance runs: connected and gone.
+        let (asked, end) = UnixStream::pair().unwrap();
+        drop(asked);
+        assert_eq!(handed_off(end, patience), None);
+        let (mut launch, end) = UnixStream::pair().unwrap();
+        launch.write_all(b"[\"argus\",\"--hidden\"]\n").unwrap();
+        drop(launch);
+        assert_eq!(
+            handed_off(end, patience),
+            Some(vec!["argus".to_owned(), "--hidden".to_owned()])
+        );
     }
 
     #[test]
