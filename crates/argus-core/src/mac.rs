@@ -700,8 +700,20 @@ pub struct MacHardware {
 /// The drive reads its sensor for every query, and it warms slowly.
 const DISK_TEMPERATURE_EVERY: Duration = Duration::from_secs(10);
 
+/// What the registry tells of a drive itself.
+struct Drive {
+    model: String,
+    size: u64,
+    bus: &'static str,
+    ssd: Option<bool>,
+    removable: bool,
+    /// The Mac's own storage, rather than a drive attached to it.
+    built_in: bool,
+}
+
 struct DiskPrev {
     counters: Option<((u64, u64, u64), Instant)>,
+    built_in: bool,
     temperature: Option<f32>,
     temperature_warning: Option<f32>,
     /// When it is due again; none for a drive that does not answer.
@@ -709,10 +721,11 @@ struct DiskPrev {
 }
 
 impl DiskPrev {
-    fn new(driver: IoObject, now: Instant) -> Self {
+    fn new(driver: IoObject, built_in: bool, now: Instant) -> Self {
         let smart = Smart::open(driver);
         Self {
             counters: None,
+            built_in,
             temperature: None,
             temperature_warning: smart.as_ref().and_then(Smart::warning_celsius),
             temperature_due: smart.map(|_| now),
@@ -776,21 +789,19 @@ impl MacHardware {
             if let Some(statistics) = statistics {
                 release(statistics);
             }
-            let Some(identity) = disk_identity(driver) else {
+            let Some(drive) = drive(driver) else {
                 release_object(driver);
                 continue;
             };
-            collected.push((driver, identity, (bytes_read, bytes_written, busy_ns)));
+            collected.push((driver, drive, (bytes_read, bytes_written, busy_ns)));
         }
         let mut stats = Vec::with_capacity(collected.len());
-        for (index, (driver, (model, size, bus, ssd, removable), counters)) in
-            collected.into_iter().enumerate()
-        {
-            let key = format!("{index}:{model}:{size}");
+        for (index, (driver, drive, counters)) in collected.into_iter().enumerate() {
+            let key = format!("{index}:{}:{}", drive.model, drive.size);
             let previous = self
                 .disks
                 .entry(key.clone())
-                .or_insert_with(|| DiskPrev::new(driver, now));
+                .or_insert_with(|| DiskPrev::new(driver, drive.built_in, now));
             previous.read_temperature(driver, now);
             release_object(driver);
             let (read, write, active) = match previous.counters.replace((counters, now)) {
@@ -802,6 +813,9 @@ impl MacHardware {
                             counters.1.saturating_sub(before_write),
                             dt,
                         )),
+                        // How long the requests took together: more than the
+                        // drive was busy where they overlap. The built-in one
+                        // has a better answer (`sample`).
                         Some(
                             ((counters.2.saturating_sub(before_busy)) as f64 / (dt * 1e9) * 100.)
                                 .clamp(0., 100.) as f32,
@@ -813,11 +827,11 @@ impl MacHardware {
             let info = Arc::new(DiskInfo {
                 index: index as u32,
                 history_id: key.clone(),
-                model,
-                size,
-                bus,
-                ssd,
-                removable,
+                model: drive.model,
+                size: drive.size,
+                bus: drive.bus,
+                ssd: drive.ssd,
+                removable: drive.removable,
                 volumes: Vec::new(),
             });
             stats.push(DiskStats {
@@ -974,10 +988,18 @@ impl HardwareSource for MacHardware {
     fn sample(&mut self, _busy_gpus: &[u64]) -> Hardware {
         let now = Instant::now();
         self.sensors.start();
-        let disks = self.disks(now);
+        let mut disks = self.disks(now);
         let nics = self.nics(now);
         let mut gpus = self.gpus();
         let mut readings = self.sensors.finish();
+        let mut built_in = disks.iter_mut().filter(|disk| {
+            let known = self.disks.get(&disk.info.history_id);
+            known.is_some_and(|known| known.built_in)
+        });
+        // The controller asked is that of all the Mac's own storage.
+        if let (Some(disk), None) = (built_in.next(), built_in.next()) {
+            disk.active = readings.storage.or(disk.active);
+        }
         readings.cpu.cores = self
             .cpu
             .threads
@@ -1285,10 +1307,11 @@ fn registry_name(entry: IoObject) -> Option<String> {
 
 /// Mounted disk images (DMGs) are not physical disks: the task manager lists
 /// the hardware, so those drivers are skipped.
-fn disk_identity(driver: IoObject) -> Option<(String, u64, &'static str, Option<bool>, bool)> {
+fn drive(driver: IoObject) -> Option<Drive> {
     let plane = c_string("IOService");
     let mut model = String::new();
     let mut bus = "other";
+    let mut built_in = false;
     let mut ssd = None;
     let mut parent: IoObject = 0;
     if unsafe { IORegistryEntryGetParentEntry(driver, plane.as_ptr(), &mut parent) } == 0 {
@@ -1305,6 +1328,7 @@ fn disk_identity(driver: IoObject) -> Option<(String, u64, &'static str, Option<
             if let Some(interconnect) =
                 dictionary(protocol, "Physical Interconnect").and_then(string)
             {
+                built_in = interconnect == "Apple Fabric";
                 bus = match interconnect.as_str() {
                     "Apple Fabric" | "PCI" | "NVMe" => "nvme",
                     "USB" => "usb",
@@ -1349,7 +1373,14 @@ fn disk_identity(driver: IoObject) -> Option<(String, u64, &'static str, Option<
     if image || size == 0 {
         return None;
     }
-    Some((model, size, bus, ssd, removable))
+    Some(Drive {
+        model,
+        size,
+        bus,
+        ssd,
+        removable,
+        built_in,
+    })
 }
 
 /// The processes with a window of their own, as the window server lists them:

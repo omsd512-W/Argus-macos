@@ -12,8 +12,8 @@ use std::{
 };
 
 use super::{
-    CFTypeRef, IORegistryEntryGetParentEntry, IoObject, c_string, dictionary, dictionary_of,
-    disk_identity, property_boolean, property_number, release, release_object, services, string,
+    CFTypeRef, IORegistryEntryGetParentEntry, IoObject, c_string, dictionary, dictionary_of, drive,
+    property_boolean, property_number, release, release_object, services, string,
 };
 use crate::hardware::disk_details::{
     DiskDetails, DiskIdentity, DiskQuery, DiskQueryState, DiskQueryStatus, nvme_health,
@@ -192,8 +192,8 @@ pub fn query(index: u32) -> DiskDetails {
     // As `MacHardware::disks` counts them: those with a medium.
     let mut disks = Vec::new();
     for driver in services("IOBlockStorageDriver") {
-        match disk_identity(driver) {
-            Some(identity) => disks.push((driver, identity)),
+        match drive(driver) {
+            Some(drive) => disks.push((driver, drive)),
             None => release_object(driver),
         }
     }
@@ -204,8 +204,7 @@ pub fn query(index: u32) -> DiskDetails {
             win32_error: None,
         });
     };
-    let found = disks.get(index as usize);
-    let Some((driver, (model, size, bus, solid_state, removable))) = found else {
+    let Some((driver, drive)) = disks.get(index as usize) else {
         report(DiskQuery::Open, DiskQueryState::Unavailable);
         disks.iter().for_each(|(driver, _)| release_object(*driver));
         return details;
@@ -227,13 +226,13 @@ pub fn query(index: u32) -> DiskDetails {
         },
     );
     details.identity = Some(DiskIdentity {
-        model: Some(model.clone()),
-        bus: (*bus).to_owned(),
-        removable: *removable,
+        model: Some(drive.model.clone()),
+        bus: drive.bus.to_owned(),
+        removable: drive.removable,
         ..DiskIdentity::default()
     });
-    details.capacity_bytes = Some(*size);
-    details.solid_state = *solid_state;
+    details.capacity_bytes = Some(drive.size);
+    details.solid_state = drive.ssd;
     details.nvme_identity = identity;
     details.nvme_health = health;
     if let Some(device) = Device::of(*driver) {

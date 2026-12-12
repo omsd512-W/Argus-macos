@@ -23,6 +23,8 @@ pub(super) struct Readings {
     pub(super) gpu_celsius: Option<f32>,
     pub(super) gpu_mhz: Option<f32>,
     pub(super) gpu_max_mhz: Option<f32>,
+    /// How busy the built-in drive was, percent.
+    pub(super) storage: Option<f32>,
 }
 
 struct Sources {
@@ -83,6 +85,7 @@ impl Sources {
                 .as_ref()
                 .and_then(IoReport::graphics_max)
                 .map(|mhz| mhz as f32),
+            storage: activity.storage,
         }
     }
 }

@@ -12,6 +12,9 @@
 //!
 //! The clocks come from how long each core was in each of its states, with
 //! the tables of `cpu` telling what clock a state is.
+//!
+//! How busy the built-in drive is comes from its controller's links to the
+//! flash storage, which are awake (`L0`) while it works.
 
 use std::{
     collections::BTreeMap,
@@ -89,6 +92,8 @@ const CLPC: &str = "CLPC";
 const ENERGY_MODEL: &str = "Energy Model";
 const CORES: (&str, &str) = ("CPU Stats", "CPU Core Performance States");
 const GRAPHICS: (&str, &str) = ("GPU Stats", "GPU Performance States");
+/// The controller of the built-in drive, "Apple NAND Storage".
+const STORAGE: &str = "ANS2";
 
 /// A retained CoreFoundation object, released with its owner.
 struct Owned(CFTypeRef);
@@ -243,6 +248,7 @@ impl Channel {
         match (group.as_str(), subgroup.as_str()) {
             (ENERGY_MODEL, _) => Domain::of(&self.name()).is_some(),
             CORES | GRAPHICS => true,
+            (STORAGE, subgroup) => is_storage_link(subgroup, &self.name()),
             (group, subgroup) => without_clpc && is_cluster_power(group, subgroup, &self.name()),
         }
     }
@@ -307,6 +313,8 @@ pub(super) struct Activity {
     /// By processor; those that did not run are left out.
     pub(super) cores: Vec<(u32, cpu::Clock)>,
     pub(super) graphics: Option<cpu::Clock>,
+    /// The share of the time the built-in drive was at work, percent.
+    pub(super) storage: Option<f32>,
 }
 
 /// What the states of the residency channels mean on this chip.
@@ -427,6 +435,7 @@ fn activity(delta: &Owned, seconds: f64, system_watts: Option<f32>, clocks: &Clo
     let mut graphics = None;
     let (mut clpc, mut model) = (Meter::default(), Meter::default());
     let mut clusters: Vec<(String, Option<f32>)> = Vec::new();
+    let mut storage: Option<f32> = None;
     for channel in channels(delta) {
         let (group, subgroup, name) = (channel.group(), channel.subgroup(), channel.name());
         match (group.as_str(), subgroup.as_str()) {
@@ -438,6 +447,12 @@ fn activity(delta: &Owned, seconds: f64, system_watts: Option<f32>, clocks: &Clo
                 }
             }
             GRAPHICS => graphics = cpu::clock(&channel.residencies(), &clocks.graphics),
+            // The links work side by side: the drive is as busy as the busiest.
+            (STORAGE, _) => {
+                if let Some(awake) = link_awake(&channel.residencies()) {
+                    storage = Some(storage.unwrap_or(0.).max(awake));
+                }
+            }
             (CLPC, _) => clpc.add(&name, channel.value(), &channel.unit()),
             (ENERGY_MODEL, _) => model.add(&name, channel.value(), &channel.unit()),
             _ if is_cluster_power(&group, &subgroup, &name) => {
@@ -459,7 +474,29 @@ fn activity(delta: &Owned, seconds: f64, system_watts: Option<f32>, clocks: &Clo
         },
         cores,
         graphics,
+        storage,
     }
+}
+
+/// Whether a channel of the storage controller is one of its links: `Link 0
+/// states` in the group `PCIE0`.
+fn is_storage_link(subgroup: &str, channel: &str) -> bool {
+    subgroup.starts_with("PCIE") && channel.starts_with("Link") && channel.ends_with("states")
+}
+
+/// The share of the time a link was awake, percent. It sleeps within
+/// microseconds of its last transfer. One without storage behind it was in
+/// none of its states.
+fn link_awake(residencies: &[(String, i64)]) -> Option<f32> {
+    let (mut total, mut awake) = (0., None);
+    for (name, residency) in residencies {
+        let residency = u64::try_from(*residency).ok()? as f64;
+        total += residency;
+        if name.trim() == "L0" {
+            awake = Some(residency);
+        }
+    }
+    (total > 0.).then(|| Some((awake? / total * 100.) as f32))?
 }
 
 /// The energies one source counted, in joules.
@@ -609,6 +646,17 @@ mod tests {
         assert_eq!(meter.power(1., Some(30.)).cores, Some(300.));
         assert_eq!(meter.power(1., None).cores, Some(300.));
         assert_eq!(meter.power(1., Some(0.)).cores, Some(300.));
+    }
+
+    #[test]
+    fn a_drive_is_busy_while_a_link_to_its_storage_is_awake() {
+        let link = [("L0", 300), ("L1.0", 200), ("L1.1", 0), ("L1.2", 500)];
+        assert_eq!(link_awake(&states(&link)), Some(30.));
+        // Nothing behind the link, or states of another kind.
+        assert_eq!(link_awake(&states(&[("L0", 0), ("L1.2", 0)])), None);
+        assert_eq!(link_awake(&states(&[("ON", 10)])), None);
+        assert!(is_storage_link("PCIE0", "Link 0 states"));
+        assert!(!is_storage_link("Power", "Power state"));
     }
 
     #[test]
