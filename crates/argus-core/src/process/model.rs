@@ -82,7 +82,8 @@ pub struct ProcessRow {
     pub net_sent: u64,
     pub net_received: u64,
     /// Estimated power usage from CPU, GPU and disk activity, in busy
-    /// logical processors (`power`); None until the counters arrive.
+    /// logical processors (`power`); None until the counters arrive. On macOS,
+    /// watts, and None for other accounts' processes.
     pub power: Option<f32>,
     /// That estimate averaged over about the last two minutes; None until
     /// ten seconds of the process have been seen.

@@ -172,7 +172,7 @@ pub(super) fn compare_rows(a: &Row, b: &Row, sort: ProcessColumn, descending: bo
         .then_with(by_name),
         // By the level shown, like the other figures at their precision.
         col if col.format() == Format::Power => match (a.metric_value(col), b.metric_value(col)) {
-            (Some(a), Some(b)) => direct(columns::power_level(a).cmp(&columns::power_level(b))),
+            (Some(a), Some(b)) => direct(columns::power_rank(a).cmp(&columns::power_rank(b))),
             (None, None) => Ordering::Equal,
             (None, _) => Ordering::Greater,
             (_, None) => Ordering::Less,

@@ -150,15 +150,20 @@
     },
     "efficiency": {
       "label": "Effizienzmodus",
-      "title": "EcoQoS-Leistungseffizienzstatus des Prozesses."
+      "title": "EcoQoS-Leistungseffizienzstatus des Prozesses.",
+      "title@mac": "Ob der Prozess im Effizienzmodus läuft: auf langsameren Kernen, mit Nachrang bei Datenträger und Netzwerk."
     },
     "power": {
       "label": "Energieverbrauch",
-      "title": "Aktueller Energieverbrauch, geschätzt aus CPU-, GPU- und Datenträgeraktivität; Gruppen zeigen die Summe ihrer Mitglieder."
+      "label@mac": "Leistung",
+      "title": "Aktueller Energieverbrauch, geschätzt aus CPU-, GPU- und Datenträgeraktivität; Gruppen zeigen die Summe ihrer Mitglieder.",
+      "title@mac": "Vom System gemessene Leistungsaufnahme des Prozessors für den Prozess, zuzüglich seines Anteils an der der GPU. Nur für Prozesse des eigenen Kontos; Gruppen zeigen die Summe ihrer Mitglieder."
     },
     "powerTrend": {
       "label": "Energieverbrauchstrend",
-      "title": "Durchschnittlicher Energieverbrauch der letzten etwa zwei Minuten, geschätzt aus CPU-, GPU- und Datenträgeraktivität; Gruppen zeigen die Summe ihrer Mitglieder."
+      "label@mac": "Durchschnittsleistung",
+      "title": "Durchschnittlicher Energieverbrauch der letzten etwa zwei Minuten, geschätzt aus CPU-, GPU- und Datenträgeraktivität; Gruppen zeigen die Summe ihrer Mitglieder.",
+      "title@mac": "Durchschnittliche Leistungsaufnahme der letzten etwa zwei Minuten. Nur für Prozesse des eigenen Kontos; Gruppen zeigen die Summe ihrer Mitglieder."
     },
     "cpuTime": {
       "label": "CPU-Zeit",

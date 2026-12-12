@@ -36,7 +36,7 @@ const PROC_PIDTASKALLINFO: c_int = 2;
 /// In `ProcBsdInfo::flags`: another program put the process in the background
 /// (`PRIO_DARWIN_BG`), which is what efficiency mode does here.
 const PUT_IN_BACKGROUND: u32 = 0x1_0000;
-const RUSAGE_INFO_V4: c_int = 4;
+const RUSAGE_INFO_V6: c_int = 6;
 
 /// macOS gives the accounts people log on to ids from 500 up. Those below are
 /// the system's own (root, `_windowserver`), and so are the two at the very
@@ -89,7 +89,7 @@ struct ProcTaskAllInfo {
 /// `rusage_info_v6`.
 #[repr(C)]
 #[derive(Clone, Copy, Default)]
-struct RusageInfoV4 {
+struct RusageInfoV6 {
     uuid: [u8; 16],
     /// Mach ticks, as the system time.
     user_time: u64,
@@ -109,14 +109,23 @@ struct RusageInfoV4 {
     billed_and_serviced_system_time: [u64; 2],
     logical_writes: u64,
     lifetime_max_phys_footprint: u64,
-    instructions_cycles_and_energy: [u64; 4],
+    instructions_cycles_and_billed_energy: [u64; 4],
     interval_max_phys_footprint: u64,
     runnable_time: u64,
+    flags: u64,
+    /// Times, instructions and cycles.
+    performance_cores: [u64; 4],
+    /// What the processor drew for it, in nanojoules.
+    energy: u64,
+    performance_cores_energy: u64,
+    secure_times: [u64; 2],
+    neural_footprints: [u64; 3],
+    reserved: [u64; 9],
 }
 
 #[link(name = "proc")]
 unsafe extern "C" {
-    fn proc_pid_rusage(pid: c_int, flavor: c_int, buffer: *mut RusageInfoV4) -> c_int;
+    fn proc_pid_rusage(pid: c_int, flavor: c_int, buffer: *mut RusageInfoV6) -> c_int;
     fn proc_pidinfo(
         pid: c_int,
         flavor: c_int,
@@ -128,10 +137,10 @@ unsafe extern "C" {
 
 /// `libproc`'s counters of one of the caller's own processes; none for
 /// another account's, and for one that just ended.
-fn own_counters(pid: u32) -> Option<(RusageInfoV4, ProcTaskAllInfo)> {
+fn own_counters(pid: u32) -> Option<(RusageInfoV6, ProcTaskAllInfo)> {
     let pid = c_int::try_from(pid).ok().filter(|pid| *pid > 0)?;
-    let mut usage = RusageInfoV4::default();
-    if unsafe { proc_pid_rusage(pid, RUSAGE_INFO_V4, &mut usage) } != 0 {
+    let mut usage = RusageInfoV6::default();
+    if unsafe { proc_pid_rusage(pid, RUSAGE_INFO_V6, &mut usage) } != 0 {
         return None;
     }
     let mut info = ProcTaskAllInfo::default();
@@ -189,11 +198,13 @@ struct OwnReading {
     pageins: u64,
     switches: u64,
     peak_footprint: u64,
+    /// Zero on a Mac that does not measure it, as with an Intel processor.
+    energy_nj: u64,
     in_background: bool,
 }
 
 impl Reading {
-    fn own(timebase: Timebase, usage: &RusageInfoV4, info: &ProcTaskAllInfo) -> Self {
+    fn own(timebase: Timebase, usage: &RusageInfoV6, info: &ProcTaskAllInfo) -> Self {
         let task = &info.task;
         let count = |value: i32| u64::try_from(value).unwrap_or(0);
         Self {
@@ -211,6 +222,7 @@ impl Reading {
                 pageins: count(task.pageins),
                 switches: count(task.csw),
                 peak_footprint: usage.lifetime_max_phys_footprint,
+                energy_nj: usage.energy,
                 in_background: info.bsd.flags & PUT_IN_BACKGROUND != 0,
             }),
         }
@@ -240,6 +252,8 @@ struct Rates {
     cpu_kernel: f64,
     disk_read: Option<u64>,
     disk_write: Option<u64>,
+    /// What the processor drew for it.
+    watts: Option<f64>,
     faults: u64,
     pageins: u64,
     switches: u64,
@@ -266,6 +280,8 @@ impl Rates {
             rates.faults = rate(now.faults, before.faults);
             rates.pageins = rate(now.pageins, before.pageins);
             rates.switches = rate(now.switches, before.switches);
+            rates.watts = (now.energy_nj > 0)
+                .then(|| now.energy_nj.saturating_sub(before.energy_nj) as f64 / 1e9 / seconds);
         }
         rates
     }
@@ -288,6 +304,8 @@ struct Named {
     /// What is known of the program, once it was read. Held while the
     /// instance runs, so that the store keeps it.
     meta: Option<Arc<FileMeta>>,
+    /// The application it works for.
+    application: Option<Application>,
 }
 
 pub struct MacProcesses {
@@ -304,8 +322,6 @@ pub struct MacProcesses {
     app_windows: HashSet<u32>,
     last_window_scan: Option<Instant>,
     ps: Ps,
-    /// The application it works for.
-    application: Option<Application>,
     top: Top,
     traffic: Traffic,
     /// Whether the last rows have their traffic.
@@ -361,6 +377,13 @@ impl MacProcesses {
         let (pid, birth_ms) = (process.pid, process.birth_ms);
         let (name, path, meta) = self.names(process);
         let meta = meta.as_deref();
+        let application = self
+            .named
+            .get(&pid)
+            .and_then(|named| named.application.as_ref());
+        // What the system runs for an application goes with it: hiding one
+        // leaves no half of the other.
+        let program = application.map_or(path.as_deref(), |application| Some(&*application.path));
         ProcessRow {
             listed_by_roster: true,
             sequence_number: Some(self.sequence.fetch_add(1, Ordering::Relaxed)),
@@ -379,13 +402,6 @@ impl MacProcesses {
             icon: meta.and_then(|meta| meta.icon),
             facts: Facts {
                 elevated: Some(process.uid == 0),
-        let application = self
-            .named
-            .get(&pid)
-            .and_then(|named| named.application.as_ref());
-        // What the system runs for an application goes with it: hiding one
-        // leaves no half of the other.
-        let program = application.map_or(path.as_deref(), |application| Some(&*application.path));
                 ..Facts::default()
             },
             session_id: session_id(process.uid),
@@ -424,6 +440,7 @@ impl MacProcesses {
         row.io_write = rates.disk_write.unwrap_or(0);
         row.disk_read = rates.disk_read;
         row.disk_write = rates.disk_write;
+        row.power = rates.watts.map(|watts| watts as f32);
         row.threads = reading.threads;
         row.efficiency = reading.own.is_some_and(|own| own.in_background);
         if measured.is_some() && extra_covers(&self.extra, process.pid) {
@@ -482,6 +499,9 @@ impl MacProcesses {
                 name: name.clone(),
                 path: path.clone(),
                 meta: meta.clone(),
+                application: path
+                    .as_deref()
+                    .and_then(|path| application_of(process.pid, process.birth_ms, path)),
             },
         );
         (name, path, meta)
@@ -499,9 +519,6 @@ impl MacProcesses {
     }
 }
 
-                application: path
-                    .as_deref()
-                    .and_then(|path| application_of(process.pid, process.birth_ms, path)),
 fn extra(process: &ProcessInfo, reading: &Reading, rates: &Rates) -> ProcessExtra {
     let runtime = (process.birth_ms > 0).then(|| (now_ms() - process.birth_ms).max(0) as u64);
     let mut extra = ProcessExtra {
@@ -641,14 +658,15 @@ mod tests {
     fn ffi_structs_match_the_sdk_layouts() {
         assert_eq!(std::mem::size_of::<ProcTaskInfo>(), 96);
         assert_eq!(std::mem::size_of::<ProcTaskAllInfo>(), 232);
-        assert_eq!(std::mem::size_of::<RusageInfoV4>(), 296);
-        assert_eq!(std::mem::offset_of!(RusageInfoV4, user_time), 16);
-        assert_eq!(std::mem::offset_of!(RusageInfoV4, phys_footprint), 72);
-        assert_eq!(std::mem::offset_of!(RusageInfoV4, diskio_bytesread), 144);
+        assert_eq!(std::mem::size_of::<RusageInfoV6>(), 464);
+        assert_eq!(std::mem::offset_of!(RusageInfoV6, user_time), 16);
+        assert_eq!(std::mem::offset_of!(RusageInfoV6, phys_footprint), 72);
+        assert_eq!(std::mem::offset_of!(RusageInfoV6, diskio_bytesread), 144);
         assert_eq!(
-            std::mem::offset_of!(RusageInfoV4, lifetime_max_phys_footprint),
+            std::mem::offset_of!(RusageInfoV6, lifetime_max_phys_footprint),
             240
         );
+        assert_eq!(std::mem::offset_of!(RusageInfoV6, energy), 336);
     }
 
     #[test]

@@ -9,6 +9,11 @@
 //! idle process, light background work, an app in use, a process keeping a
 //! core busy and a heavy load (`BOUNDS`). They are relative levels, not
 //! watts: no per-process energy reading exists without a driver.
+//!
+//! macOS has one: the kernel counts the energy the processor draws for each
+//! process, so there the figures are watts and shown as such. The graphics
+//! cores are metered as a whole only; their draw is split by the time each
+//! process kept them busy.
 
 use std::collections::HashMap;
 use std::collections::hash_map::Entry;
@@ -20,8 +25,13 @@ use crate::process::ProcessRow;
 /// The levels from lowest to highest; `processes.power.<level>` names them.
 pub const LEVELS: [&str; 5] = ["veryLow", "low", "moderate", "high", "veryHigh"];
 
-/// Where each level above the lowest begins, in busy logical processors.
-const BOUNDS: [f64; 4] = [0.1, 0.3, 0.8, 2.0];
+/// Where each level above the lowest begins, in busy logical processors; on
+/// macOS in watts, about what one or several busy cores of its chips draw.
+const BOUNDS: [f64; 4] = if cfg!(target_os = "macos") {
+    [0.1, 0.5, 2.0, 8.0]
+} else {
+    [0.1, 0.3, 0.8, 2.0]
+};
 
 /// A fully busy GPU engine draws about as much as this many busy logical
 /// processors: more for a discrete card, less for an integrated one.
@@ -121,6 +131,36 @@ pub struct PowerTracker {
 
 impl PowerTracker {
     pub fn apply(&mut self, processes: &mut [ProcessRow], logical_cpus: u32, now: Instant) {
+        self.track(processes, now, |p| {
+            let disk = p.disk_read.unwrap_or(0) + p.disk_write.unwrap_or(0);
+            Some(estimate(p.cpu, logical_cpus, p.gpu, disk))
+        });
+    }
+
+    /// The same for rows that came with what the processor drew for them
+    /// (macOS), in watts: adds each one's part of what the graphics cores
+    /// drew. A row without a reading stays without one.
+    pub fn apply_measured(
+        &mut self,
+        processes: &mut [ProcessRow],
+        gpu_watts: Option<f32>,
+        now: Instant,
+    ) {
+        let busy: f32 = processes.iter().map(|p| p.gpu).sum();
+        let per_share = gpu_watts
+            .filter(|watts| watts.is_finite() && busy > 0.)
+            .map_or(0., |watts| watts / busy);
+        self.track(processes, now, |p| {
+            p.power.map(|watts| f64::from(watts + p.gpu * per_share))
+        });
+    }
+
+    fn track(
+        &mut self,
+        processes: &mut [ProcessRow],
+        now: Instant,
+        draw: impl Fn(&ProcessRow) -> Option<f64>,
+    ) {
         let epoch = *self.epoch.get_or_insert(now);
         let bucket = (now.saturating_duration_since(epoch).as_secs_f64() / BUCKET_SECS) as u64;
         let secs = self
@@ -131,14 +171,12 @@ impl PowerTracker {
         self.last = Some(now);
         self.pass += 1;
         for p in processes {
-            p.power = None;
+            let estimate = (!p.counters_pending).then(|| draw(p)).flatten();
+            p.power = estimate.map(|estimate| estimate as f32);
             p.power_trend = None;
-            if p.counters_pending {
+            let Some(estimate) = estimate else {
                 continue;
-            }
-            let disk = p.disk_read.unwrap_or(0) + p.disk_write.unwrap_or(0);
-            let estimate = estimate(p.cpu, logical_cpus, p.gpu, disk);
-            p.power = Some(estimate as f32);
+            };
             let trend = match self.trends.entry((p.pid, p.create_time)) {
                 Entry::Occupied(entry) => {
                     let trend = entry.into_mut();
@@ -168,7 +206,9 @@ impl PowerTracker {
 
 #[cfg(test)]
 mod tests {
-    use super::{LEVELS, PowerTracker, estimate, level};
+    #[cfg(not(target_os = "macos"))]
+    use super::LEVELS;
+    use super::{PowerTracker, estimate, level};
     use crate::identity::ProcessBirthMs;
     use crate::process::ProcessRow;
     use std::time::{Duration, Instant};
@@ -182,6 +222,41 @@ mod tests {
         }
     }
 
+    #[test]
+    fn estimates_stay_within_the_scale() {
+        // Out-of-range readings do too.
+        assert_eq!(estimate(250.0, 4, -5.0, 0), 4.0);
+    }
+
+    #[test]
+    fn measured_watts_take_their_part_of_the_graphics_cores() {
+        let measured = |pid, watts, gpu| ProcessRow {
+            power: watts,
+            gpu,
+            ..row(pid, 0.0)
+        };
+        let mut rows = [
+            measured(1, Some(2.0), 30.0),
+            measured(2, Some(0.5), 0.0),
+            // Another account's: no reading, though it has its part too.
+            measured(3, None, 10.0),
+        ];
+        let mut tracker = PowerTracker::default();
+        tracker.apply_measured(&mut rows, Some(8.0), Instant::now());
+        assert_eq!(
+            rows.each_ref().map(|r| r.power),
+            [Some(8.0), Some(0.5), None]
+        );
+        // Neither a Mac without that meter nor idle graphics cores matter.
+        let mut rows = [measured(1, Some(2.0), 30.0), measured(2, Some(1.0), 0.0)];
+        tracker.apply_measured(&mut rows, None, Instant::now());
+        assert_eq!(rows[0].power, Some(2.0));
+        tracker.apply_measured(&mut rows[1..], Some(0.4), Instant::now());
+        assert_eq!(rows[1].power, Some(1.0));
+    }
+
+    // macOS's levels are of watts, not of these estimates.
+    #[cfg(not(target_os = "macos"))]
     #[test]
     fn levels_rise_with_cpu_gpu_and_disk_activity() {
         assert_eq!(LEVELS[level(estimate(0.0, 16, 0.0, 0))], "veryLow");
@@ -197,8 +272,6 @@ mod tests {
         // Disk alone stays below the top level, however fast it reads.
         assert_eq!(LEVELS[level(estimate(0.0, 16, 0.0, 40 << 30))], "high");
         assert_eq!(LEVELS[level(estimate(50.0, 16, 80.0, 0))], "veryHigh");
-        // Out-of-range readings stay within the scale.
-        assert_eq!(estimate(250.0, 4, -5.0, 0), 4.0);
     }
 
     #[test]

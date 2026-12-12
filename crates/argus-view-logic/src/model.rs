@@ -988,6 +988,8 @@ mod tests {
         );
     }
 
+    // macOS shows watts, and sorts by them.
+    #[cfg(not(target_os = "macos"))]
     #[test]
     fn power_sums_over_an_app_and_sorts_by_the_level_it_shows() {
         let process = |pid: u64, name: &str, power: f64, trend: Value| {

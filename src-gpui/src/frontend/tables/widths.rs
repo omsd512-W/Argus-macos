@@ -102,6 +102,9 @@ pub(super) struct Contents<'a> {
 /// wide from the start instead of creeping wider as readings grow. A rarer,
 /// wider value still widens it.
 fn envelope(field: &Field, bits: bool) -> Vec<Cow<'static, str>> {
+    if field.kind == CellKind::Power && cfg!(target_os = "macos") {
+        return vec!["0.88 W".into(), "88 W".into()];
+    }
     if field.kind == CellKind::Power {
         // Every level, in the interface language.
         return argus_core::power::LEVELS

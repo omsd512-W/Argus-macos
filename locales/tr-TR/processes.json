@@ -150,15 +150,20 @@
     },
     "efficiency": {
       "label": "Verimlilik modu",
-      "title": "İşlemin EcoQoS güç verimliliği durumu."
+      "title": "İşlemin EcoQoS güç verimliliği durumu.",
+      "title@mac": "İşlemin verimlilik modunda olup olmadığı: daha yavaş çekirdeklerde, disk ve ağda düşük öncelikle."
     },
     "power": {
       "label": "Güç kullanımı",
-      "title": "CPU, GPU ve disk etkinliğinden tahmin edilen geçerli güç kullanımı; gruplar üyelerin toplamını gösterir."
+      "label@mac": "Güç",
+      "title": "CPU, GPU ve disk etkinliğinden tahmin edilen geçerli güç kullanımı; gruplar üyelerin toplamını gösterir.",
+      "title@mac": "Sistemin ölçtüğü, işlemcinin işlem için çektiği güç ve GPU gücündeki payı. Yalnızca kendi hesabınızın işlemleri için; gruplar üyelerin toplamını gösterir."
     },
     "powerTrend": {
       "label": "Güç kullanımı eğilimi",
-      "title": "CPU, GPU ve disk etkinliğinden tahmin edilen, yaklaşık son iki dakikadaki ortalama güç kullanımı; gruplar üyelerin toplamını gösterir."
+      "label@mac": "Ortalama güç",
+      "title": "CPU, GPU ve disk etkinliğinden tahmin edilen, yaklaşık son iki dakikadaki ortalama güç kullanımı; gruplar üyelerin toplamını gösterir.",
+      "title@mac": "Yaklaşık son iki dakikadaki ortalama güç. Yalnızca kendi hesabınızın işlemleri için; gruplar üyelerin toplamını gösterir."
     },
     "cpuTime": {
       "label": "CPU süresi",

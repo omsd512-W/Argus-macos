@@ -28,7 +28,7 @@ pub enum Format {
     Timestamp,
     Boolean,
     /// An estimate shown as one of `argus_core::power::LEVELS`, summed over
-    /// a group's members and sorted by the level it shows.
+    /// a group's members and sorted by the level it shows; on macOS, watts.
     Power,
 }
 
@@ -1005,6 +1005,7 @@ pub const DEFINITIONS: &[Definition] = &[
     ),
 ];
 
+/// macOS has no handles; what a process draws takes their place.
 pub const DEFAULTS: [&str; 11] = [
     "name",
     "pid",
@@ -1016,7 +1017,11 @@ pub const DEFAULTS: [&str; 11] = [
     "gpu",
     "net",
     "threads",
-    "handles",
+    if cfg!(target_os = "macos") {
+        "power"
+    } else {
+        "handles"
+    },
 ];
 
 /// The optional sources of process columns that the snapshot measures.
@@ -1086,8 +1091,25 @@ pub fn power_level(estimate: f64) -> usize {
     argus_core::power::level(estimate)
 }
 
-/// What a power estimate shows.
+/// Where a power estimate sorts: by what it shows.
+pub fn power_rank(estimate: f64) -> u32 {
+    if cfg!(target_os = "macos") {
+        (estimate.max(0.) * 100.).round() as u32
+    } else {
+        power_level(estimate) as u32
+    }
+}
+
+/// What a power estimate shows: its level, or on macOS the watts measured.
 pub fn power_label(estimate: f64) -> String {
+    if cfg!(target_os = "macos") {
+        return match power_rank(estimate) {
+            0 => "0 W".to_owned(),
+            1..100 => crate::regional::number!("{estimate:.2} W"),
+            100..995 => crate::regional::number!("{estimate:.1} W"),
+            _ => format!("{} W", estimate.round()),
+        };
+    }
     label(&format!(
         "processes.power.{}",
         argus_core::power::LEVELS[power_level(estimate)]
@@ -1306,6 +1328,23 @@ mod tests {
         network: false,
         gpu: true,
     };
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn power_shows_and_sorts_by_the_watts_measured() {
+        for (watts, shown) in [
+            (0.004, "0 W"),
+            (0.17, "0.17 W"),
+            (0.999, "1.0 W"),
+            (9.94, "9.9 W"),
+            (9.96, "10 W"),
+            (42.4, "42 W"),
+        ] {
+            assert_eq!(super::power_label(watts), shown, "{watts}");
+        }
+        assert!(super::power_rank(2.5) > super::power_rank(2.4));
+        assert_eq!(super::power_rank(0.171), super::power_rank(0.174));
+    }
 
     #[test]
     fn selection_keeps_name_and_rejects_unknown_duplicate_and_invalid_widths() {

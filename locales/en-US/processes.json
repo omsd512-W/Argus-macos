@@ -150,15 +150,20 @@
     },
     "efficiency": {
       "label": "Efficiency mode",
-      "title": "EcoQoS power efficiency state of the process."
+      "title": "EcoQoS power efficiency state of the process.",
+      "title@mac": "Whether the process is in efficiency mode: on slower cores, and last in line for disk and network."
     },
     "power": {
       "label": "Power usage",
-      "title": "Current power use estimated from CPU, GPU and disk activity; groups show the member total."
+      "label@mac": "Power",
+      "title": "Current power use estimated from CPU, GPU and disk activity; groups show the member total.",
+      "title@mac": "What the processor draws for the process, as the system measures it, plus its share of what the GPU draws. Only for your own account’s processes; groups show the member total."
     },
     "powerTrend": {
       "label": "Power usage trend",
-      "title": "Average power use over about the last two minutes, estimated from CPU, GPU and disk activity; groups show the member total."
+      "label@mac": "Average power",
+      "title": "Average power use over about the last two minutes, estimated from CPU, GPU and disk activity; groups show the member total.",
+      "title@mac": "Average power over about the last two minutes. Only for your own account’s processes; groups show the member total."
     },
     "cpuTime": {
       "label": "CPU time",

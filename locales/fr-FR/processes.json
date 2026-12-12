@@ -152,15 +152,20 @@
     },
     "efficiency": {
       "label": "Mode d’efficacité",
-      "title": "État d’efficacité énergétique EcoQoS du processus."
+      "title": "État d’efficacité énergétique EcoQoS du processus.",
+      "title@mac": "Indique si le processus est en mode efficacité : sur des cœurs plus lents, avec une priorité moindre pour le disque et le réseau."
     },
     "power": {
       "label": "Consommation d’énergie",
-      "title": "Consommation d’énergie actuelle estimée à partir de l’activité CPU, GPU et disque ; les groupes affichent le total des membres."
+      "label@mac": "Puissance",
+      "title": "Consommation d’énergie actuelle estimée à partir de l’activité CPU, GPU et disque ; les groupes affichent le total des membres.",
+      "title@mac": "Ce que le processeur consomme pour le processus, mesuré par le système, plus sa part de la consommation du GPU. Uniquement pour les processus de votre compte ; les groupes affichent le total des membres."
     },
     "powerTrend": {
       "label": "Tendance de consommation d’énergie",
-      "title": "Consommation d’énergie moyenne des deux dernières minutes environ, estimée à partir de l’activité CPU, GPU et disque ; les groupes affichent le total des membres."
+      "label@mac": "Puissance moyenne",
+      "title": "Consommation d’énergie moyenne des deux dernières minutes environ, estimée à partir de l’activité CPU, GPU et disque ; les groupes affichent le total des membres.",
+      "title@mac": "Puissance moyenne des deux dernières minutes environ. Uniquement pour les processus de votre compte ; les groupes affichent le total des membres."
     },
     "cpuTime": {
       "label": "Temps processeur",

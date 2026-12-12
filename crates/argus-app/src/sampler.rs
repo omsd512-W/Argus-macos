@@ -18,7 +18,7 @@ use argus_core::Collector;
 use argus_core::Snapshot;
 use argus_core::history;
 use argus_core::history::HistoryRecorder;
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "macos"))]
 use argus_core::power::PowerTracker;
 use argus_core::watch::{WatchAction, WatchError, WatchRecorder, WatchView};
 use argus_service::RuleRunner;
@@ -443,7 +443,7 @@ impl Sampler {
                 let mut disk = DiskClient::spawn();
                 #[cfg(windows)]
                 let mut sensors = SensorClient::spawn();
-                #[cfg(windows)]
+                #[cfg(any(windows, target_os = "macos"))]
                 let mut power = PowerTracker::default();
                 #[cfg(windows)]
                 let mut kernel_sensors = false;
@@ -596,8 +596,14 @@ impl Sampler {
                     let _ = stale_after;
                     collector.set_background(state != WindowState::Shown);
                     let tick_started = Instant::now();
-                    #[cfg_attr(not(windows), allow(unused_mut))]
+                    #[cfg_attr(not(any(windows, target_os = "macos")), allow(unused_mut))]
                     let mut builder = collector.sample_unsealed();
+                    #[cfg(target_os = "macos")]
+                    {
+                        let snapshot = builder.snapshot_mut();
+                        let gpu_watts = snapshot.hardware.power.graphics;
+                        power.apply_measured(&mut snapshot.processes, gpu_watts, Instant::now());
+                    }
                     // The privileged-service clients and the cycle-based power
                     // estimate exist for Windows only; macOS keeps the values
                     // the collector measured.

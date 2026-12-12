@@ -318,3 +318,46 @@ fn an_applications_helpers_name_the_application_they_work_for() {
     }
     eprintln!("{} applications, {helpers} helpers", mains.len());
 }
+
+/// One core kept busy here, against what the chip's own meter says the
+/// processor draws at the same time.
+#[test]
+fn a_processs_watts_are_within_what_the_processor_draws() {
+    let mut collector = Collector::new(MetaStore::inactive());
+    let stop = std::sync::atomic::AtomicBool::new(false);
+    std::thread::scope(|scope| {
+        scope.spawn(|| {
+            let mut value = 1u64;
+            while !stop.load(std::sync::atomic::Ordering::Relaxed) {
+                value = std::hint::black_box(value.wrapping_mul(6364136223846793005) + 1);
+            }
+        });
+        std::thread::sleep(Duration::from_millis(500));
+        collector.sample();
+        std::thread::sleep(Duration::from_secs(2));
+        let snapshot = collector.sample();
+        stop.store(true, std::sync::atomic::Ordering::Relaxed);
+        let own = |pid| {
+            snapshot
+                .processes
+                .iter()
+                .find(|row| row.pid == pid)
+                .unwrap()
+        };
+        // A virtual machine and an Intel processor do not measure it.
+        let Some(watts) = own(std::process::id()).power else {
+            return;
+        };
+        assert!((0.2..40.).contains(&watts), "{watts} W");
+        // Other accounts' processes have none rather than zero.
+        assert_eq!(own(1).power, None);
+        let sum: f32 = snapshot.processes.iter().filter_map(|row| row.power).sum();
+        println!(
+            "here {watts:.2} W, all own {sum:.2} W, processor {:?}",
+            snapshot.hardware.power
+        );
+        if let Some(cores) = snapshot.hardware.power.cores {
+            assert!(sum < cores * 1.3 + 1., "processes {sum} W, cores {cores} W");
+        }
+    });
+}
