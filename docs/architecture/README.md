@@ -31,7 +31,7 @@ Argus 是 Windows（x64 与 ARM64）原生应用。`argus-core` 读取系统数�
 
 ## macOS 移植
 
-`macos-mvp` 分支把同一套界面、采样调度与历史记录带到 macOS，作为自用版本维护，不提供签名与公证的发布包。`argus-core` 的 `mac.rs` 经 Mach、sysctl 与 IOKit 采集系统与设备，`mac/processes.rs` 采集进程，`argus-app` 的采样调度、历史记录与设置不变。宿主使用 GPUI 的 macOS 后端，平台能力与前端仍然分离；`src-gpui/src` 下以 `_macos.rs` 结尾的同名模块对不可用的能力返回“不支持”，不模拟成功。
+macOS 版使用同一套界面、采样调度与历史记录，只支持 Apple 芯片，不提供经 Apple 公证的发布包。`argus-core` 的 `mac.rs` 经 Mach、sysctl 与 IOKit 采集系统与设备，`mac/processes.rs` 采集进程，`argus-app` 的采样调度、历史记录与设置不变。宿主使用 GPUI 的 macOS 后端，平台能力与前端仍然分离；`src-gpui/src` 下以 `_macos.rs` 结尾的同名模块对不可用的能力返回“不支持”，不模拟成功。
 
 | 不可用的能力 | 原因 |
 | --- | --- |
@@ -46,7 +46,7 @@ Argus 是 Windows（x64 与 ARM64）原生应用。`argus-core` 读取系统数�
 
 进程名单取自 `KERN_PROC` sysctl，包含全部账户的进程与 `kernel_task`。内核只向本账户开放 libproc 的计数器，其他账户的进程（约占三分之一）改由系统自带的 setuid 工具读取（`mac/foreign.rs`），Argus 自身不需要更高权限：每次采样运行一次 `ps` 取 CPU 时间，常驻一个 `top` 每 5 秒取一次内存与线程数，`top` 在 Argus 退出后随管道关闭而结束。这些进程的磁盘读写没有来源，显示为未知。
 
-每个进程的网络流量取自系统自带的 `nettop`（`mac/traffic.rs`），每秒一次，含已关闭的连接与本机回环，与 Windows 的口径一致。内核的连接计数对没有苹果授权的程序只给出本账户的进程，因此不直接读取。`nettop` 运行在单独的伪终端中：输出不会滞留，Argus 无论以何种方式退出，系统都会挂断该终端并使其结束。
+每个进程的网络流量取自系统自带的 `nettop`（`mac/traffic.rs`），每秒一次，含已关闭的连接与本机回环，与 Windows 的口径一致。内核的连接计数对没有苹果授权的程序只给出本账户的进程，因此不直接读取。`nettop` 运行在由系统自带的 `script` 打开的伪终端中：输出不会滞留，Argus 无论以何种方式退出，系统都会挂断该终端并使其结束。启动子进程不使用 `pre_exec`：它需要 `fork`，多线程程序的副本在执行新程序前可能崩溃。
 
 程序的名称、版本、发布者与图标由 `mac_programs.rs` 读取，经 `MetaStore` 在后台线程解析并按路径缓存。图标与名称来自程序所在的应用包；辅助进程自身没有图标，取外层第一个带图标的应用。不在应用包内的程序没有图标。名称按系统语言显示，要求应用包的 `Info.plist` 设置 `CFBundleAllowMixedLocalizations`，否则显示英文。`crates/argus-core/tests/mac_readings.rs` 在本机上逐个进程核对名单、内存与 CPU 时间是否与这两个工具一致。
 
@@ -57,6 +57,8 @@ Argus 是 Windows（x64 与 ARM64）原生应用。`argus-core` 读取系统数�
 服务即 launchd 的任务（`mac_launchd.rs`、`services/launchd.rs`），经 `launchctl print` 列出系统域与当前用户的两个域，名称为完整目标，如 `system/com.openssh.sshd`。启动类型中“自动”为随域启动，“按需”为等待触发；用户在 launchd 中的选择优先于定义文件的 `Disabled`，没有定义文件的任务不显示启动类型。当前用户的任务可直接更改；系统域的更改由 launchd 拒绝，Argus 报告“拒绝访问”。停止会从 launchd 卸载任务，否则设为保持运行的任务会立即重启；再次启动时由定义文件重新载入。没有定义文件的任务卸载后无法再载入，只向其进程发送 SIGTERM。
 
 启动项（`startup/launchd.rs`）有三个来源：“系统设置”中登录时打开的应用，`LaunchAgents` 与 `LaunchDaemons` 文件夹中的定义，以及应用自行注册、没有定义文件的任务。登录时打开的应用只能在“系统设置”中更改，Argus 给出入口。发布者取自程序签名的证书，不验证签名。登录项数据库（`mac_background_items.rs`）只有获得“完全磁盘访问”的程序才能读取，可读时补充发布者与用户在“系统设置”中关闭的项目，不可读时不影响列表。删除把定义文件移到废纸篓。
+
+应用由 `node scripts/bundle-macos.mjs` 构建并打包为 `target/release/bundle/Argus.app`；`--skip-build` 只重新打包，`--identity` 指定签名证书。不指定证书时为临时签名（ad hoc），只适合在构建它的电脑上使用：经网络下载后会被 macOS 拦截。应用图标在打包时由 `resources/logo.svg` 绘制，按 macOS 的图标网格留边。版本号取自 `resources/app.json`，构建号为提交数。
 
 macOS 构建的第三方许可声明为 `THIRD-PARTY-NOTICES-macOS.txt`，依赖变化后由 `node scripts/notices.mjs --macos` 重新生成，随应用一起分发。
 
