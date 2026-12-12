@@ -218,6 +218,7 @@ impl Locale {
             if let Ok(value) = serde_json::from_str(json) {
                 flatten("", value, &mut map);
             }
+            settle_variants(&mut map, cfg!(target_os = "macos"));
             map
         })
     }
@@ -240,6 +241,21 @@ fn flatten(prefix: &str, value: serde_json::Value, out: &mut HashMap<String, Str
             out.insert(prefix.to_string(), text);
         }
         _ => {}
+    }
+}
+
+/// A text that reads differently on macOS has a second one beside it, named
+/// `<key>@mac`. It takes the first one's place there, and is dropped
+/// elsewhere, so that looking a text up needs to know nothing of it.
+fn settle_variants(entries: &mut Entries, mac: bool) {
+    const MAC: &str = "@mac";
+    let variants: Vec<(String, String)> = entries.extract_if(|key, _| key.ends_with(MAC)).collect();
+    if mac {
+        entries.extend(
+            variants
+                .into_iter()
+                .map(|(key, text)| (key[..key.len() - MAC.len()].to_owned(), text)),
+        );
     }
 }
 
@@ -269,6 +285,12 @@ impl ApplicationCatalog {
 }
 
 fn parse_sections(sections: &[(&str, &str)]) -> Entries {
+    let mut entries = flattened(sections);
+    settle_variants(&mut entries, cfg!(target_os = "macos"));
+    entries
+}
+
+fn flattened(sections: &[(&str, &str)]) -> Entries {
     let mut entries = HashMap::new();
     for (namespace, json) in sections {
         if let Ok(value) = serde_json::from_str(json) {
@@ -526,6 +548,20 @@ mod tests {
         for locale in Locale::ALL {
             let catalog = locale.catalog();
             assert_eq!(keys(catalog), keys(source), "{}", locale.tag());
+        }
+    }
+
+    #[test]
+    fn a_text_for_macos_takes_the_place_of_the_common_one_there() {
+        let sections = [(
+            "a",
+            r#"{"b": {"c": "Recycle Bin", "c@mac": "Trash"}, "d": "x"}"#,
+        )];
+        for (mac, text) in [(true, "Trash"), (false, "Recycle Bin")] {
+            let mut entries = flattened(&sections);
+            settle_variants(&mut entries, mac);
+            assert_eq!(entries["a.b.c"], text);
+            assert_eq!((entries["a.d"].as_str(), entries.len()), ("x", 2));
         }
     }
 
