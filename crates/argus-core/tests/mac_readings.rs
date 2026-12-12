@@ -226,6 +226,56 @@ fn the_processes_gpu_shares_stay_within_the_adapters() {
     );
 }
 
+/// Sends a known amount over the loopback interface, by connections that
+/// close right away, and adds up what the samples say of this process.
+#[test]
+fn a_processs_traffic_is_what_it_sent_and_received() {
+    const CONNECTIONS: usize = 16;
+    const EACH: usize = 1_000_000;
+    let interval = Duration::from_millis(1000);
+    let mut collector = Collector::new(MetaStore::inactive());
+    let mut sample = || {
+        std::thread::sleep(interval);
+        let snapshot = collector.sample();
+        let own = snapshot
+            .processes
+            .iter()
+            .find(|process| process.pid == std::process::id())
+            .map(|process| (process.net_received as f64, process.net_sent as f64));
+        (snapshot.process_network, own.unwrap())
+    };
+    let ready = (0..10).any(|_| sample().0);
+    assert!(ready, "nettop did not report");
+
+    let listener = std::net::TcpListener::bind(("127.0.0.1", 0)).unwrap();
+    let address = listener.local_addr().unwrap();
+    let receiver = std::thread::spawn(move || {
+        for connection in listener.incoming().take(CONNECTIONS) {
+            std::io::copy(&mut connection.unwrap(), &mut std::io::sink()).unwrap();
+        }
+    });
+    let sender = std::thread::spawn(move || {
+        for _ in 0..CONNECTIONS {
+            let mut connection = std::net::TcpStream::connect(address).unwrap();
+            std::io::Write::write_all(&mut connection, &vec![0; EACH]).unwrap();
+            std::thread::sleep(Duration::from_millis(200));
+        }
+    });
+    let (mut received, mut sent) = (0., 0.);
+    for _ in 0..7 {
+        let (_, rates) = sample();
+        received += rates.0 * interval.as_secs_f64();
+        sent += rates.1 * interval.as_secs_f64();
+    }
+    receiver.join().unwrap();
+    sender.join().unwrap();
+    let expected = (CONNECTIONS * EACH) as f64;
+    for (way, bytes) in [("received", received), ("sent", sent)] {
+        let share = bytes / expected;
+        assert!((0.85..1.2).contains(&share), "{way} {bytes} of {expected}");
+    }
+}
+
 #[test]
 fn applications_come_with_their_icon_and_publisher() {
     let meta = MetaStore::new();

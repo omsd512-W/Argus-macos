@@ -16,7 +16,9 @@ use std::{
 use super::{
     Timebase, bytes_per_second,
     foreign::{Footprint, Ps, Times, TimesTable, Top},
-    lock, now_ms, window_owner_pids,
+    lock, now_ms,
+    traffic::Traffic,
+    window_owner_pids,
 };
 use crate::{
     ExtraCounters,
@@ -279,6 +281,9 @@ pub struct MacProcesses {
     last_window_scan: Option<Instant>,
     ps: Ps,
     top: Top,
+    traffic: Traffic,
+    /// Whether the last rows have their traffic.
+    traffic_known: bool,
 }
 
 impl MacProcesses {
@@ -297,6 +302,8 @@ impl MacProcesses {
             last_window_scan: None,
             ps: Ps::start(),
             top: Top::start(),
+            traffic: Traffic::start(),
+            traffic_known: false,
         }
     }
 
@@ -558,6 +565,7 @@ impl ProcessSource for MacProcesses {
         self.known.retain(|pid, _| seen.contains(pid));
         self.named.retain(|pid, _| seen.contains(pid));
         self.meta.sweep();
+        self.traffic_known = self.traffic.fill(&mut rows);
         *lock(&self.accounts) = processes
             .iter()
             .map(|process| process.uid)
@@ -568,6 +576,10 @@ impl ProcessSource for MacProcesses {
 
     fn cycle_usage(&self) -> Option<&CycleUsage> {
         None
+    }
+
+    fn network_known(&self) -> bool {
+        self.traffic_known
     }
 
     /// None are listed: reading another application's window titles takes the

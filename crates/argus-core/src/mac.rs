@@ -14,6 +14,7 @@ mod ioreport;
 mod processes;
 mod sensors;
 mod smc;
+mod traffic;
 
 use std::{
     collections::{HashMap, HashSet},
@@ -1422,11 +1423,6 @@ impl Collector {
             Self::with_sources(system, processes, hardware, Some(MacGpuSource::new()));
         let _ = collector.sample();
         collector
-    }
-
-    /// macOS measures traffic per interface, not per process.
-    pub fn enable_process_network(&mut self, _session_name: &str) -> bool {
-        false
     }
 }
 

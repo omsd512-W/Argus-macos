@@ -26,13 +26,15 @@ use std::{
     time::{Duration, Instant},
 };
 
+use super::lock;
+
 /// How long a sample waits for `ps`. Past that the sample keeps the previous
 /// readings, and takes these the next time.
 const TIMES_WAIT: Duration = Duration::from_millis(250);
 /// Seconds between `top`'s reports.
 const FOOTPRINT_SECONDS: &str = "5";
-/// Waits before `top` is started again after it ended, then no more. One that
-/// had run for `STEADY` starts the count over.
+/// Waits before a tool that keeps running is started again after it ended,
+/// then no more. One that had run for `STEADY` starts the count over.
 const STEADY: Duration = Duration::from_secs(600);
 const RESTARTS: [Duration; 3] = [
     Duration::from_secs(5),
@@ -72,7 +74,7 @@ pub(super) struct Footprint {
 }
 
 /// The tools write decimal points and no translated words in this locale.
-fn tool(path: &str) -> Command {
+pub(super) fn tool(path: &str) -> Command {
     let mut command = Command::new(path);
     command
         .env_clear()
@@ -218,17 +220,21 @@ struct TopState {
 /// A `top` that keeps reporting, and the last report of every process.
 pub(super) struct Top(Arc<TopState>);
 
-fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
-    mutex.lock().unwrap_or_else(|e| e.into_inner())
-}
-
 impl Top {
     pub(super) fn start() -> Self {
         let state = Arc::new(TopState::default());
         let reader = state.clone();
         let _ = std::thread::Builder::new()
             .name("argus-top".into())
-            .spawn(move || follow(&reader));
+            .spawn(move || {
+                let mut report = 0;
+                keep_running("process footprints", &reader.stopped, || {
+                    let ended = run(&reader, &mut report);
+                    // The last report grows old with nothing to replace it.
+                    lock(&reader.rows).clear();
+                    ended
+                });
+            });
         Self(state)
     }
 
@@ -249,30 +255,31 @@ impl Drop for Top {
     }
 }
 
-/// Reads `top`'s reports until it ends, and starts it again a few times.
-fn follow(state: &TopState) {
-    let mut report = 0;
+/// Runs a tool until it ends, and again a few times, until `stopped`.
+pub(super) fn keep_running(
+    what: &'static str,
+    stopped: &AtomicBool,
+    mut run: impl FnMut() -> std::io::Result<()>,
+) {
     let mut failures = 0;
     loop {
         let started = Instant::now();
-        if let Err(error) = run(state, &mut report) {
-            crate::diagnostics::warn("process footprints", crate::diagnostics::io(&error));
+        if let Err(error) = run() {
+            crate::diagnostics::warn(what, crate::diagnostics::io(&error));
         }
-        // What the last report said grows old with nothing to replace it.
-        lock(&state.rows).clear();
-        if state.stopped.load(Ordering::Acquire) {
+        if stopped.load(Ordering::Acquire) {
             return;
         }
         if started.elapsed() >= STEADY {
             failures = 0;
         }
         let Some(wait) = RESTARTS.get(failures) else {
-            crate::diagnostics::warn("process footprints", "top keeps ending; given up");
+            crate::diagnostics::warn(what, "the tool keeps ending; given up");
             return;
         };
         failures += 1;
         std::thread::sleep(*wait);
-        if state.stopped.load(Ordering::Acquire) {
+        if stopped.load(Ordering::Acquire) {
             return;
         }
     }

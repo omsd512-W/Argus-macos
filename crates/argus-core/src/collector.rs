@@ -50,6 +50,11 @@ pub trait ProcessSource {
     fn prefetch(&mut self, _logical_cpus: u32) {}
     fn sample(&mut self, logical_cpus: u32, precise_idle_fraction: Option<f64>) -> Vec<ProcessRow>;
     fn cycle_usage(&self) -> Option<&CycleUsage>;
+    /// Whether the rows came with their network traffic; on Windows the
+    /// collector adds it.
+    fn network_known(&self) -> bool {
+        false
+    }
     fn taskbar_windows(&self) -> Vec<TaskbarWindow>;
     /// The processes listed as apps: those owning one of `windows`, unless
     /// the platform knows the owners without being able to list the windows.
@@ -447,7 +452,7 @@ where
             self.network.is_some()
         };
         #[cfg(not(windows))]
-        let process_network = false;
+        let process_network = self.processes.network_known();
 
         let sessions = self.system.sessions();
 
