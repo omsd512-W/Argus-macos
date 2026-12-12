@@ -1622,7 +1622,8 @@ fn disk_identity(driver: IoObject) -> Option<(String, u64, &'static str, Option<
         }
         release_object(iterator);
     }
-    if image {
+    // A card reader or an optical drive without a medium holds nothing to list.
+    if image || size == 0 {
         return None;
     }
     Some((model, size, bus, ssd, removable))
