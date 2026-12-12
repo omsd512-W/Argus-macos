@@ -157,8 +157,8 @@ struct SockAddrIn6 {
     scope_id: u32,
 }
 
-/// `struct if_data`: the 32-bit interface counters `getifaddrs` reports.
-/// Rates handle their wrapping at 4 GiB.
+/// `struct if_data`: what `getifaddrs` tells of an interface. Its counters of
+/// 32 bits start again at 4 GiB (`interface_bytes`).
 #[repr(C)]
 #[derive(Clone, Copy)]
 struct IfData {
@@ -676,12 +676,10 @@ fn bytes_per_second(bytes: u64, seconds: f64) -> u64 {
     }
 }
 
-/// 32-bit interface counters wrap at 4 GiB.
-fn counter_rate(now: u32, before: u32, seconds: f64) -> u64 {
-    if seconds <= 0. {
-        return 0;
-    }
-    (f64::from(now.wrapping_sub(before)) / seconds) as u64
+/// An interface that came back, as a VPN's does when it connects again, counts
+/// from zero: nothing is known of the time in between.
+fn counter_rate(now: u64, before: u64, seconds: f64) -> u64 {
+    bytes_per_second(now.saturating_sub(before), seconds)
 }
 
 // ---------------------------------------------------------------------------
@@ -741,7 +739,7 @@ impl DiskPrev {
 }
 
 struct NicPrev {
-    counters: Option<((u32, u32), Instant)>,
+    counters: Option<((u64, u64), Instant)>,
 }
 
 impl MacHardware {
@@ -1446,7 +1444,7 @@ fn window_owners(option: u32) -> HashSet<u32> {
 // Network interfaces
 
 struct InterfaceData {
-    counters: (u32, u32),
+    counters: (u64, u64),
     baudrate: u32,
     mac: Option<String>,
 }
@@ -1459,11 +1457,54 @@ struct Interface {
     ipv6: Vec<String>,
 }
 
+/// The bytes each interface received and sent, by its index: the 64-bit
+/// counters of `struct if_msghdr2`, which do not start again at 4 GiB.
+fn interface_bytes() -> HashMap<u16, (u64, u64)> {
+    const CTL_NET: c_int = 4;
+    const PF_ROUTE: c_int = 17;
+    const NET_RT_IFLIST2: c_int = 6;
+    interface_messages(&crate::mac_proc::entries(&mut [
+        CTL_NET,
+        PF_ROUTE,
+        0,
+        0,
+        NET_RT_IFLIST2,
+        0,
+    ]))
+}
+
+fn interface_messages(mut list: &[u8]) -> HashMap<u16, (u64, u64)> {
+    const RTM_IFINFO2: u8 = 0x12;
+    let mut found = HashMap::new();
+    while let Some(length) = list.first_chunk().copied().map(u16::from_ne_bytes) {
+        let Some((message, rest)) = list.split_at_checked(length.into()) else {
+            break;
+        };
+        // A length of nothing would never end.
+        if message.is_empty() {
+            break;
+        }
+        list = rest;
+        let counter = |at: usize| {
+            let bytes = message.get(at..)?.first_chunk()?;
+            Some(u64::from_ne_bytes(*bytes))
+        };
+        if message.get(3) == Some(&RTM_IFINFO2)
+            && let Some(index) = message.get(12..).and_then(|bytes| bytes.first_chunk())
+            && let (Some(received), Some(sent)) = (counter(96), counter(104))
+        {
+            found.insert(u16::from_ne_bytes(*index), (received, sent));
+        }
+    }
+    found
+}
+
 fn interfaces() -> Option<Vec<Interface>> {
     let mut head: *mut IfAddrs = std::ptr::null_mut();
     if unsafe { getifaddrs(&mut head) } != 0 || head.is_null() {
         return None;
     }
+    let bytes = interface_bytes();
     let mut by_name: HashMap<String, Interface> = HashMap::new();
     let mut current = head;
     while !current.is_null() {
@@ -1515,7 +1556,10 @@ fn interfaces() -> Option<Vec<Interface>> {
                         if !entry.data.is_null() {
                             let counters = unsafe { &*entry.data.cast::<IfData>() };
                             interface.data = Some(InterfaceData {
-                                counters: (counters.ibytes, counters.obytes),
+                                counters: bytes
+                                    .get(&link.index)
+                                    .copied()
+                                    .unwrap_or((counters.ibytes.into(), counters.obytes.into())),
                                 baudrate: counters.baudrate,
                                 mac,
                             });
@@ -1600,10 +1644,36 @@ mod tests {
     }
 
     #[test]
-    fn interface_counters_wrap_at_32_bits() {
+    fn an_interface_that_counts_from_zero_again_has_no_rate() {
         assert_eq!(counter_rate(1000, 500, 1.0), 500);
-        assert_eq!(counter_rate(100, u32::MAX - 400, 1.0), 501);
+        assert_eq!(counter_rate(5 << 32, (5 << 32) - 400, 2.0), 200);
+        assert_eq!(counter_rate(100, 500_000_000, 1.0), 0);
         assert_eq!(counter_rate(100, 100, 0.0), 0);
+    }
+
+    #[test]
+    fn interface_bytes_are_read_message_by_message() {
+        let message = |kind: u8, index: u16, received: u64, sent: u64| {
+            let mut bytes = vec![0u8; 160];
+            bytes[..2].copy_from_slice(&160u16.to_ne_bytes());
+            bytes[3] = kind;
+            bytes[12..14].copy_from_slice(&index.to_ne_bytes());
+            bytes[96..104].copy_from_slice(&received.to_ne_bytes());
+            bytes[104..112].copy_from_slice(&sent.to_ne_bytes());
+            bytes
+        };
+        // An address (RTM_NEWADDR) lies between two interfaces.
+        let mut list = message(0x12, 4, 7 << 32, 9);
+        list.extend(message(0x0c, 5, 1, 1));
+        list.extend(message(0x12, 11, 3, 4));
+        let found = interface_messages(&list);
+        assert_eq!(found, HashMap::from([(4, (7 << 32, 9)), (11, (3, 4))]));
+        // One cut short, and one that says it is nothing.
+        assert_eq!(interface_messages(&list[..400]).len(), 1);
+        assert!(interface_messages(&[0; 8]).is_empty());
+        // Every interface this Mac lists has them.
+        let here = interface_bytes();
+        assert!(!here.is_empty());
     }
 
     #[test]

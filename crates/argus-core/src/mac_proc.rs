@@ -81,7 +81,7 @@ pub struct ProcessInfo {
 
 /// The entries `mib` selects. The table can grow between the size query and
 /// the read, which then fails for want of room: it is asked again.
-fn entries(mib: &mut [c_int]) -> Vec<u8> {
+pub(crate) fn entries(mib: &mut [c_int]) -> Vec<u8> {
     for _ in 0..4 {
         let mut size = 0usize;
         let asked = unsafe {
