@@ -1,8 +1,10 @@
 {
   "title": "Exécuter une nouvelle tâche",
   "description": "Ouvrez une application, un dossier ou un document. Les arguments de démarrage sont pris en charge.",
+  "description@mac": "Ouvrez une application, un fichier, un dossier ou une adresse web, ou exécutez une commande avec ses arguments.",
   "command": "Ouvrir",
   "placeholder": "explorer.exe ou un chemin d’accès à une application",
+  "placeholder@mac": "Safari ou ~/Downloads",
   "browse": "Parcourir…",
   "administrator": "Exécuter en tant qu’administrateur",
   "administratorHint": "Une autorisation Windows est requise avant le lancement.",

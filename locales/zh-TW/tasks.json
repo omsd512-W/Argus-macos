@@ -1,8 +1,10 @@
 {
   "title": "執行新工作",
   "description": "開啟應用程式、資料夾或文件，亦可輸入啟動參數。",
+  "description@mac": "開啟應用程式、檔案、資料夾或網址，亦可執行帶參數的命令。",
   "command": "開啟",
   "placeholder": "explorer.exe 或程式路徑",
+  "placeholder@mac": "Safari 或 ~/Downloads",
   "browse": "瀏覽…",
   "administrator": "以系統管理員身分執行",
   "administratorHint": "啟動前需經 Windows 授權。",

@@ -238,6 +238,35 @@ fn organization(certificate: &str) -> Option<String> {
     (!name.is_empty()).then(|| name.to_owned())
 }
 
+/// The application the Finder shows by `name`, in the system's language, in
+/// the folders applications are kept in and those right inside them.
+pub fn shown_as(name: &str) -> Option<PathBuf> {
+    let applications = |folder: &Path| {
+        std::fs::read_dir(folder)
+            .into_iter()
+            .flatten()
+            .flatten()
+            .map(|entry| entry.path())
+            .partition::<Vec<_>, _>(|path| path.extension().is_some_and(|e| e == "app"))
+    };
+    let home = std::env::var_os("HOME").map(|home| Path::new(&home).join("Applications"));
+    let mut folders = vec!["/Applications".into(), "/System/Applications".into()];
+    folders.extend(home);
+    let mut inside = Vec::new();
+    for folder in &folders {
+        let (found, others) = applications(folder);
+        inside.extend(found);
+        inside.extend(others.iter().flat_map(|folder| applications(folder).0));
+    }
+    let wanted = name.trim().to_lowercase();
+    inside.into_iter().find(|path| {
+        display_name(path).is_some_and(|shown| {
+            let shown = shown.strip_suffix(".app").unwrap_or(&shown);
+            shown.to_lowercase() == wanted
+        })
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

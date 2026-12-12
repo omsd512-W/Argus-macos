@@ -1,8 +1,10 @@
 {
   "title": "새 작업 실행",
   "description": "앱, 폴더 또는 문서를 엽니다. 실행 인수를 함께 입력할 수 있습니다.",
+  "description@mac": "앱, 파일, 폴더 또는 웹 주소를 열거나 인수와 함께 명령을 실행합니다.",
   "command": "열기",
   "placeholder": "explorer.exe 또는 앱 경로",
+  "placeholder@mac": "Safari 또는 ~/Downloads",
   "browse": "찾아보기…",
   "administrator": "관리자 권한으로 실행",
   "administratorHint": "실행하려면 먼저 Windows의 관리자 권한 요청을 승인해야 합니다.",

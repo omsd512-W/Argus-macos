@@ -388,7 +388,8 @@ impl Desktop {
                 } else {
                     message
                 },
-                if failure_kind == "cancelled" {
+                // The codes are Windows' own.
+                if failure_kind == "cancelled" || theme::mac() {
                     None
                 } else {
                     super::hex_code(&failure["code"])
@@ -595,29 +596,32 @@ impl Desktop {
                                                 ),
                                         ),
                                 )
-                                // 2. Identity selector row
-                                .child(
-                                    div()
-                                        .flex()
-                                        .flex_col()
-                                        .gap(px(6.))
-                                        .child(
-                                            div()
-                                                .font_weight(theme::LABEL_WEIGHT)
-                                                .child(label("tasks.identity.label")),
-                                        )
-                                        .child(
-                                            div()
-                                                .flex()
-                                                .items_center()
-                                                .gap(px(10.))
-                                                .child(identity_select)
-                                                .child(
-                                                    icon(identity_glyph, identity_glyph_color)
-                                                        .size(px(16.)),
-                                                ),
-                                        ),
-                                )
+                                // 2. Identity selector row: on macOS
+                                // everything starts as the user.
+                                .when(!theme::mac(), |d| {
+                                    d.child(
+                                        div()
+                                            .flex()
+                                            .flex_col()
+                                            .gap(px(6.))
+                                            .child(
+                                                div()
+                                                    .font_weight(theme::LABEL_WEIGHT)
+                                                    .child(label("tasks.identity.label")),
+                                            )
+                                            .child(
+                                                div()
+                                                    .flex()
+                                                    .items_center()
+                                                    .gap(px(10.))
+                                                    .child(identity_select)
+                                                    .child(
+                                                        icon(identity_glyph, identity_glyph_color)
+                                                            .size(px(16.)),
+                                                    ),
+                                            ),
+                                    )
+                                })
                                 // 3. Expandable "Other user..." credential section
                                 .when(identity == "otherUser", |d| {
                                     d.child(self.other_user_panel(
@@ -631,7 +635,14 @@ impl Desktop {
                                     ))
                                 })
                                 // 4. Enable all privileges checkbox
-                                .child(self.all_privileges_toggle(id, all_privileges, pending, cx))
+                                .when(!theme::mac(), |d| {
+                                    d.child(self.all_privileges_toggle(
+                                        id,
+                                        all_privileges,
+                                        pending,
+                                        cx,
+                                    ))
+                                })
                                 // 5. Contextual hint / error strip
                                 .child(
                                     div()

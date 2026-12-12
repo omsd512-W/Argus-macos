@@ -1,8 +1,10 @@
 {
   "title": "运行新任务",
   "description": "打开应用、文件夹或文档，也可输入启动参数。",
+  "description@mac": "打开应用、文件、文件夹或网址，也可运行带参数的命令。",
   "command": "打开",
   "placeholder": "explorer.exe 或程序路径",
+  "placeholder@mac": "Safari 或 ~/Downloads",
   "browse": "浏览…",
   "administrator": "以管理员身份运行",
   "administratorHint": "启动前需经 Windows 授权。",

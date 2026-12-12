@@ -4,6 +4,8 @@
 mod command_line;
 #[cfg(windows)]
 mod credentials;
+#[cfg(target_os = "macos")]
+mod macos;
 mod options;
 mod tokens;
 #[cfg(windows)]
@@ -13,13 +15,21 @@ pub use options::{SecretString, TaskIdentity, TaskOptions, requires_danger_warni
 pub use tokens::{quote, wide};
 #[cfg(windows)]
 pub use uac_pipe::launch_with;
-#[cfg(not(windows))]
+/// macOS starts everything as the user: the dialog asks for no other identity.
+#[cfg(target_os = "macos")]
+pub fn launch_with(_owner: usize, options: TaskOptions) -> Result<(), TaskError> {
+    if options.identity != TaskIdentity::Standard || options.all_privileges {
+        return Err(TaskError::code("unsupported", 50));
+    }
+    macos::launch(&options.command)
+}
+#[cfg(not(any(windows, target_os = "macos")))]
 pub fn launch_with(_owner: usize, _options: TaskOptions) -> Result<(), TaskError> {
     Err(TaskError::code("unsupported", 50))
 }
 use serde::{Deserialize, Serialize};
 
-#[cfg(any(windows, test))]
+#[cfg(any(windows, target_os = "macos", test))]
 const MAX_COMMAND: usize = 8192;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -73,24 +83,25 @@ impl TaskError {
     }
 }
 
-#[cfg(any(windows, test))]
+#[cfg(any(windows, target_os = "macos", test))]
 fn valid(command: &str) -> bool {
     !command.trim().is_empty()
         && !command.contains(['\0', '\r', '\n'])
         && command.encode_utf16().count() <= MAX_COMMAND
 }
 
-#[cfg(any(windows, test))]
+#[cfg(any(windows, target_os = "macos", test))]
 #[derive(PartialEq)]
 enum Existing {
     File,
     Other,
     /// Refused to this account, there or not: another identity may open it.
+    #[cfg_attr(not(windows), allow(dead_code))]
     Denied,
 }
 
 /// Keep the argument tail verbatim. Re-quoting parsed arguments changes what many apps receive.
-#[cfg(any(windows, test))]
+#[cfg(any(windows, target_os = "macos", test))]
 fn split_command(
     command: &str,
     existing: impl Fn(&str) -> Option<Existing>,

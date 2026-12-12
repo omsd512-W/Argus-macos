@@ -1,8 +1,10 @@
 {
   "title": "Yeni görev çalıştır",
   "description": "Bir uygulama, klasör veya belge açın. Başlangıç bağımsız değişkenleri desteklenir.",
+  "description@mac": "Bir uygulama, dosya, klasör veya web adresi açın ya da bağımsız değişkenleriyle bir komut çalıştırın.",
   "command": "Aç",
   "placeholder": "explorer.exe veya bir uygulama yolu",
+  "placeholder@mac": "Safari veya ~/Downloads",
   "browse": "Gözat…",
   "administrator": "Yönetici olarak çalıştır",
   "administratorHint": "Başlatmadan önce Windows yetkilendirmesi gerekir.",

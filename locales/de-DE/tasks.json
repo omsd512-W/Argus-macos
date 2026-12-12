@@ -1,8 +1,10 @@
 {
   "title": "Neue Aufgabe ausführen",
   "description": "Öffnen Sie eine App, einen Ordner oder ein Dokument. Startargumente werden unterstützt.",
+  "description@mac": "Öffnen Sie eine App, eine Datei, einen Ordner oder eine Webadresse, oder führen Sie einen Befehl mit Argumenten aus.",
   "command": "Öffnen",
   "placeholder": "explorer.exe oder ein App-Pfad",
+  "placeholder@mac": "Safari oder ~/Downloads",
   "browse": "Durchsuchen…",
   "administrator": "Als Administrator ausführen",
   "administratorHint": "Vor dem Start ist eine Windows-Autorisierung erforderlich.",

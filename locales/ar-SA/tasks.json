@@ -1,8 +1,10 @@
 {
   "title": "تشغيل مهمة جديدة",
   "description": "افتح تطبيقًا أو مجلدًا أو مستندًا. معاملات بدء التشغيل مدعومة.",
+  "description@mac": "افتح تطبيقًا أو ملفًا أو مجلدًا أو عنوان ويب، أو نفّذ أمرًا مع معاملاته.",
   "command": "فتح",
   "placeholder": "explorer.exe أو مسار تطبيق",
+  "placeholder@mac": "Safari أو ~/Downloads",
   "browse": "استعراض…",
   "administrator": "التشغيل كمسؤول",
   "administratorHint": "يلزم تفويض Windows قبل التشغيل.",

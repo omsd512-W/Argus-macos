@@ -1,8 +1,10 @@
 {
   "title": "Run new task",
   "description": "Open an app, folder or document. Startup arguments are supported.",
+  "description@mac": "Open an app, file, folder or web address, or run a command with its arguments.",
   "command": "Open",
   "placeholder": "explorer.exe or an app path",
+  "placeholder@mac": "Safari or ~/Downloads",
   "browse": "Browse…",
   "administrator": "Run as administrator",
   "administratorHint": "Windows authorization is required before launch.",

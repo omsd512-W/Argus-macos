@@ -1,8 +1,10 @@
 {
   "title": "Ejecutar nueva tarea",
   "description": "Abrir una aplicación, carpeta o documento, con parámetros de inicio opcionales.",
+  "description@mac": "Abre una aplicación, un archivo, una carpeta o una dirección web, o ejecuta un comando con sus argumentos.",
   "command": "Abrir",
   "placeholder": "explorer.exe o la ruta de una aplicación",
+  "placeholder@mac": "Safari o ~/Downloads",
   "browse": "Examinar…",
   "administrator": "Ejecutar como administrador",
   "administratorHint": "Se requiere autorización de Windows antes de iniciar la tarea.",

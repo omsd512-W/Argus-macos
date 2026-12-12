@@ -1,8 +1,10 @@
 {
   "title": "Executar nova tarefa",
   "description": "Abra um aplicativo, pasta ou documento. Argumentos de inicialização são suportados.",
+  "description@mac": "Abra um aplicativo, arquivo, pasta ou endereço da web, ou execute um comando com seus argumentos.",
   "command": "Abrir",
   "placeholder": "explorer.exe ou caminho de um aplicativo",
+  "placeholder@mac": "Safari ou ~/Downloads",
   "browse": "Procurar…",
   "administrator": "Executar como administrador",
   "administratorHint": "A autorização do Windows é necessária antes da execução.",

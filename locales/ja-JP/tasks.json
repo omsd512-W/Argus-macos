@@ -1,8 +1,10 @@
 {
   "title": "新しいタスクの実行",
   "description": "アプリ、フォルダー、またはドキュメントを開きます。起動引数がサポートされています。",
+  "description@mac": "アプリ、ファイル、フォルダー、Web アドレスを開くか、引数を付けてコマンドを実行します。",
   "command": "開く",
   "placeholder": "explorer.exe またはアプリのパス",
+  "placeholder@mac": "Safari または ~/Downloads",
   "browse": "参照…",
   "administrator": "管理者として実行",
   "administratorHint": "起動には Windows の承認が必要です。",

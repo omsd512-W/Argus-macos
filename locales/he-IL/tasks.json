@@ -1,8 +1,10 @@
 {
   "title": "הפעל משימה חדשה",
   "description": "פתיחת אפליקציה, תיקייה או מסמך. ניתן להוסיף ארגומנטים להפעלה.",
+  "description@mac": "פתיחת אפליקציה, קובץ, תיקייה או כתובת אינטרנט, או הרצת פקודה עם ארגומנטים.",
   "command": "פתח",
   "placeholder": "explorer.exe או נתיב של אפליקציה",
+  "placeholder@mac": "Safari או ‎~/Downloads",
   "browse": "עיון…",
   "administrator": "הפעל כמנהל מערכת",
   "administratorHint": "נדרש אישור של Windows לפני ההפעלה.",
