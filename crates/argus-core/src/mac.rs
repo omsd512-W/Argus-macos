@@ -47,7 +47,6 @@ const HOST_VM_INFO64: c_int = 4;
 const CPU_STATE_MAX: usize = 4;
 const CPU_STATE_SYSTEM: usize = 1;
 const CPU_STATE_IDLE: usize = 2;
-const CPU_STATE_NICE: usize = 3;
 
 const MAX_STRING: usize = 512;
 
@@ -490,41 +489,7 @@ impl MacSystem {
         let Some(previous) = previous.filter(|previous| previous.len() == current.len()) else {
             return (0., 0., vec![None; cpus], vec![None; cpus]);
         };
-        let mut cores = Vec::with_capacity(cpus);
-        let mut kernel = Vec::with_capacity(cpus);
-        let mut total_busy = 0u64;
-        let mut total_kernel = 0u64;
-        for (now, before) in current.iter().zip(&previous) {
-            let mut busy = 0u64;
-            let mut kernel_ticks = 0u64;
-            let mut all = 0u64;
-            for index in 0..CPU_STATE_MAX {
-                let delta = now[index].wrapping_sub(before[index]) as u64;
-                all += delta;
-                if index != CPU_STATE_IDLE {
-                    busy += delta;
-                }
-                if index == CPU_STATE_SYSTEM || index == CPU_STATE_NICE {
-                    kernel_ticks += delta;
-                }
-            }
-            if all == 0 {
-                cores.push(None);
-                kernel.push(None);
-                continue;
-            }
-            total_busy += busy;
-            total_kernel += kernel_ticks;
-            cores.push(Some((busy as f64 / all as f64 * 100.) as f32));
-            kernel.push(Some((kernel_ticks as f64 / all as f64 * 100.) as f32));
-        }
-        let cpu = cores.iter().flatten().copied().sum::<f32>() / cores.len().max(1) as f32;
-        let cpu_kernel = if total_busy == 0 {
-            0.
-        } else {
-            (total_kernel as f64 / total_busy as f64 * 100.) as f32
-        };
-        (cpu, cpu_kernel, cores, kernel)
+        cpu_usage(&previous, &current)
     }
 
     fn vm_sample(&mut self) -> Option<VmStatistics64> {
@@ -539,6 +504,71 @@ impl MacSystem {
             )
         };
         (kr == 0).then_some(stats)
+    }
+}
+
+/// The load between two readings of every processor's ticks, percent: the
+/// machine's, the kernel's part of it, and both by processor. A processor
+/// without a tick in between has no reading.
+fn cpu_usage(
+    previous: &[[u32; CPU_STATE_MAX]],
+    current: &[[u32; CPU_STATE_MAX]],
+) -> (f32, f32, Vec<Option<f32>>, Vec<Option<f32>>) {
+    let mut cores = Vec::with_capacity(current.len());
+    let mut kernel = Vec::with_capacity(current.len());
+    let (mut all, mut all_busy, mut all_system) = (0u64, 0u64, 0u64);
+    let percent = |part: u64, whole: u64| (part as f64 / whole as f64 * 100.) as f32;
+    for (now, before) in current.iter().zip(previous) {
+        let spent: [u64; CPU_STATE_MAX] =
+            std::array::from_fn(|state| u64::from(now[state].wrapping_sub(before[state])));
+        let total: u64 = spent.iter().sum();
+        if total == 0 {
+            cores.push(None);
+            kernel.push(None);
+            continue;
+        }
+        let busy = total - spent[CPU_STATE_IDLE];
+        // Low-priority ("nice") time is spent in user mode.
+        let system = spent[CPU_STATE_SYSTEM];
+        cores.push(Some(percent(busy, total)));
+        kernel.push(Some(percent(system, total)));
+        all += total;
+        all_busy += busy;
+        all_system += system;
+    }
+    if all == 0 {
+        return (0., 0., cores, kernel);
+    }
+    (
+        percent(all_busy, all),
+        percent(all_system, all),
+        cores,
+        kernel,
+    )
+}
+
+/// How Activity Monitor divides memory, in bytes: what is neither used nor
+/// cached is free.
+struct Memory {
+    /// "Memory Used". More than the app memory, the wired and the compressed
+    /// listed beside it: what the firmware keeps for itself (0.6 of 36 GB on
+    /// an M5 Max) is in no page count, but not free either.
+    used: u64,
+    /// "Cached Files": pages of files, and those their owners marked as
+    /// disposable.
+    cached: u64,
+}
+
+impl Memory {
+    fn of(vm: &VmStatistics64, page: u64, total: u64) -> Self {
+        let pages = |count: u32| u64::from(count) * page;
+        let cached = pages(vm.external_page_count) + pages(vm.purgeable_count);
+        // Pages read ahead of their use count both as free and as a file's.
+        let free = pages(vm.free_count.saturating_sub(vm.speculative_count));
+        Self {
+            used: total.saturating_sub(free).saturating_sub(cached),
+            cached,
+        }
     }
 }
 
@@ -562,21 +592,10 @@ impl SystemSource for MacSystem {
             ..SystemStats::default()
         };
         if let Some(vm) = self.vm_sample() {
-            let page = self.page_size;
-            let pages = |count: u32| u64::from(count) * page;
-            // Activity Monitor's "Memory Used": app memory (internal pages
-            // that can still be purged), wired and compressed.
-            let app = pages(vm.internal_page_count.saturating_sub(vm.purgeable_count));
-            let wired = pages(vm.wire_count);
-            let compressed = pages(vm.compressor_page_count);
-            let used = app.saturating_add(wired).saturating_add(compressed);
-            stats.mem_used = used.min(self.total_memory);
-            stats.mem_available = self.total_memory.saturating_sub(stats.mem_used);
-            stats.cached = pages(
-                vm.external_page_count
-                    .saturating_add(vm.purgeable_count)
-                    .saturating_add(vm.speculative_count),
-            );
+            let memory = Memory::of(&vm, self.page_size, self.total_memory);
+            stats.mem_used = memory.used;
+            stats.mem_available = self.total_memory - stats.mem_used;
+            stats.cached = memory.cached;
         }
         if let Some(swap) = sysctl::<XswUsage>("vm.swapusage") {
             stats.commit_used = stats.mem_used.saturating_add(swap.used);
