@@ -7,6 +7,7 @@
 //! Windows compression store have no macOS source here.
 
 mod foreign;
+mod gpu;
 mod processes;
 
 use std::{
@@ -18,8 +19,8 @@ use std::{
 
 use crate::{
     MetaStore,
-    collector::{GpuSource, HardwareSource, ProcessSource as _, SystemSource},
-    gpu_process::{GpuAdapters, ProcessGpu},
+    collector::{HardwareSource, ProcessSource as _, SystemSource},
+    gpu_process::GpuAdapters,
     hardware::{
         CpuInfo, CpuThread, DiskInfo, DiskStats, GpuInfo, GpuStats, Hardware, MemoryInfo, NicInfo,
         NicStats,
@@ -609,30 +610,6 @@ fn counter_rate(now: u32, before: u32, seconds: f64) -> u64 {
 }
 
 // ---------------------------------------------------------------------------
-// Per-process GPU usage
-
-/// macOS exposes no per-process GPU engine counters here: the tracker stays
-/// off rather than reporting zero usage for every row.
-pub struct MacGpuProcesses;
-
-impl GpuSource for MacGpuProcesses {
-    fn sample(&mut self) -> HashMap<u32, ProcessGpu> {
-        HashMap::new()
-    }
-
-    fn memory_available(&self) -> [bool; 2] {
-        [false, false]
-    }
-
-    fn unknown_adapters(&self) -> &HashSet<u64> {
-        static EMPTY: std::sync::LazyLock<HashSet<u64>> = std::sync::LazyLock::new(HashSet::new);
-        &EMPTY
-    }
-
-    fn set_adapters(&mut self, _adapters: GpuAdapters) {}
-}
-
-// ---------------------------------------------------------------------------
 // Hardware: CPU identity, disks, network adapters and the GPU
 
 pub struct MacHardware {
@@ -999,6 +976,7 @@ unsafe extern "C" {
     fn CFGetTypeID(value: CFTypeRef) -> usize;
     fn CFNumberGetValue(number: CFTypeRef, kind: c_int, value: *mut c_void) -> u8;
     fn CFDictionaryGetValue(dictionary: CFDictionaryRef, key: *const c_void) -> CFTypeRef;
+    fn CFArrayGetTypeID() -> usize;
     fn CFArrayGetCount(array: CFArrayRef) -> isize;
     fn CFArrayGetValueAtIndex(array: CFArrayRef, index: isize) -> CFTypeRef;
     fn CFRelease(value: CFTypeRef);
@@ -1033,6 +1011,7 @@ unsafe extern "C" {
         parent: *mut IoObject,
     ) -> c_int;
     fn IORegistryEntryGetName(entry: IoObject, name: *mut c_char) -> c_int;
+    fn IORegistryEntryGetRegistryEntryID(entry: IoObject, id: *mut u64) -> c_int;
     fn IORegistryEntryGetChildIterator(
         entry: IoObject,
         plane: *const c_char,
@@ -1072,6 +1051,12 @@ fn services(class: &str) -> Vec<IoObject> {
     if unsafe { IOServiceGetMatchingServices(0, matching, &mut iterator) } != 0 {
         return Vec::new();
     }
+    iterate(iterator)
+}
+
+/// The iterator's entries, each to be released when done; releases the
+/// iterator.
+fn iterate(iterator: IoObject) -> Vec<IoObject> {
     let mut entries = Vec::new();
     loop {
         let entry = unsafe { IOIteratorNext(iterator) };
@@ -1396,10 +1381,11 @@ fn push_unique(list: &mut Vec<String>, value: String) {
 /// The macOS collector: the sources above, in the order the collector holds
 /// them. Defined here rather than in `collector` so that the two modules do
 /// not depend on each other.
+pub use gpu::MacGpuSource;
 pub use processes::MacProcesses;
 
 pub type Collector =
-    crate::collector::CollectorWith<MacSystem, MacProcesses, MacGpuProcesses, MacHardware>;
+    crate::collector::CollectorWith<MacSystem, MacProcesses, MacGpuSource, MacHardware>;
 
 impl Collector {
     /// Creates the collector and takes a priming sample, so the first
@@ -1411,7 +1397,7 @@ impl Collector {
         processes.sample(system.logical_cpus(), None);
         let hardware = MacHardware::new();
         let mut collector =
-            Self::with_sources(system, processes, hardware, None::<MacGpuProcesses>);
+            Self::with_sources(system, processes, hardware, Some(MacGpuSource::new()));
         let _ = collector.sample();
         collector
     }
