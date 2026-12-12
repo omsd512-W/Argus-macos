@@ -15,8 +15,8 @@ use gpui_kit::gpui::Window;
 use objc2::rc::Retained;
 use objc2::{AllocAnyThread, DefinedClass, define_class, msg_send, sel};
 use objc2_app_kit::{
-    NSApplication, NSFloatingWindowLevel, NSNormalWindowLevel, NSStatusBar, NSStatusBarButton,
-    NSStatusItem, NSView, NSWindow, NSWorkspace,
+    NSApplication, NSFloatingWindowLevel, NSNormalWindowLevel, NSScreen, NSStatusBar,
+    NSStatusBarButton, NSStatusItem, NSView, NSWindow, NSWindowStyleMask, NSWorkspace,
 };
 use objc2_foundation::{NSObject, NSObjectProtocol, NSPoint, NSRect, NSSize, NSString};
 use raw_window_handle::{HasWindowHandle, RawWindowHandle};
@@ -112,21 +112,38 @@ pub(crate) fn refresh_main_window() {
     });
 }
 
+/// `x`, `y`, width and height.
+fn parts(frame: NSRect) -> [f64; 4] {
+    [
+        frame.origin.x,
+        frame.origin.y,
+        frame.size.width,
+        frame.size.height,
+    ]
+}
+
 /// The main window's frame in Cocoa screen coordinates (`x`, `y`, width,
-/// height; y grows upward), as saved between runs.
+/// height; y grows upward), as saved between runs. None in full screen, where
+/// the frame is the display's and not one the window returns to.
 pub(crate) fn main_window_frame() -> Option<[f64; 4]> {
     objc2::MainThreadMarker::new()?;
     MAIN_WINDOW.with(|slot| {
-        slot.borrow().as_ref().map(|window| {
-            let frame = window.frame();
-            [
-                frame.origin.x,
-                frame.origin.y,
-                frame.size.width,
-                frame.size.height,
-            ]
-        })
+        let slot = slot.borrow();
+        let window = slot.as_ref()?;
+        (!window.styleMask().contains(NSWindowStyleMask::FullScreen)).then(|| parts(window.frame()))
     })
+}
+
+/// What the menu bar and the Dock leave of each display, the primary one
+/// first, in the same coordinates.
+pub(crate) fn work_areas() -> Vec<[f64; 4]> {
+    let Some(marker) = objc2::MainThreadMarker::new() else {
+        return Vec::new();
+    };
+    NSScreen::screens(marker)
+        .iter()
+        .map(|screen| parts(screen.visibleFrame()))
+        .collect()
 }
 
 /// Moves and resizes the main window to a saved frame; returns whether
