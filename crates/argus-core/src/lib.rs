@@ -39,6 +39,8 @@ mod mac_apps;
 #[cfg(target_os = "macos")]
 mod mac_background_items;
 #[cfg(target_os = "macos")]
+mod mac_files;
+#[cfg(target_os = "macos")]
 mod mac_launchd;
 #[cfg(target_os = "macos")]
 mod mac_locale;

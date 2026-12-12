@@ -110,26 +110,51 @@
   "inspector": {
     "title": "プロセスの検査",
     "handles": "ハンドル",
+    "handles@mac": "ディスクリプタ",
     "files": "ファイル",
     "modules": "DLL / モジュール",
+    "modules@mac": "マップされたファイル",
     "threads": "スレッド",
     "refresh": "更新",
     "loading": "読み取り中…",
     "unavailable": "このプロセスを読み取れませんでした。",
+    "unavailable@mac": "このプロセスは読み取れません。別のアカウントのプロセスか、すでに終了しています。",
     "incomplete": "結果は不完全です。タイムアウト、件数制限、またはデータの読み取り失敗が発生しました。",
     "entries": "項目",
     "value": "ハンドル値",
+    "value@mac": "ディスクリプタ",
     "type": "種類",
     "name": "名前",
     "access": "アクセスマスク",
+    "access@mac": "アクセス",
     "address": "アドレス",
     "size": "サイズ（バイト）",
     "path": "パス",
     "tid": "TID",
+    "tid@mac": "スレッド ID",
     "priority": "優先度",
     "state": "状態コード",
+    "state@mac": "状態",
     "wait": "待機理由コード",
     "cpu": "CPU 時間（ms）",
-    "switches": "コンテキスト切り替え"
+    "switches": "コンテキスト切り替え",
+    "object": {
+      "file": "ファイル",
+      "folder": "フォルダ",
+      "device": "デバイス",
+      "socket": "ソケット",
+      "pipe": "パイプ",
+      "sharedMemory": "共有メモリ",
+      "semaphore": "セマフォ",
+      "other": "その他"
+    },
+    "threadState": {
+      "running": "実行中",
+      "waiting": "待機中",
+      "uninterruptible": "割り込み不可",
+      "stopped": "停止",
+      "halted": "安全点で停止",
+      "unknown": "不明"
+    }
   }
 }

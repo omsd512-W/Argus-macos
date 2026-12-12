@@ -116,26 +116,51 @@
   "inspector": {
     "title": "בדיקת תהליך",
     "handles": "ידיות",
+    "handles@mac": "מתארים",
     "files": "קבצים",
     "modules": "DLL / מודולים",
+    "modules@mac": "קבצים ממופים",
     "threads": "הליכי משנה",
     "refresh": "רענן",
     "loading": "קורא…",
     "unavailable": "לא ניתן לקרוא את התהליך הזה.",
+    "unavailable@mac": "לא ניתן לקרוא את התהליך: הוא שייך לחשבון אחר או שכבר הסתיים.",
     "incomplete": "תוצאות חלקיות: פג הזמן הקצוב לשאילתה, הושגה המגבלה או שלא ניתן היה לקרוא חלק מהנתונים.",
     "entries": "רשומות",
     "value": "ידית",
+    "value@mac": "מתאר",
     "type": "סוג",
     "name": "שם",
     "access": "מסכת גישה",
+    "access@mac": "גישה",
     "address": "כתובת",
     "size": "גודל (בתים)",
     "path": "נתיב",
     "tid": "TID",
+    "tid@mac": "מזהה הליך משנה",
     "priority": "עדיפות",
     "state": "קוד מצב",
+    "state@mac": "מצב",
     "wait": "קוד סיבת המתנה",
     "cpu": "זמן CPU (מילישניות)",
-    "switches": "מעברי הקשר"
+    "switches": "מעברי הקשר",
+    "object": {
+      "file": "קובץ",
+      "folder": "תיקייה",
+      "device": "התקן",
+      "socket": "שקע",
+      "pipe": "צינור",
+      "sharedMemory": "זיכרון משותף",
+      "semaphore": "סמפור",
+      "other": "אחר"
+    },
+    "threadState": {
+      "running": "פועל",
+      "waiting": "ממתין",
+      "uninterruptible": "לא ניתן להפרעה",
+      "stopped": "נעצר",
+      "halted": "נעצר בנקודה בטוחה",
+      "unknown": "לא ידוע"
+    }
   }
 }

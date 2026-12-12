@@ -1266,21 +1266,10 @@ pub mod driver {
     }
 }
 
-/// Handles, modules and threads are read through Windows' native interfaces.
+/// Process inspection is read in place: neither a service nor a child
+/// process takes part.
 pub mod inspector {
-    use argus_core::actions::ActionError;
-    use argus_core::inspector::{Report, Request};
-
-    /// Reports that the platform cannot answer, rather than an empty list
-    /// that would read as a process holding nothing open.
-    pub fn query(request: Request) -> Report {
-        Report {
-            request,
-            error: Some(ActionError::UnsupportedPlatform),
-            incomplete: true,
-            ..Default::default()
-        }
-    }
+    pub use argus_core::inspector::query;
 }
 
 /// The Windows service's client pipes have no macOS counterpart.

@@ -113,26 +113,51 @@
   "inspector": {
     "title": "Inspect process",
     "handles": "Handles",
+    "handles@mac": "Descriptors",
     "files": "Files",
     "modules": "DLLs / modules",
+    "modules@mac": "Mapped files",
     "threads": "Threads",
     "refresh": "Refresh",
     "loading": "Reading…",
     "unavailable": "This process could not be read.",
+    "unavailable@mac": "This process cannot be read: it belongs to another account or has already ended.",
     "incomplete": "Partial results: the query timed out, reached its limit, or could not read some data.",
     "entries": "Entries",
     "value": "Handle",
+    "value@mac": "Descriptor",
     "type": "Type",
     "name": "Name",
     "access": "Access mask",
+    "access@mac": "Access",
     "address": "Address",
     "size": "Size (bytes)",
     "path": "Path",
     "tid": "TID",
+    "tid@mac": "Thread ID",
     "priority": "Priority",
     "state": "State code",
+    "state@mac": "State",
     "wait": "Wait reason code",
     "cpu": "CPU time (ms)",
-    "switches": "Context switches"
+    "switches": "Context switches",
+    "object": {
+      "file": "File",
+      "folder": "Folder",
+      "device": "Device",
+      "socket": "Socket",
+      "pipe": "Pipe",
+      "sharedMemory": "Shared memory",
+      "semaphore": "Semaphore",
+      "other": "Other"
+    },
+    "threadState": {
+      "running": "Running",
+      "waiting": "Waiting",
+      "uninterruptible": "Uninterruptible",
+      "stopped": "Stopped",
+      "halted": "Halted",
+      "unknown": "Unknown"
+    }
   }
 }

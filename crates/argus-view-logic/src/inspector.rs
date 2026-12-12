@@ -1,5 +1,12 @@
 //! Text projection shared by virtualized inspection rows and clipboard output.
-use argus_core::inspector::{Entry, Kind};
+use argus_core::{
+    i18n,
+    inspector::{ACCESS, Entry, Kind, READ, WRITE},
+};
+
+/// Whether handles are file descriptors, numbered from 0 and opened to read
+/// or write, and threads have names.
+const DESCRIPTORS: bool = cfg!(target_os = "macos");
 
 pub fn headings(kind: Kind) -> &'static [&'static str] {
     match kind {
@@ -19,6 +26,13 @@ pub fn headings(kind: Kind) -> &'static [&'static str] {
             "details.inspector.size",
             "details.inspector.path",
         ],
+        Kind::Threads if DESCRIPTORS => &[
+            "details.inspector.tid",
+            "details.inspector.name",
+            "details.inspector.priority",
+            "details.inspector.state",
+            "details.inspector.cpu",
+        ],
         Kind::Threads => &[
             "details.inspector.tid",
             "details.inspector.address",
@@ -31,28 +45,76 @@ pub fn headings(kind: Kind) -> &'static [&'static str] {
     }
 }
 
+/// Whether a column holds numbers, set against the right edge.
+pub fn numeric(kind: Kind, col: usize) -> bool {
+    match kind {
+        Kind::Handles if DESCRIPTORS => col == 0,
+        Kind::Files if DESCRIPTORS => col == 1,
+        Kind::Threads if DESCRIPTORS => matches!(col, 0 | 2 | 4),
+        Kind::Handles => matches!(col, 0 | 3),
+        Kind::Files => col > 0,
+        Kind::Modules => col < 2,
+        Kind::Threads => true,
+    }
+}
+
+fn handle(value: u64) -> String {
+    if DESCRIPTORS {
+        value.to_string()
+    } else {
+        format!("0x{value:X}")
+    }
+}
+
+fn access(mask: u32) -> String {
+    if !DESCRIPTORS {
+        return format!("0x{mask:X}");
+    }
+    match mask & ACCESS {
+        ACCESS => "R/W",
+        READ => "R",
+        WRITE => "W",
+        _ => "—",
+    }
+    .into()
+}
+
+/// What a descriptor stands for in the interface's language; Windows' object
+/// types and the names of protocols and system facilities are shown as is.
+fn object(name: &str) -> String {
+    match name {
+        "file" | "folder" | "device" | "socket" | "pipe" | "sharedMemory" | "semaphore"
+        | "other"
+            if DESCRIPTORS =>
+        {
+            i18n::text(&format!("details.inspector.object.{name}"))
+        }
+        name => name.to_owned(),
+    }
+}
+
 pub fn cells(entry: &Entry) -> Vec<String> {
     let missing = || "—".to_owned();
     match entry {
         Entry::File {
             value,
             path,
-            access,
+            access: mask,
         } => vec![
             path.clone().unwrap_or_else(missing),
-            format!("0x{value:X}"),
-            access.map(|v| format!("0x{v:X}")).unwrap_or_else(missing),
+            handle(*value),
+            mask.map(access).unwrap_or_else(missing),
         ],
         Entry::Handle {
             value,
             object_type,
             name,
-            access,
+            access: mask,
         } => vec![
-            format!("0x{value:X}"),
-            object_type.clone().unwrap_or_else(missing),
+            handle(*value),
+            object_type.as_deref().map(object).unwrap_or_else(missing),
             name.clone().unwrap_or_else(missing),
-            format!("0x{access:X}"),
+            access(*mask),
         ],
         Entry::Module { base, size, path } => vec![
             format!("0x{base:X}"),
@@ -75,6 +137,19 @@ pub fn cells(entry: &Entry) -> Vec<String> {
             wait_reason.to_string(),
             cpu_ms.to_string(),
             switches.to_string(),
+        ],
+        Entry::MacThread {
+            id,
+            name,
+            priority,
+            state,
+            cpu_ms,
+        } => vec![
+            id.to_string(),
+            name.clone().unwrap_or_else(missing),
+            priority.to_string(),
+            i18n::text(&format!("details.inspector.threadState.{}", state.key())),
+            cpu_ms.to_string(),
         ],
     }
 }

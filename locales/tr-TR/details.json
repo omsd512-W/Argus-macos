@@ -113,26 +113,51 @@
   "inspector": {
     "title": "İşlemi incele",
     "handles": "Tanıtıcılar",
+    "handles@mac": "Tanımlayıcılar",
     "files": "Dosyalar",
     "modules": "DLL / modüller",
+    "modules@mac": "Eşlenen dosyalar",
     "threads": "İş parçacıkları",
     "refresh": "Yenile",
     "loading": "Okunuyor…",
     "unavailable": "Bu işlem okunamadı.",
+    "unavailable@mac": "Bu işlem okunamıyor: başka bir hesaba ait veya zaten sona ermiş.",
     "incomplete": "Kısmi sonuçlar: zaman aşımı, sınır veya okunamayan veriler.",
     "entries": "Kayıtlar",
     "value": "Tanıtıcı",
+    "value@mac": "Tanımlayıcı",
     "type": "Tür",
     "name": "Ad",
     "access": "Erişim maskesi",
+    "access@mac": "Erişim",
     "address": "Adres",
     "size": "Boyut (bayt)",
     "path": "Yol",
     "tid": "TID",
+    "tid@mac": "İş parçacığı kimliği",
     "priority": "Öncelik",
     "state": "Durum kodu",
+    "state@mac": "Durum",
     "wait": "Bekleme nedeni kodu",
     "cpu": "CPU süresi (ms)",
-    "switches": "Bağlam geçişleri"
+    "switches": "Bağlam geçişleri",
+    "object": {
+      "file": "Dosya",
+      "folder": "Klasör",
+      "device": "Aygıt",
+      "socket": "Yuva",
+      "pipe": "Kanal",
+      "sharedMemory": "Paylaşılan bellek",
+      "semaphore": "Semafor",
+      "other": "Diğer"
+    },
+    "threadState": {
+      "running": "Çalışıyor",
+      "waiting": "Bekliyor",
+      "uninterruptible": "Kesintisiz bekleme",
+      "stopped": "Durduruldu",
+      "halted": "Güvenli noktada durdu",
+      "unknown": "Bilinmiyor"
+    }
   }
 }

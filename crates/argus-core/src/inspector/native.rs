@@ -122,7 +122,7 @@ fn modules(request: Request, emit: &mut impl FnMut(Event) -> bool) -> Result<(),
             GetModuleInformation(process.0, module, &mut info, size_of::<MODULEINFO>() as u32)
         }
         .ok()
-        .map(|()| info.SizeOfImage);
+        .map(|()| u64::from(info.SizeOfImage));
         if !emit_module(
             Entry::Module {
                 base: module.0 as u64,

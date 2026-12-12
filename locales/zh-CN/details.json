@@ -104,26 +104,51 @@
   "inspector": {
     "title": "进程检查",
     "handles": "句柄",
+    "handles@mac": "描述符",
     "files": "文件",
     "modules": "DLL / 模块",
+    "modules@mac": "映射文件",
     "threads": "线程",
     "refresh": "刷新",
     "loading": "正在读取…",
     "unavailable": "无法读取此进程。",
+    "unavailable@mac": "无法读取此进程：它属于其他账户，或者已经退出。",
     "incomplete": "结果不完整：查询超时、达到数量限制或部分数据无法读取。",
     "entries": "条目",
     "value": "句柄值",
+    "value@mac": "描述符",
     "type": "类型",
     "name": "名称",
     "access": "访问掩码",
+    "access@mac": "访问方式",
     "address": "地址",
     "size": "大小（字节）",
     "path": "路径",
     "tid": "TID",
+    "tid@mac": "线程 ID",
     "priority": "优先级",
     "state": "状态码",
+    "state@mac": "状态",
     "wait": "等待原因码",
     "cpu": "CPU 时间（毫秒）",
-    "switches": "上下文切换"
+    "switches": "上下文切换",
+    "object": {
+      "file": "文件",
+      "folder": "文件夹",
+      "device": "设备",
+      "socket": "套接字",
+      "pipe": "管道",
+      "sharedMemory": "共享内存",
+      "semaphore": "信号量",
+      "other": "其他"
+    },
+    "threadState": {
+      "running": "运行中",
+      "waiting": "等待中",
+      "uninterruptible": "不可中断等待",
+      "stopped": "已停止",
+      "halted": "停在安全点",
+      "unknown": "未知"
+    }
   }
 }

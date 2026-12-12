@@ -2,7 +2,7 @@
 //! virtual rows, headers, column resizing, keyboard selection and accessibility.
 use super::*;
 use argus_core::inspector::{Entry, Report};
-use argus_view_logic::inspector::cells;
+use argus_view_logic::inspector::{cells, numeric};
 use gpui_kit::component::{
     Sizable,
     table::{Column, DataTable, TableDelegate, TableState},
@@ -27,19 +27,13 @@ impl InspectionTable {
         // Format counts regionally; preserve hexadecimal addresses and NT codes.
         if matches!(
             (entry, col),
-            (Entry::Module { .. }, 1) | (Entry::Thread { .. }, 5 | 6)
+            (Entry::Module { .. }, 1)
+                | (Entry::Thread { .. }, 5 | 6)
+                | (Entry::MacThread { .. }, 4)
         ) {
             raw.parse::<f64>().map(theme::count).unwrap_or(raw)
         } else {
             raw
-        }
-    }
-    fn numeric(&self, col: usize) -> bool {
-        match self.kind {
-            Kind::Handles => matches!(col, 0 | 3),
-            Kind::Files => col > 0,
-            Kind::Modules => col < 2,
-            Kind::Threads => true,
         }
     }
 }
@@ -107,7 +101,7 @@ impl TableDelegate for InspectionTable {
             .items_center()
             .text_size(theme::font(12.))
             .text_color(Palette::current(cx).muted)
-            .when(self.numeric(col), |d| d.justify_end())
+            .when(numeric(self.kind, col), |d| d.justify_end())
             .child(div().truncate().child(self.columns[col].name.clone()))
     }
     fn render_td(
@@ -128,7 +122,7 @@ impl TableDelegate for InspectionTable {
             .text_size(theme::font(13.))
             .text_color(Palette::current(cx).ink)
             .font_features(theme::tabular())
-            .when(self.numeric(col), |d| d.justify_end())
+            .when(numeric(self.kind, col), |d| d.justify_end())
             .child(div().min_w_0().truncate().child(text))
             .tooltip(move |window, cx| {
                 widgets::wrapping_tooltip(hint.clone().into(), px(600.), window, cx)
@@ -243,6 +237,7 @@ impl Desktop {
                     Kind::Handles => &[84., 150., 0., 112.],
                     Kind::Files => &[0., 90., 112.],
                     Kind::Modules => &[160., 112., 0.],
+                    Kind::Threads if theme::mac() => &[110., 0., 90., 150., 150.],
                     Kind::Threads => &[80., 160., 80., 85., 120., 145., 130.],
                 };
                 let fixed: f32 = widths.iter().sum::<f32>() * scale;

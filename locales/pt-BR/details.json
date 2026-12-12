@@ -116,26 +116,51 @@
   "inspector": {
     "title": "Inspecionar processo",
     "handles": "Identificadores",
+    "handles@mac": "Descritores",
     "files": "Arquivos",
     "modules": "DLL / módulos",
+    "modules@mac": "Arquivos mapeados",
     "threads": "Threads",
     "refresh": "Atualizar",
     "loading": "Lendo…",
     "unavailable": "Não foi possível ler este processo.",
+    "unavailable@mac": "Não é possível ler este processo: ele pertence a outra conta ou já foi encerrado.",
     "incomplete": "Resultados parciais: tempo esgotado, limite atingido ou dados inacessíveis.",
     "entries": "Entradas",
     "value": "Identificador",
+    "value@mac": "Descritor",
     "type": "Tipo",
     "name": "Nome",
     "access": "Máscara de acesso",
+    "access@mac": "Acesso",
     "address": "Endereço",
     "size": "Tamanho (bytes)",
     "path": "Caminho",
     "tid": "TID",
+    "tid@mac": "ID da thread",
     "priority": "Prioridade",
     "state": "Código de estado",
+    "state@mac": "Estado",
     "wait": "Código de espera",
     "cpu": "Tempo de CPU (ms)",
-    "switches": "Trocas de contexto"
+    "switches": "Trocas de contexto",
+    "object": {
+      "file": "Arquivo",
+      "folder": "Pasta",
+      "device": "Dispositivo",
+      "socket": "Soquete",
+      "pipe": "Pipe",
+      "sharedMemory": "Memória compartilhada",
+      "semaphore": "Semáforo",
+      "other": "Outro"
+    },
+    "threadState": {
+      "running": "Em execução",
+      "waiting": "Aguardando",
+      "uninterruptible": "Ininterruptível",
+      "stopped": "Parada",
+      "halted": "Parada em ponto seguro",
+      "unknown": "Desconhecido"
+    }
   }
 }

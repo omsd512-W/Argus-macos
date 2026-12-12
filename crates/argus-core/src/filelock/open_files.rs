@@ -9,8 +9,7 @@
 //! is the answer.
 
 use std::{
-    collections::{HashMap, HashSet},
-    ffi::{c_int, c_void},
+    collections::HashSet,
     os::unix::fs::MetadataExt,
     path::{Path, PathBuf},
     sync::mpsc,
@@ -22,91 +21,13 @@ use crate::{
     error::ActionError,
     handles::{HandleSummary, MAX_LOCKERS, MAX_PATH_BYTES, PathValidationError},
     identity::ProcessBirthMs,
+    mac_files::{Vnode, descriptors, folders, mapped_files, open_vnode},
     mac_proc::{ProcessInfo, process_lineage, process_path},
 };
 
 const DEADLINE: Duration = Duration::from_secs(12);
 /// Paths asked about at once, as on Windows.
 const MAX_PATHS: usize = 32;
-
-const PROC_PIDLISTFDS: c_int = 1;
-const PROC_PIDVNODEPATHINFO: c_int = 9;
-/// The next region backed by a file, from an address on
-/// (`PROC_PIDREGIONPATHINFO2`, in the kernel's headers but not the SDK's).
-const PROC_PIDREGIONPATHINFO2: c_int = 22;
-const PROC_PIDFDVNODEPATHINFO: c_int = 2;
-const PROX_FDTYPE_VNODE: u32 = 1;
-
-#[repr(C)]
-#[derive(Clone, Copy, Default)]
-struct FileDescriptor {
-    number: i32,
-    kind: u32,
-}
-
-/// `struct vnode_info_path`: the file's attributes, of which the device and
-/// the inode, and its path.
-#[repr(C)]
-#[derive(Clone, Copy)]
-struct VnodePath {
-    device: u32,
-    mode: u16,
-    links: u16,
-    inode: u64,
-    attributes: [u8; 136],
-    path: [u8; 1024],
-}
-
-/// `struct vnode_fdinfowithpath`.
-#[repr(C)]
-#[derive(Clone, Copy)]
-struct OpenFile {
-    file: [u8; 24],
-    vnode: VnodePath,
-}
-
-/// `struct proc_vnodepathinfo`: the working folder and the root.
-#[repr(C)]
-#[derive(Clone, Copy)]
-struct Folders {
-    current: VnodePath,
-    root: VnodePath,
-}
-
-/// `struct proc_regionwithpathinfo`.
-#[repr(C)]
-#[derive(Clone, Copy)]
-struct MappedRegion {
-    region: [u64; 10],
-    address: u64,
-    size: u64,
-    vnode: VnodePath,
-}
-
-unsafe extern "C" {
-    fn proc_pidinfo(
-        pid: c_int,
-        flavor: c_int,
-        arg: u64,
-        buffer: *mut c_void,
-        buffersize: c_int,
-    ) -> c_int;
-    fn proc_pidfdinfo(
-        pid: c_int,
-        fd: c_int,
-        flavor: c_int,
-        buffer: *mut c_void,
-        buffersize: c_int,
-    ) -> c_int;
-}
-
-impl VnodePath {
-    fn path(&self) -> Option<PathBuf> {
-        let end = self.path.iter().position(|&byte| byte == 0)?;
-        let path = std::str::from_utf8(&self.path[..end]).ok()?;
-        (!path.is_empty()).then(|| path.into())
-    }
-}
 
 /// A file or folder asked about.
 #[derive(Clone)]
@@ -137,7 +58,7 @@ impl Target {
 
     /// The file itself, under whichever of its names it was opened, or
     /// anything in the folder.
-    fn holds(&self, vnode: &VnodePath, path: &Path) -> bool {
+    fn holds(&self, vnode: &Vnode, path: &Path) -> bool {
         (vnode.device == self.device && vnode.inode == self.inode)
             || (self.folder && path.starts_with(&self.path))
     }
@@ -233,13 +154,13 @@ fn locker(process: ProcessInfo, held: &HashSet<PathBuf>) -> Locker {
 
 /// What `process` uses of `targets`.
 fn ask(process: ProcessInfo, targets: &[Target]) -> Answer {
-    let pid = process.pid as c_int;
+    let pid = process.pid;
     let Some(descriptors) = descriptors(pid) else {
         return Answer::Refused;
     };
     let mut held = HashSet::new();
     let mut asked = 0;
-    let mut check = |vnode: &VnodePath| {
+    let mut check = |vnode: &Vnode| {
         asked += 1;
         if let Some(path) = vnode.path()
             && targets.iter().any(|target| target.holds(vnode, &path))
@@ -248,76 +169,19 @@ fn ask(process: ProcessInfo, targets: &[Target]) -> Answer {
         }
     };
     for descriptor in descriptors {
-        if descriptor.kind == PROX_FDTYPE_VNODE
-            && let Some(open) = answer::<OpenFile>(|buffer, size| unsafe {
-                proc_pidfdinfo(
-                    pid,
-                    descriptor.number,
-                    PROC_PIDFDVNODEPATHINFO,
-                    buffer,
-                    size,
-                )
-            })
-        {
+        if let Some(open) = open_vnode(pid, descriptor) {
             check(&open.vnode);
         }
     }
-    if let Some(folders) = answer::<Folders>(|buffer, size| unsafe {
-        proc_pidinfo(pid, PROC_PIDVNODEPATHINFO, 0, buffer, size)
-    }) {
-        check(&folders.current);
-        check(&folders.root);
-    }
-    // A library maps its parts one after another: each file once.
-    let mut mapped = HashMap::new();
-    let mut address = 0;
-    while let Some(region) = answer::<MappedRegion>(|buffer, size| unsafe {
-        proc_pidinfo(pid, PROC_PIDREGIONPATHINFO2, address, buffer, size)
-    }) {
-        let next = region.address.saturating_add(region.size);
-        if next <= address {
-            break;
-        }
-        address = next;
-        mapped
-            .entry((region.vnode.device, region.vnode.inode))
-            .or_insert_with(|| check(&region.vnode));
+    folders(pid).iter().for_each(&mut check);
+    for file in mapped_files(pid) {
+        check(&file.vnode);
     }
     Answer::Files {
         process,
         held,
         asked,
     }
-}
-
-/// The descriptors `pid` has open; none where the process is another
-/// account's or has ended.
-fn descriptors(pid: c_int) -> Option<Vec<FileDescriptor>> {
-    const SIZE: usize = size_of::<FileDescriptor>();
-    let list = |buffer: *mut c_void, size: usize| unsafe {
-        proc_pidinfo(pid, PROC_PIDLISTFDS, 0, buffer, size as c_int)
-    };
-    let needed = list(std::ptr::null_mut(), 0);
-    if needed <= 0 {
-        return None;
-    }
-    // Room for those opened in between.
-    let mut found = vec![FileDescriptor::default(); needed as usize / SIZE + 32];
-    let filled = list(found.as_mut_ptr().cast(), found.len() * SIZE);
-    if filled <= 0 {
-        return None;
-    }
-    found.truncate(filled as usize / SIZE);
-    Some(found)
-}
-
-/// A whole `T` from a call that fills one and returns its size.
-fn answer<T: Copy>(call: impl FnOnce(*mut c_void, c_int) -> c_int) -> Option<T> {
-    let mut value = std::mem::MaybeUninit::<T>::zeroed();
-    let size = size_of::<T>() as c_int;
-    let filled = call(value.as_mut_ptr().cast(), size);
-    // Every field of the structs read here is a plain number.
-    (filled == size).then(|| unsafe { value.assume_init() })
 }
 
 #[cfg(test)]
@@ -337,16 +201,6 @@ mod tests {
 
     fn find(path: &Path) -> LockReport {
         find_lockers(&[path.display().to_string()]).unwrap()
-    }
-
-    #[test]
-    fn the_structs_match_the_sdk_layouts() {
-        assert_eq!(size_of::<VnodePath>(), 1176);
-        assert_eq!(size_of::<OpenFile>(), 1200);
-        assert_eq!(size_of::<Folders>(), 2352);
-        assert_eq!(size_of::<MappedRegion>(), 1272);
-        assert_eq!(std::mem::offset_of!(MappedRegion, address), 80);
-        assert_eq!(std::mem::offset_of!(MappedRegion, vnode), 96);
     }
 
     #[test]

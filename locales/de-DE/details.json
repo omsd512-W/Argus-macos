@@ -113,26 +113,51 @@
   "inspector": {
     "title": "Prozess untersuchen",
     "handles": "Handles",
+    "handles@mac": "Deskriptoren",
     "files": "Dateien",
     "modules": "DLLs / Module",
+    "modules@mac": "Eingeblendete Dateien",
     "threads": "Threads",
     "refresh": "Aktualisieren",
     "loading": "Wird gelesen…",
     "unavailable": "Dieser Prozess konnte nicht gelesen werden.",
+    "unavailable@mac": "Dieser Prozess kann nicht gelesen werden: Er gehört zu einem anderen Konto oder wurde bereits beendet.",
     "incomplete": "Unvollständige Ergebnisse: Zeitlimit, Mengenlimit oder nicht lesbare Daten.",
     "entries": "Einträge",
     "value": "Handle",
+    "value@mac": "Deskriptor",
     "type": "Typ",
     "name": "Name",
     "access": "Zugriffsmaske",
+    "access@mac": "Zugriff",
     "address": "Adresse",
     "size": "Größe (Bytes)",
     "path": "Pfad",
     "tid": "TID",
+    "tid@mac": "Thread-ID",
     "priority": "Priorität",
     "state": "Statuscode",
+    "state@mac": "Status",
     "wait": "Warteursachencode",
     "cpu": "CPU-Zeit (ms)",
-    "switches": "Kontextwechsel"
+    "switches": "Kontextwechsel",
+    "object": {
+      "file": "Datei",
+      "folder": "Ordner",
+      "device": "Gerät",
+      "socket": "Socket",
+      "pipe": "Pipe",
+      "sharedMemory": "Gemeinsamer Speicher",
+      "semaphore": "Semaphor",
+      "other": "Sonstiges"
+    },
+    "threadState": {
+      "running": "Läuft",
+      "waiting": "Wartet",
+      "uninterruptible": "Nicht unterbrechbar",
+      "stopped": "Angehalten",
+      "halted": "An sicherem Punkt angehalten",
+      "unknown": "Unbekannt"
+    }
   }
 }

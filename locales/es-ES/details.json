@@ -116,26 +116,51 @@
   "inspector": {
     "title": "Inspeccionar proceso",
     "handles": "Identificadores",
+    "handles@mac": "Descriptores",
     "files": "Archivos",
     "modules": "DLL / módulos",
+    "modules@mac": "Archivos asignados",
     "threads": "Hilos",
     "refresh": "Actualizar",
     "loading": "Leyendo…",
     "unavailable": "No se pudo leer este proceso.",
+    "unavailable@mac": "No se puede leer este proceso: pertenece a otra cuenta o ya ha finalizado.",
     "incomplete": "Resultados parciales: tiempo agotado, límite alcanzado o datos inaccesibles.",
     "entries": "Entradas",
     "value": "Identificador",
+    "value@mac": "Descriptor",
     "type": "Tipo",
     "name": "Nombre",
     "access": "Máscara de acceso",
+    "access@mac": "Acceso",
     "address": "Dirección",
     "size": "Tamaño (bytes)",
     "path": "Ruta",
     "tid": "TID",
+    "tid@mac": "Id. de hilo",
     "priority": "Prioridad",
     "state": "Código de estado",
+    "state@mac": "Estado",
     "wait": "Código de espera",
     "cpu": "Tiempo CPU (ms)",
-    "switches": "Cambios de contexto"
+    "switches": "Cambios de contexto",
+    "object": {
+      "file": "Archivo",
+      "folder": "Carpeta",
+      "device": "Dispositivo",
+      "socket": "Socket",
+      "pipe": "Canalización",
+      "sharedMemory": "Memoria compartida",
+      "semaphore": "Semáforo",
+      "other": "Otro"
+    },
+    "threadState": {
+      "running": "En ejecución",
+      "waiting": "En espera",
+      "uninterruptible": "Ininterrumpible",
+      "stopped": "Detenido",
+      "halted": "Detenido en punto seguro",
+      "unknown": "Desconocido"
+    }
   }
 }
