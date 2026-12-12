@@ -5,7 +5,7 @@
 
 use std::{collections::HashMap, process::Command, time::Duration};
 
-use argus_core::{Collector, MetaStore, process::ProcessRow};
+use argus_core::{Collector, MetaStore, ProcessBirthMs, mac::process_details, process::ProcessRow};
 
 /// The columns `tool` prints, by the PID in the first one.
 fn table(tool: &str, args: &[&str]) -> HashMap<u32, Vec<String>> {
@@ -378,4 +378,28 @@ fn the_drives_come_with_their_temperature() {
                 .is_none_or(|celsius| (10. ..90.).contains(&celsius))
         );
     }
+}
+
+/// The account of every process, another one's included, as `ps` names it.
+#[test]
+fn every_process_has_the_account_ps_tells() {
+    let told = table("/bin/ps", &["-axo", "pid=,state=,user="]);
+    let mut compared = 0;
+    for (pid, fields) in &told {
+        let Some(user) = process_details(*pid, ProcessBirthMs::PENDING).user else {
+            // Ended since, or a zombie.
+            continue;
+        };
+        // `ps` cuts a long name to its column.
+        assert!(user.starts_with(&fields[1]), "{pid}: {user}, {fields:?}");
+        compared += 1;
+    }
+    assert!(
+        compared * 10 > told.len() * 9,
+        "{compared} of {}",
+        told.len()
+    );
+    // Another instance under the same number is not told about.
+    let reused = process_details(std::process::id(), ProcessBirthMs::from_raw(1));
+    assert_eq!(reused.user, None);
 }

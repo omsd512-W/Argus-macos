@@ -21,6 +21,7 @@ const KERN_PROC_PID: c_int = 1;
 const KINFO_SIZE: usize = 648;
 const START_SECONDS: usize = 0;
 const START_MICROS: usize = 8;
+const FLAGS: usize = 32;
 const STATE: usize = 36;
 const PID: usize = 40;
 const NICE: usize = 242;
@@ -32,6 +33,9 @@ const PARENT: usize = 560;
 /// collected by its parent.
 const STOPPED: u8 = 4;
 const ZOMBIE: u8 = 5;
+
+/// `P_TRANSLATED`, from `sys/proc.h`: an Intel program run through Rosetta.
+const TRANSLATED: i32 = 0x0002_0000;
 
 unsafe extern "C" {
     fn sysctl(
@@ -63,6 +67,8 @@ pub struct ProcessInfo {
     pub birth_ms: i64,
     /// The process is stopped, as `SIGSTOP` leaves it.
     pub suspended: bool,
+    /// The program is made for Intel processors and runs translated.
+    pub translated: bool,
     /// The name the kernel keeps, cut after 16 bytes: the executable's file
     /// name (`process_path`) is the whole one.
     pub name: String,
@@ -129,6 +135,7 @@ fn process_info(entry: &[u8]) -> Option<ProcessInfo> {
             .saturating_mul(1000)
             .saturating_add(i64::from(int(START_MICROS)) / 1000),
         suspended: entry[STATE] == STOPPED,
+        translated: int(FLAGS) & TRANSLATED != 0,
         name: String::from_utf8_lossy(&comm[..end]).into_owned(),
     })
 }
@@ -206,7 +213,7 @@ mod tests {
         let me = process_identity(std::process::id()).unwrap();
         assert_eq!(me.pid, std::process::id());
         assert_eq!(me.ppid, std::os::unix::process::parent_id());
-        assert!(!me.suspended);
+        assert!(!me.suspended && !me.translated);
         let now = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .unwrap()
@@ -224,6 +231,15 @@ mod tests {
         assert_eq!((named(0).name.as_str(), named(0).uid), ("kernel_task", 0));
         assert_eq!((named(1).name.as_str(), named(1).uid), ("launchd", 0));
         assert!(all.is_sorted_by_key(|process| process.pid));
+    }
+
+    #[test]
+    fn a_translated_process_is_told_by_its_flag() {
+        let mut entry = vec![0u8; KINFO_SIZE];
+        entry[FLAGS..FLAGS + 4].copy_from_slice(&0x0000_4004_i32.to_ne_bytes());
+        assert!(!process_info(&entry).unwrap().translated);
+        entry[FLAGS..FLAGS + 4].copy_from_slice(&0x0002_4004_i32.to_ne_bytes());
+        assert!(process_info(&entry).unwrap().translated);
     }
 
     #[test]

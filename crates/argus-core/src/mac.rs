@@ -33,13 +33,15 @@ use disk_health::Smart;
 use sensors::Sensors;
 
 use crate::{
-    MetaStore,
+    MetaStore, ProcessBirthMs,
     collector::{HardwareSource, ProcessSource as _, SystemSource},
+    details::ProcessDetails,
     gpu_process::GpuAdapters,
     hardware::{
         CpuCoreSensors, CpuInfo, DiskInfo, DiskStats, GpuInfo, GpuPowerSource, GpuStats, Hardware,
         MemoryInfo, NicInfo, NicStats,
     },
+    mac_proc::process_identity,
     sessions::LogonSession,
     system::{CompressionStore, SystemStats},
 };
@@ -256,7 +258,13 @@ struct Passwd {
 }
 
 unsafe extern "C" {
-    fn getpwuid(uid: u32) -> *mut Passwd;
+    fn getpwuid_r(
+        uid: u32,
+        entry: *mut Passwd,
+        buffer: *mut c_char,
+        size: usize,
+        found: *mut *mut Passwd,
+    ) -> c_int;
 }
 
 fn c_string(name: &str) -> CString {
@@ -599,9 +607,21 @@ impl SystemSource for MacSystem {
 }
 
 fn user_name(uid: u32) -> Arc<str> {
-    let entry = unsafe { getpwuid(uid) };
-    if !entry.is_null() {
-        let name = unsafe { (*entry).name };
+    // The strings of the entry are put in the buffer.
+    let mut buffer = vec![0 as c_char; 4096];
+    let mut entry = std::mem::MaybeUninit::<Passwd>::zeroed();
+    let mut found = std::ptr::null_mut();
+    let asked = unsafe {
+        getpwuid_r(
+            uid,
+            entry.as_mut_ptr(),
+            buffer.as_mut_ptr(),
+            buffer.len(),
+            &mut found,
+        )
+    };
+    if asked == 0 && !found.is_null() {
+        let name = unsafe { (*found).name };
         if !name.is_null() {
             return unsafe { CStr::from_ptr(name) }
                 .to_string_lossy()
@@ -610,6 +630,19 @@ fn user_name(uid: u32) -> Arc<str> {
         }
     }
     format!("uid {uid}").into()
+}
+
+/// What the interface asks about one process beyond its row: the account it
+/// runs as. The kernel tells that of every process, whoever owns it.
+pub fn process_details(pid: u32, create_time: ProcessBirthMs) -> ProcessDetails {
+    let process = process_identity(pid)
+        .filter(|process| !create_time.is_known() || process.birth_ms == create_time.raw());
+    ProcessDetails {
+        pid,
+        accessible: true,
+        user: process.map(|process| user_name(process.uid).to_string()),
+        ..ProcessDetails::default()
+    }
 }
 
 fn bytes_per_second(bytes: u64, seconds: f64) -> u64 {

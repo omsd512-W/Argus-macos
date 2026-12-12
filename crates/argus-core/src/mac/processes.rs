@@ -26,6 +26,7 @@ use crate::{
     ExtraCounters,
     app_windows::TaskbarWindow,
     collector::ProcessSource,
+    details::Architecture,
     mac_proc::{ProcessInfo, base_priority_of_nice, process_lineage, process_path},
     meta::{FileMeta, MetaStore},
     process::{Facts, ProcessCounters, ProcessExtra, ProcessRow},
@@ -401,6 +402,16 @@ impl MacProcesses {
             version: meta.and_then(|meta| meta.version.clone()),
             icon: meta.and_then(|meta| meta.icon),
             facts: Facts {
+                // Only Apple silicon is supported: what is not translated
+                // runs as it is.
+                architecture: Some(
+                    if process.translated {
+                        Architecture::X64
+                    } else {
+                        Architecture::Arm64
+                    }
+                    .as_str(),
+                ),
                 elevated: Some(process.uid == 0),
                 ..Facts::default()
             },

@@ -270,7 +270,7 @@ impl Desktop {
                 label(if flag { on } else { off })
             }
         };
-        vec![
+        let mut facts = vec![
             Fact::selectable(
                 "details-pid",
                 label("processes.column.pid.label"),
@@ -341,7 +341,20 @@ impl Desktop {
                     process.session_id.to_string()
                 },
             ),
-        ]
+        ];
+        // macOS has no integrity levels, and tells the I/O and the memory
+        // priority to the process itself only.
+        if theme::mac() {
+            facts.retain(|fact| {
+                !matches!(
+                    fact.look,
+                    Look::Selectable(
+                        "details-integrity" | "details-io-priority" | "details-memory-priority"
+                    )
+                )
+            });
+        }
+        facts
     }
 
     /// Resource readings of one process, or of an app group's members added up.

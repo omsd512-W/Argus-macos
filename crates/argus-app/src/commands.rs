@@ -17,7 +17,7 @@ use argus_core::app_windows::WindowAction;
 #[cfg(any(windows, target_os = "macos"))]
 use argus_core::connections;
 use argus_core::connections::Connection;
-use argus_core::details::{self, ProcessDetails};
+use argus_core::details::ProcessDetails;
 #[cfg(any(windows, target_os = "macos"))]
 use argus_core::filelock;
 use argus_core::filelock::LockReport;
@@ -199,12 +199,16 @@ pub fn process_details_instance(
 ) -> ProcessDetails {
     #[cfg(windows)]
     {
-        details::query_instance(pid, create_time, path.as_deref())
+        argus_core::details::query_instance(pid, create_time, path.as_deref())
     }
-    #[cfg(not(windows))]
+    #[cfg(target_os = "macos")]
+    {
+        let _ = path;
+        argus_core::mac::process_details(pid, create_time)
+    }
+    #[cfg(not(any(windows, target_os = "macos")))]
     {
         let _ = (pid, create_time, path);
-        let _ = details::ProcessDetails::default();
         ProcessDetails::default()
     }
 }
