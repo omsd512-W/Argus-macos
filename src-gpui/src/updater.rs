@@ -108,8 +108,12 @@ const INSTALLER: Artifact = Artifact::Installer(Arch::current());
 /// the installed argus.exe, or a copy made from it (an administrator start's,
 /// or the Task Manager replacement's), neither of which has the uninstaller
 /// beside it. A portable download stays portable wherever it runs, even beside
-/// another installation's uninstaller.
+/// another installation's uninstaller. Only Windows has an installer: the
+/// macOS application is the same wherever it lies.
 fn is_portable(id: &str) -> bool {
+    if cfg!(not(windows)) {
+        return false;
+    }
     let Ok(exe) = std::env::current_exe() else {
         return true;
     };
