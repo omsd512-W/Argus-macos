@@ -627,6 +627,16 @@ mod signals {
         signal(pid, SIGKILL)
     }
 
+    /// Whether `terminate` would end the process, without ending it.
+    pub(super) fn terminable(pid: u32, create_time: ProcessBirthMs) -> Result<(), ActionError> {
+        if pid <= 1 || pid == std::process::id() {
+            return Err(ActionError::Refused);
+        }
+        permitted(&verified(pid, create_time)?, false)?;
+        // Signal 0 only checks the right to send one.
+        signal(pid, 0)
+    }
+
     pub(super) fn set_priority(
         pid: u32,
         create_time: ProcessBirthMs,
@@ -962,6 +972,10 @@ pub fn terminate_tree_with<E: From<ActionError>>(
     {
         return Err(ActionError::NotFound.into());
     }
+    // The root ends last, and everything started at sign-in descends from
+    // `launchd`: one that cannot be ended is refused before its descendants are.
+    #[cfg(target_os = "macos")]
+    signals::terminable(pid, create_time)?;
 
     // Halt spawning at the root first; RAII resumes automatically if root kill fails or unwinds.
     let mut root_suspended = try_suspend_for_tree_kill(pid, create_time);
@@ -1136,6 +1150,37 @@ mod mac_tests {
             assert!(refused());
             std::fs::remove_file(program.path()).unwrap();
             assert!(refused());
+        }
+    }
+
+    #[test]
+    fn a_tree_whose_root_cannot_be_ended_is_left_alone() {
+        use super::{ActionError, signals, terminate_tree_with};
+        let launchd = crate::mac_proc::process_identity(1).unwrap();
+        assert!(matches!(
+            signals::terminable(1, ProcessBirthMs::from_raw(launchd.birth_ms)),
+            Err(ActionError::Refused)
+        ));
+        // No more than its name makes it critical: nothing else is at stake.
+        let program = OwnProgram::start("WindowServer");
+        let (pid, created) = (program.pid(), program.created());
+        let result = terminate_tree_with(
+            pid,
+            created,
+            |pid, _| -> Result<(), ActionError> { panic!("{pid} was to be ended") },
+            |_| (false, false),
+        );
+        assert!(matches!(result, Err(ActionError::Critical)));
+        assert_eq!(crate::mac_proc::process_suspended(pid), Some(false));
+        let me = crate::mac_proc::process_identity(std::process::id()).unwrap();
+        if me.uid != 0
+            && let Some(other) = crate::mac_proc::process_lineage()
+                .into_iter()
+                .find(|process| process.pid > 1 && process.uid == 0)
+        {
+            assert!(
+                signals::terminable(other.pid, ProcessBirthMs::from_raw(other.birth_ms)).is_err()
+            );
         }
     }
 

@@ -131,6 +131,12 @@ pub fn parent_predates(parent: &ProcessRow, child: &ProcessRow) -> bool {
     parent.create_time.0 >= 0 && child.create_time.0 >= 0 && parent.create_time <= child.create_time
 }
 
+/// Whether the process may be ended with its descendants. On macOS all others
+/// descend from the kernel and `launchd`, which cannot be ended themselves.
+pub fn tree_endable(process: &ProcessRow) -> bool {
+    cfg!(not(target_os = "macos")) || process.pid > 1
+}
+
 /// Identity and independent GPU/network sources can precede native counters.
 pub fn process_metric(process: &ProcessRow, col: ProcessColumn) -> Option<f64> {
     col.process_metric(process)

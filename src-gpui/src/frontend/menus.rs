@@ -1676,7 +1676,7 @@ impl Desktop {
                     FrontendAction::Dialog("endTree".into(), args.clone()),
                 )
                 .icon("BranchEndIcon")
-                .disabled(!identity_ready),
+                .disabled(!identity_ready || !model::tree_endable(primary)),
             );
         }
         if let Some(shell) = desktop_shell_member(&members, self.held.desktop_shell.get()) {

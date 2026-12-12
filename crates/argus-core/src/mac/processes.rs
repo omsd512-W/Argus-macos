@@ -9,7 +9,7 @@
 use std::{
     collections::{HashMap, HashSet},
     ffi::{c_int, c_void},
-    sync::{Arc, Mutex, atomic::AtomicU64, atomic::Ordering},
+    sync::{Arc, Mutex},
     time::{Duration, Instant},
 };
 
@@ -322,7 +322,6 @@ pub struct MacProcesses {
     /// The accounts with processes running, for the system source's sessions.
     accounts: Arc<Mutex<HashSet<u32>>>,
     started: Option<Instant>,
-    sequence: AtomicU64,
     extra: ExtraCounters,
     app_windows: HashSet<u32>,
     last_window_scan: Option<Instant>,
@@ -343,7 +342,6 @@ impl MacProcesses {
             named: HashMap::new(),
             accounts,
             started: None,
-            sequence: AtomicU64::new(0),
             extra: ExtraCounters::Off,
             app_windows: HashSet::new(),
             last_window_scan: None,
@@ -391,7 +389,9 @@ impl MacProcesses {
         let program = application.map_or(path.as_deref(), |application| Some(&*application.path));
         ProcessRow {
             listed_by_roster: true,
-            sequence_number: Some(self.sequence.fetch_add(1, Ordering::Relaxed)),
+            // The kernel numbers no processes in the order they start: their
+            // PIDs begin again, and the start times tell it.
+            sequence_number: None,
             instance_key: Some(format!("{pid}:{birth_ms}").into()),
             pid,
             ppid: process.ppid,
@@ -742,6 +742,15 @@ mod tests {
         for uid in [0, 88, NOBODY, u32::MAX] {
             assert_eq!(session_id(uid), 0);
         }
+    }
+
+    #[test]
+    fn rows_claim_no_order_the_kernel_does_not_tell() {
+        let mut processes = MacProcesses::new(MetaStore::new(), Default::default());
+        let rows = processes.sample(1, None);
+        assert!(!rows.is_empty());
+        assert!(rows.iter().all(|row| row.sequence_number.is_none()));
+        assert!(rows.iter().all(|row| row.create_time.is_known()));
     }
 
     #[test]

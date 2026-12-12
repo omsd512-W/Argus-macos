@@ -383,8 +383,8 @@ impl Desktop {
                     "name": picked.process.map(model::title),
                 });
                 // A group's processes end together; no tree is ended for them.
-                let tree =
-                    (!picked.group).then(|| FrontendAction::Dialog("endTree".into(), args.clone()));
+                let tree = (!picked.group && picked.process.is_none_or(model::tree_endable))
+                    .then(|| FrontendAction::Dialog("endTree".into(), args.clone()));
                 let actions = self.details_actions(
                     &picked,
                     FrontendAction::Dialog("end".into(), args),
