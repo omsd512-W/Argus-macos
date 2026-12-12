@@ -7,6 +7,7 @@
 //! Windows compression store have no macOS source here.
 
 mod applications;
+mod battery;
 mod clpc;
 mod cpu;
 pub mod disk_health;
@@ -25,6 +26,7 @@ use std::{
     time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
 
+use battery::Batteries;
 use disk_health::Smart;
 use sensors::Sensors;
 
@@ -633,6 +635,7 @@ pub struct MacHardware {
     disks: HashMap<String, DiskPrev>,
     nics: HashMap<String, NicPrev>,
     sensors: Sensors,
+    batteries: Batteries,
 }
 
 /// The drive reads its sensor for every query, and it warms slowly.
@@ -682,6 +685,7 @@ impl MacHardware {
             disks: HashMap::new(),
             nics: HashMap::new(),
             sensors: Sensors::new(),
+            batteries: Batteries::default(),
         }
     }
 
@@ -944,6 +948,7 @@ impl HardwareSource for MacHardware {
             disks,
             nics,
             gpus,
+            batteries: self.batteries.sample(now),
             ..Hardware::default()
         }
     }

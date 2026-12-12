@@ -54,7 +54,7 @@ const INFO_EVERY: Duration = Duration::from_secs(60);
 #[cfg(windows)]
 const RESCAN_EVERY: Duration = Duration::from_secs(30);
 
-#[derive(Debug, Default, Serialize, Deserialize)]
+#[derive(Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct BatteryInfo {
     pub id: String,
