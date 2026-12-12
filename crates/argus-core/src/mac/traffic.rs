@@ -11,7 +11,9 @@
 //! It runs in a terminal of its own, which `/usr/bin/script` opens for it.
 //! Writing to anything else it holds its output back; and without any input
 //! left it would spin. `script` ends when Argus does, however that happens,
-//! and the kernel then hangs up on `nettop`. Argus does not open the terminal
+//! and the kernel then hangs up on `nettop`. A `script` that ends before the
+//! terminal is handed over leaves nobody to hang up on, so a shell makes sure
+//! of it first and then becomes `nettop`. Argus does not open the terminal
 //! itself: handing it over takes a `fork`, and a copy of a program with this
 //! many threads sometimes crashes before it becomes the other program.
 
@@ -223,15 +225,25 @@ fn rate(before: Bytes, after: Bytes, from: Instant, to: Instant) -> Bytes {
     (per_second(before.0, after.0), per_second(before.1, after.1))
 }
 
-/// One `nettop`, from its start to its end.
-fn run(state: &State) -> std::io::Result<()> {
-    let mut child = tool("/usr/bin/script")
-        .args(["-q", "/dev/null", "/usr/bin/nettop"])
+/// Becomes the program it is given if `script`, its parent, still runs. The
+/// terminal is its own by then: from here on the kernel ends it with it.
+const WHILE_SCRIPT_RUNS: &str = r#"kill -0 "$PPID" 2>/dev/null && exec "$@""#;
+
+/// `nettop` in a terminal, its reports to be read from the output.
+fn start() -> std::io::Result<Child> {
+    tool("/usr/bin/script")
+        .args(["-q", "/dev/null", "/bin/sh", "-c", WHILE_SCRIPT_RUNS, "sh"])
+        .arg("/usr/bin/nettop")
         .args(["-P", "-x", "-n", "-L", "0", "-s", "1"])
         .args(["-J", "bytes_in,bytes_out"])
         // Held open: the end of its input is passed on to `nettop`.
         .stdin(Stdio::piped())
-        .spawn()?;
+        .spawn()
+}
+
+/// One `nettop`, from its start to its end.
+fn run(state: &State) -> std::io::Result<()> {
+    let mut child = start()?;
     let Some(output) = child.stdout.take() else {
         return Ok(());
     };
@@ -308,6 +320,32 @@ mod tests {
         rows.iter()
             .map(|row| (row.net_received, row.net_sent))
             .collect()
+    }
+
+    /// The `nettop`s nobody waits for any more.
+    fn abandoned() -> Vec<u32> {
+        crate::mac_proc::process_lineage()
+            .into_iter()
+            .filter(|process| process.ppid == 1 && process.name == "nettop")
+            .map(|process| process.pid)
+            .collect()
+    }
+
+    #[test]
+    fn none_is_left_running_however_early_its_terminal_goes() {
+        let before = abandoned();
+        for tenths in 0..60 {
+            let mut child = start().unwrap();
+            std::thread::sleep(Duration::from_micros(tenths * 100));
+            child.kill().unwrap();
+            child.wait().unwrap();
+        }
+        // What has been hung up on takes a moment to end.
+        let ended = (0..40).any(|_| {
+            std::thread::sleep(Duration::from_millis(50));
+            abandoned().iter().all(|pid| before.contains(pid))
+        });
+        assert!(ended, "{:?}, before {before:?}", abandoned());
     }
 
     #[test]
