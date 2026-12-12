@@ -1821,7 +1821,13 @@ impl Desktop {
             if info.kind == "virtual" {
                 continue;
             }
-            let (name, description) = (&info.name, &info.description);
+            // Windows' description is the adapter's model; on macOS it is the
+            // interface, and the name says what it is.
+            let (name, description) = if theme::mac() {
+                (&info.description, &info.name)
+            } else {
+                (&info.name, &info.description)
+            };
             parts.push(Part {
                 device: format!("nic:{}", info.id),
                 glyph: "NetworkIcon",

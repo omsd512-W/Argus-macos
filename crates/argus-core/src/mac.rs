@@ -6,6 +6,7 @@
 //! zero: per-process network traffic, kernel sensors, handle counts and the
 //! Windows compression store have no macOS source here.
 
+mod adapters;
 mod applications;
 mod battery;
 mod clpc;
@@ -26,6 +27,7 @@ use std::{
     time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
 
+use adapters::{Adapter, Adapters};
 use battery::Batteries;
 use disk_health::Smart;
 use sensors::Sensors;
@@ -634,6 +636,7 @@ pub struct MacHardware {
     memory: Arc<MemoryInfo>,
     disks: HashMap<String, DiskPrev>,
     nics: HashMap<String, NicPrev>,
+    adapters: Adapters,
     sensors: Sensors,
     batteries: Batteries,
 }
@@ -684,6 +687,7 @@ impl MacHardware {
             memory,
             disks: HashMap::new(),
             nics: HashMap::new(),
+            adapters: Adapters::default(),
             sensors: Sensors::new(),
             batteries: Batteries::default(),
         }
@@ -881,12 +885,13 @@ impl MacHardware {
                 }
                 None => (0, 0),
             };
+            let Adapter { name, kind } = self.adapters.get(&interface.name, now);
             let info = Arc::new(NicInfo {
                 id: interface.name.clone(),
                 history_guid: interface.name.clone(),
-                name: interface.name.clone(),
-                description: interface.name.clone(),
-                kind: interface_kind(&interface.name),
+                name,
+                description: interface.name,
+                kind,
                 // The interface reports one rate for both directions.
                 link_speed: u64::from(data.baudrate),
                 receive_link_speed: u64::from(data.baudrate),
@@ -961,21 +966,6 @@ impl HardwareSource for MacHardware {
 
     fn gpu_adapters(&self) -> GpuAdapters {
         GpuAdapters::default()
-    }
-}
-
-fn interface_kind(name: &str) -> &'static str {
-    if name.starts_with("utun")
-        || name.starts_with("bridge")
-        || name.starts_with("gif")
-        || name.starts_with("stf")
-        || name.starts_with("awdl")
-        || name.starts_with("llw")
-        || name.starts_with("p2p")
-    {
-        "virtual"
-    } else {
-        "other"
     }
 }
 
