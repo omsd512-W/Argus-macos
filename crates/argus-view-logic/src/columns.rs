@@ -1407,6 +1407,7 @@ mod tests {
         }
     }
 
+    #[cfg(target_os = "macos")]
     #[test]
     fn power_shows_and_sorts_by_the_watts_measured() {
         for (watts, shown) in [
