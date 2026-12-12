@@ -322,7 +322,17 @@
     "formFactor": "Form factor",
     "onboard": "Onboard",
     "type": "Type",
-    "reserved": "Hardware reserved"
+    "reserved": "Hardware reserved",
+    "pressure": {
+      "title": "Memory pressure",
+      "normal": "Normal",
+      "warning": "Elevated",
+      "critical": "Critical",
+      "normalHint": "There is enough memory for the programs running.",
+      "warningHint": "Memory is getting short: macOS compresses it and moves some to the disk. Programs may slow down.",
+      "criticalHint": "Memory has almost run out, and macOS may end programs to free some. Close those you do not need.",
+      "hint": "This is macOS’s own judgement. High usage alone does not mean memory is short: macOS keeps files in memory while there is room."
+    }
   },
   "disk": {
     "title": "Disk {index}",

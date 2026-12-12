@@ -326,7 +326,17 @@
     "formFactor": "Factor de forma",
     "onboard": "Integrada",
     "type": "Tipo",
-    "reserved": "Reservada para hardware"
+    "reserved": "Reservada para hardware",
+    "pressure": {
+      "title": "Presión de memoria",
+      "normal": "Normal",
+      "warning": "Elevada",
+      "critical": "Crítica",
+      "normalHint": "Hay memoria suficiente para los programas en ejecución.",
+      "warningHint": "La memoria empieza a escasear: macOS la comprime y traslada parte al disco. Los programas pueden ir más lentos.",
+      "criticalHint": "La memoria está casi agotada y macOS puede finalizar programas para liberarla. Cierra los que no necesites.",
+      "hint": "Es la valoración del propio macOS. Un uso elevado no implica por sí solo falta de memoria: macOS conserva archivos en ella mientras hay espacio."
+    }
   },
   "disk": {
     "performanceUnavailable": "Los contadores de rendimiento del disco no están disponibles temporalmente.",

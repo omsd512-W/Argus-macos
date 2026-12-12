@@ -310,7 +310,17 @@
     "formFactor": "外形规格",
     "onboard": "板载",
     "type": "类型",
-    "reserved": "为硬件保留"
+    "reserved": "为硬件保留",
+    "pressure": {
+      "title": "内存压力",
+      "normal": "正常",
+      "warning": "偏高",
+      "critical": "严重",
+      "normalHint": "内存足够当前运行的程序使用。",
+      "warningHint": "内存开始紧张：macOS 会压缩内存并把一部分移到硬盘，程序可能变慢。",
+      "criticalHint": "内存即将用尽，macOS 可能会结束程序来腾出内存。请关闭不需要的程序。",
+      "hint": "这是 macOS 自己的判断。只看占用高不代表内存不够：有空余时，macOS 会把文件留在内存里。"
+    }
   },
   "disk": {
     "title": "磁盘 {index}",

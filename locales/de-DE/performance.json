@@ -322,7 +322,17 @@
     "formFactor": "Bauform",
     "onboard": "Onboard",
     "type": "Typ",
-    "reserved": "Für Hardware reserviert"
+    "reserved": "Für Hardware reserviert",
+    "pressure": {
+      "title": "Speicherdruck",
+      "normal": "Normal",
+      "warning": "Erhöht",
+      "critical": "Kritisch",
+      "normalHint": "Der Arbeitsspeicher reicht für die laufenden Programme aus.",
+      "warningHint": "Der Arbeitsspeicher wird knapp: macOS komprimiert ihn und lagert Teile auf das Laufwerk aus. Programme können langsamer werden.",
+      "criticalHint": "Der Arbeitsspeicher ist fast erschöpft. macOS beendet unter Umständen Programme, um Speicher freizugeben. Schließen Sie Programme, die Sie nicht brauchen.",
+      "hint": "So schätzt macOS selbst die Lage ein. Eine hohe Auslastung allein bedeutet keinen Mangel, denn macOS hält Dateien im Speicher, solange Platz ist."
+    }
   },
   "disk": {
     "performanceUnavailable": "Festplattenleistungsindikatoren sind vorübergehend nicht verfügbar.",

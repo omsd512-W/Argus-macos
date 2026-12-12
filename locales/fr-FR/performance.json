@@ -326,7 +326,17 @@
     "formFactor": "Format",
     "onboard": "Intégrée",
     "type": "Type",
-    "reserved": "Réservée au matériel"
+    "reserved": "Réservée au matériel",
+    "pressure": {
+      "title": "Pression sur la mémoire",
+      "normal": "Normale",
+      "warning": "Élevée",
+      "critical": "Critique",
+      "normalHint": "La mémoire suffit aux programmes en cours d’exécution.",
+      "warningHint": "La mémoire commence à manquer : macOS la compresse et en déplace une partie sur le disque. Les programmes peuvent ralentir.",
+      "criticalHint": "La mémoire est presque épuisée et macOS peut arrêter des programmes pour en libérer. Fermez ceux dont vous n’avez pas besoin.",
+      "hint": "Il s’agit de l’évaluation de macOS. Une utilisation élevée ne signifie pas à elle seule un manque de mémoire : macOS y conserve des fichiers tant qu’il reste de la place."
+    }
   },
   "disk": {
     "performanceUnavailable": "Les compteurs de performances du disque sont temporairement indisponibles.",

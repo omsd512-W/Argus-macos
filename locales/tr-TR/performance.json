@@ -322,7 +322,17 @@
     "formFactor": "Form faktörü",
     "onboard": "Kart üzerinde",
     "type": "Tür",
-    "reserved": "Donanıma ayrılmış"
+    "reserved": "Donanıma ayrılmış",
+    "pressure": {
+      "title": "Bellek yoğunluğu",
+      "normal": "Normal",
+      "warning": "Yüksek",
+      "critical": "Kritik",
+      "normalHint": "Çalışan programlar için bellek yeterli.",
+      "warningHint": "Bellek azalıyor: macOS belleği sıkıştırıyor ve bir kısmını diske taşıyor. Programlar yavaşlayabilir.",
+      "criticalHint": "Bellek neredeyse tükendi; macOS yer açmak için programları sonlandırabilir. İhtiyacınız olmayanları kapatın.",
+      "hint": "Bu, macOS’in kendi değerlendirmesidir. Yüksek kullanım tek başına belleğin yetersiz olduğu anlamına gelmez: macOS yer olduğu sürece dosyaları bellekte tutar."
+    }
   },
   "disk": {
     "title": "Disk {index}",

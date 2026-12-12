@@ -2,6 +2,7 @@
 use super::super::super::units::{ByteUnit, ByteUnitExt, GIGA, MEGA, TERA};
 use super::super::super::*;
 use super::{MAIN_MIN, gb, gb_symbol, missing};
+use argus_core::system::MemoryPressure;
 use charts::{ChartHeight, Line, Look, MetricFormat, Scale};
 
 /// Memory parts that do not overlap; standby and the rest are unknown without the page lists.
@@ -243,6 +244,34 @@ impl Desktop {
             ),
             gb_stat("performance.memory.cached", sys.cached as f64),
         ];
+        if let Some(pressure) = sys.memory_pressure {
+            let (key, tint) = match pressure {
+                MemoryPressure::Normal => ("normal", None),
+                MemoryPressure::Warning => ("warning", Some(p.io)),
+                MemoryPressure::Critical => ("critical", Some(p.danger)),
+            };
+            let value = div()
+                .when_some(tint, |d, tint| d.text_color(tint))
+                .child(label(&format!("performance.memory.pressure.{key}")));
+            let hint = [
+                label(&format!("performance.memory.pressure.{key}Hint")),
+                String::new(),
+                label("performance.memory.pressure.hint"),
+            ]
+            .join("\n");
+            stats.insert(
+                0,
+                self.hinted(
+                    "memory-stat-pressure",
+                    Some(hint),
+                    self.stat_element(
+                        label("performance.memory.pressure.title"),
+                        value.into_any_element(),
+                        None,
+                    ),
+                ),
+            );
+        }
         if !theme::mac() {
             stats.extend([
                 self.stat_parts(

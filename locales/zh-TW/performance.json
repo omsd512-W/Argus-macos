@@ -310,7 +310,17 @@
     "formFactor": "外形規格",
     "onboard": "主機板內建",
     "type": "類型",
-    "reserved": "為硬體保留"
+    "reserved": "為硬體保留",
+    "pressure": {
+      "title": "記憶體壓力",
+      "normal": "正常",
+      "warning": "偏高",
+      "critical": "嚴重",
+      "normalHint": "記憶體足夠目前執行的程式使用。",
+      "warningHint": "記憶體開始吃緊：macOS 會壓縮記憶體並將一部分移到磁碟，程式可能變慢。",
+      "criticalHint": "記憶體即將用盡，macOS 可能會結束程式來騰出記憶體。請關閉不需要的程式。",
+      "hint": "這是 macOS 自己的判斷。僅看用量高不代表記憶體不足：有空餘時，macOS 會將檔案保留在記憶體中。"
+    }
   },
   "disk": {
     "title": "磁碟 {index}",

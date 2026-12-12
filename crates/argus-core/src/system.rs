@@ -38,6 +38,9 @@ pub struct SystemStats {
     pub kernel_nonpaged: u64,
     /// The memory compression store; None when Windows reports none.
     pub memory_compression: Option<MemoryCompression>,
+    /// As macOS judges it; Windows has no such reading.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub memory_pressure: Option<MemoryPressure>,
     #[serde(deserialize_with = "crate::serde_intern::flex_u32")]
     pub process_count: u32,
     #[serde(deserialize_with = "crate::serde_intern::flex_u32")]
@@ -137,6 +140,18 @@ impl MemoryLists {
             free,
         })
     }
+}
+
+/// Whether macOS can serve programs the memory they ask for. How much is in
+/// use does not tell: it keeps files in memory while there is room.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum MemoryPressure {
+    Normal,
+    /// It compresses and swaps, and asks programs to let go of some.
+    Warning,
+    /// It ends programs.
+    Critical,
 }
 
 /// Compressed memory, as Task Manager's "In use (Compressed)" counts it.

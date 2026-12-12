@@ -44,7 +44,7 @@ use crate::{
     },
     mac_proc::{own_account, process_identity},
     sessions::LogonSession,
-    system::{CompressionStore, SystemStats},
+    system::{CompressionStore, MemoryPressure, SystemStats},
 };
 
 // ---------------------------------------------------------------------------
@@ -471,18 +471,31 @@ pub fn available_memory() -> Option<u64> {
     static SYSTEM: LazyLock<MacSystem> = LazyLock::new(MacSystem::new);
     let memory = SYSTEM.memory()?;
     Some(headroom(
-        sysctl_u64("kern.memorystatus_vm_pressure_level"),
+        memory_pressure(),
         SYSTEM.total_memory - memory.used,
     ))
+}
+
+fn memory_pressure() -> Option<MemoryPressure> {
+    pressure_of(sysctl_u64("kern.memorystatus_vm_pressure_level")?)
+}
+
+/// By the numbers of `DISPATCH_MEMORYPRESSURE_NORMAL`, `_WARN` and
+/// `_CRITICAL`.
+fn pressure_of(level: u64) -> Option<MemoryPressure> {
+    match level {
+        1 => Some(MemoryPressure::Normal),
+        2 => Some(MemoryPressure::Warning),
+        4 => Some(MemoryPressure::Critical),
+        _ => None,
+    }
 }
 
 /// What is neither used nor needed by anyone, unless the system calls memory
 /// critically short: it compresses, swaps and ends programs to keep some
 /// pages free, so these never run out.
-fn headroom(pressure: Option<u64>, unused: u64) -> u64 {
-    /// `DISPATCH_MEMORYPRESSURE_CRITICAL`; a warning is 2, and 1 is normal.
-    const CRITICAL: u64 = 4;
-    if pressure.is_some_and(|level| level >= CRITICAL) {
+fn headroom(pressure: Option<MemoryPressure>, unused: u64) -> u64 {
+    if pressure == Some(MemoryPressure::Critical) {
         0
     } else {
         unused
@@ -578,6 +591,7 @@ impl SystemSource for MacSystem {
             stats.mem_available = self.total_memory - stats.mem_used;
             stats.cached = memory.cached;
         }
+        stats.memory_pressure = memory_pressure();
         if let Some(swap) = sysctl::<XswUsage>("vm.swapusage") {
             stats.commit_used = stats.mem_used.saturating_add(swap.used);
             stats.commit_limit = self.total_memory.saturating_add(swap.total);
@@ -1709,9 +1723,11 @@ mod tests {
 
     #[test]
     fn nothing_is_available_while_the_system_calls_memory_critically_short() {
-        assert_eq!(headroom(Some(1), 5 << 30), 5 << 30);
-        assert_eq!(headroom(Some(2), 5 << 30), 5 << 30);
-        assert_eq!(headroom(Some(4), 5 << 30), 0);
+        assert_eq!(headroom(pressure_of(1), 5 << 30), 5 << 30);
+        assert_eq!(headroom(pressure_of(2), 5 << 30), 5 << 30);
+        assert_eq!(headroom(pressure_of(4), 5 << 30), 0);
+        assert_eq!(pressure_of(0), None);
+        assert!(memory_pressure().is_some());
         assert_eq!(headroom(None, 5 << 30), 5 << 30);
         // The level is there to be read, and the rest is of this machine.
         assert!(matches!(
