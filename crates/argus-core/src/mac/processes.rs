@@ -9,20 +9,21 @@
 use std::{
     collections::{HashMap, HashSet},
     ffi::c_int,
-    sync::{Arc, Mutex, MutexGuard, atomic::AtomicU64, atomic::Ordering},
+    sync::{Arc, Mutex, atomic::AtomicU64, atomic::Ordering},
     time::{Duration, Instant},
 };
 
 use super::{
     Timebase, bytes_per_second,
     foreign::{Footprint, Ps, Times, TimesTable, Top},
-    now_ms, window_owner_pids,
+    lock, now_ms, window_owner_pids,
 };
 use crate::{
     ExtraCounters,
     app_windows::TaskbarWindow,
     collector::ProcessSource,
     mac_proc::{ProcessInfo, base_priority_of_nice, process_lineage, process_path},
+    meta::{FileMeta, MetaStore},
     process::{Facts, ProcessCounters, ProcessExtra, ProcessRow},
     system::CycleUsage,
 };
@@ -258,9 +259,13 @@ struct Named {
     comm: String,
     name: Arc<str>,
     path: Option<Arc<str>>,
+    /// What is known of the program, once it was read. Held while the
+    /// instance runs, so that the store keeps it.
+    meta: Option<Arc<FileMeta>>,
 }
 
 pub struct MacProcesses {
+    meta: Arc<MetaStore>,
     logical_cpus: u32,
     timebase: Timebase,
     known: HashMap<u32, Known>,
@@ -277,8 +282,9 @@ pub struct MacProcesses {
 }
 
 impl MacProcesses {
-    pub(super) fn new(accounts: Arc<Mutex<HashSet<u32>>>) -> Self {
+    pub(super) fn new(meta: Arc<MetaStore>, accounts: Arc<Mutex<HashSet<u32>>>) -> Self {
         Self {
+            meta,
             logical_cpus: 1,
             timebase: Timebase::new(),
             known: HashMap::new(),
@@ -320,7 +326,8 @@ impl MacProcesses {
     /// The row without counters: who the process is.
     fn identity(&mut self, process: &ProcessInfo) -> ProcessRow {
         let (pid, birth_ms) = (process.pid, process.birth_ms);
-        let (name, path) = self.names(process);
+        let (name, path, meta) = self.names(process);
+        let meta = meta.as_deref();
         ProcessRow {
             listed_by_roster: true,
             sequence_number: Some(self.sequence.fetch_add(1, Ordering::Relaxed)),
@@ -331,6 +338,10 @@ impl MacProcesses {
             windows_process: pid == 0 || path.as_deref().is_some_and(system_program),
             name,
             path,
+            description: meta.and_then(|meta| meta.description.clone()),
+            company: meta.and_then(|meta| meta.company.clone()),
+            version: meta.and_then(|meta| meta.version.clone()),
+            icon: meta.and_then(|meta| meta.icon),
             facts: Facts {
                 elevated: Some(process.uid == 0),
                 ..Facts::default()
@@ -395,12 +406,20 @@ impl MacProcesses {
         row
     }
 
-    fn names(&mut self, process: &ProcessInfo) -> (Arc<str>, Option<Arc<str>>) {
-        if let Some(named) = self.named.get(&process.pid)
+    fn names(
+        &mut self,
+        process: &ProcessInfo,
+    ) -> (Arc<str>, Option<Arc<str>>, Option<Arc<FileMeta>>) {
+        if let Some(named) = self.named.get_mut(&process.pid)
             && named.birth_ms == process.birth_ms
             && named.comm == process.name
         {
-            return (named.name.clone(), named.path.clone());
+            if named.meta.is_none()
+                && let Some(path) = &named.path
+            {
+                named.meta = self.meta.get_or_request(path);
+            }
+            return (named.name.clone(), named.path.clone(), named.meta.clone());
         }
         let path: Option<Arc<str>> = process_path(process.pid).map(Into::into);
         let name: Arc<str> = path
@@ -409,6 +428,9 @@ impl MacProcesses {
             .filter(|name| !name.is_empty())
             .unwrap_or(&process.name)
             .into();
+        let meta = path
+            .as_deref()
+            .and_then(|path| self.meta.get_or_request(path));
         self.named.insert(
             process.pid,
             Named {
@@ -416,9 +438,10 @@ impl MacProcesses {
                 comm: process.name.clone(),
                 name: name.clone(),
                 path: path.clone(),
+                meta: meta.clone(),
             },
         );
-        (name, path)
+        (name, path, meta)
     }
 
     fn scan_windows(&mut self, now: Instant) {
@@ -462,10 +485,6 @@ pub(super) fn extra_covers(extra: &ExtraCounters, pid: u32) -> bool {
         ExtraCounters::All => true,
         ExtraCounters::Processes(pids) => pids.binary_search(&pid).is_ok(),
     }
-}
-
-fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
-    mutex.lock().unwrap_or_else(|e| e.into_inner())
 }
 
 impl ProcessSource for MacProcesses {
@@ -538,6 +557,7 @@ impl ProcessSource for MacProcesses {
         let seen: HashSet<u32> = rows.iter().map(|row| row.pid).collect();
         self.known.retain(|pid, _| seen.contains(pid));
         self.named.retain(|pid, _| seen.contains(pid));
+        self.meta.sweep();
         *lock(&self.accounts) = processes
             .iter()
             .map(|process| process.uid)

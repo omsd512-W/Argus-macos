@@ -41,7 +41,7 @@ fn domain(location: &str) -> Option<Domain> {
     }
 }
 
-pub fn list(_meta: &MetaStore) -> Vec<StartupItem> {
+pub fn list(meta: &MetaStore) -> Vec<StartupItem> {
     // Only there with Full Disk Access; see `mac_background_items`.
     let background = mac_background_items::read();
     let mut items: Vec<StartupItem> = mac_apps::login_items()
@@ -76,6 +76,12 @@ pub fn list(_meta: &MetaStore) -> Vec<StartupItem> {
         if !items.iter().any(|known| known.id == entry.id) {
             items.push(entry);
         }
+    }
+    for item in &mut items {
+        let path = item.path.as_deref().filter(|_| item.exists);
+        item.icon = path
+            .and_then(|path| meta.get_or_request(path))
+            .and_then(|meta| meta.icon);
     }
     items
 }

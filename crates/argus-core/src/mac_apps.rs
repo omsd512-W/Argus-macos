@@ -7,7 +7,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
-type CFTypeRef = *const c_void;
+pub(crate) type CFTypeRef = *const c_void;
 
 #[link(name = "CoreFoundation", kind = "framework")]
 unsafe extern "C" {
@@ -52,6 +52,7 @@ unsafe extern "C" {
         flags: u32,
         error: *mut CFTypeRef,
     ) -> CFTypeRef;
+    fn LSCopyDisplayNameForURL(url: CFTypeRef, name: *mut CFTypeRef) -> c_int;
     fn LSCopyApplicationURLsForBundleIdentifier(
         identifier: CFTypeRef,
         error: *mut CFTypeRef,
@@ -75,15 +76,15 @@ const UTF8: u32 = 0x0800_0100;
 const PATH_MAX: usize = 1024;
 
 /// A retained object, released with its owner.
-struct Owned(CFTypeRef);
+pub(crate) struct Owned(pub(crate) CFTypeRef);
 
 impl Owned {
-    fn new(value: CFTypeRef) -> Option<Self> {
+    pub(crate) fn new(value: CFTypeRef) -> Option<Self> {
         // Not `then_some`: it would make, and release, one of nothing.
         (!value.is_null()).then(|| Self(value))
     }
 
-    fn string(text: &str) -> Option<Self> {
+    pub(crate) fn string(text: &str) -> Option<Self> {
         let text = CString::new(text).ok()?;
         Self::new(unsafe { CFStringCreateWithCString(std::ptr::null(), text.as_ptr(), UTF8) })
     }
@@ -176,9 +177,35 @@ pub(crate) fn application(identifier: &str) -> Option<PathBuf> {
     entries(&found).find_map(path)
 }
 
+/// A file's name as the Finder shows it, in the system's language.
+pub(crate) fn display_name(file: &Path) -> Option<String> {
+    let url = Owned::url(file)?;
+    let mut name = std::ptr::null();
+    if unsafe { LSCopyDisplayNameForURL(url.0, &mut name) } != 0 {
+        return None;
+    }
+    text(Owned::new(name)?.0)
+}
+
 /// Who signed a program or an application, by its certificate. The signature
-/// itself is not verified here, so this is who it names, no proof.
+/// itself is not verified here, so this is who it names, no proof. None for
+/// those of macOS, which say nothing about who set them up to run.
 pub(crate) fn signer(file: &Path) -> Option<String> {
+    organization(&certificate(file)?)
+}
+
+/// The signer, Apple included.
+pub(crate) fn publisher(file: &Path) -> Option<String> {
+    let certificate = certificate(file)?;
+    // "Software Signing", since macOS 26 "macOS Software Signing".
+    if certificate.ends_with("Software Signing") {
+        return Some("Apple".to_owned());
+    }
+    organization(&certificate)
+}
+
+/// The name on the certificate a program is signed with.
+fn certificate(file: &Path) -> Option<String> {
     const SIGNING_INFORMATION: u32 = 1 << 1;
     let url = Owned::url(file)?;
     let mut code = std::ptr::null();
@@ -198,7 +225,7 @@ pub(crate) fn signer(file: &Path) -> Option<String> {
     }
     let own = unsafe { CFArrayGetValueAtIndex(certificates, 0) };
     let summary = Owned::new(unsafe { SecCertificateCopySubjectSummary(own) })?;
-    organization(&text(summary.0)?)
+    text(summary.0)
 }
 
 /// `Developer ID Application: Example Ltd (ABCDE12345)` names Example Ltd.

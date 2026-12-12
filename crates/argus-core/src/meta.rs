@@ -2,9 +2,9 @@
 //! resolved off the sampling thread and cached by path or app.
 
 use std::collections::{HashMap, HashSet};
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "macos"))]
 use std::sync::Weak;
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "macos"))]
 use std::sync::mpsc::Receiver;
 use std::sync::mpsc::{self, SyncSender};
 use std::sync::{Arc, Mutex, RwLock};
@@ -88,7 +88,7 @@ struct Inner {
     pending_bytes: usize,
     /// IDs are never reused. A displayed snapshot pins its PNGs until replaced.
     icons: HashMap<u32, Arc<[u8]>>,
-    #[cfg(windows)]
+    #[cfg(any(windows, target_os = "macos"))]
     next_icon: u32,
     /// Icon ids by PNG content. Most executables show one of a few icons
     /// (the generic program icon above all), so each image is kept once.
@@ -143,6 +143,25 @@ impl MetaStore {
             .spawn(move || app_worker(weak, apps_rx))
             .inspect_err(|error| {
                 crate::diagnostics::warn("app name worker creation", crate::diagnostics::io(error))
+            });
+        store
+    }
+
+    /// Creates the store and its background resolver thread.
+    #[cfg(target_os = "macos")]
+    pub fn new() -> Arc<Self> {
+        let (queue, paths) = mpsc::sync_channel(MAX_PENDING_PATHS);
+        let store = Arc::new(Self {
+            inner: RwLock::default(),
+            queue,
+            last_sweep: Mutex::new(None),
+        });
+        let weak = Arc::downgrade(&store);
+        let _ = std::thread::Builder::new()
+            .name("argus-meta".into())
+            .spawn(move || worker(weak, paths))
+            .inspect_err(|error| {
+                crate::diagnostics::warn("metadata worker creation", crate::diagnostics::io(error))
             });
         store
     }
@@ -285,7 +304,7 @@ impl MetaStore {
 
     /// Forgets the paths no process has run for `KEEP_IDLE`. Called on every
     /// sample; looks at most once every `SWEEP_EVERY`.
-    #[cfg_attr(not(windows), allow(dead_code))]
+    #[cfg_attr(not(any(windows, target_os = "macos")), allow(dead_code))]
     pub(crate) fn sweep(&self) {
         self.sweep_at(Instant::now());
     }
@@ -346,7 +365,7 @@ impl MetaStore {
         }
     }
 
-    #[cfg(windows)]
+    #[cfg(any(windows, target_os = "macos"))]
     fn insert(
         &self,
         path: &str,
@@ -441,6 +460,25 @@ fn worker(store: Weak<MetaStore>, rx: Receiver<String>) {
         let icon = extract_icon_png(&path);
         match store.upgrade() {
             Some(store) => store.insert(&path, version, icon, &system_root),
+            None => return,
+        }
+    }
+}
+
+#[cfg(target_os = "macos")]
+fn worker(store: Weak<MetaStore>, paths: Receiver<String>) {
+    crate::privilege::lower_current_thread_priority();
+    while let Ok(path) = paths.recv() {
+        let program = crate::mac_programs::read(&path);
+        let version = VersionInfo {
+            description: program.name,
+            company: program.publisher,
+            product_name: None,
+            file_version: program.version,
+        };
+        match store.upgrade() {
+            // What belongs to the system is told by its place (`mac`).
+            Some(store) => store.insert(&path, version, program.icon, ""),
             None => return,
         }
     }

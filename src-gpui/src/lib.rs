@@ -345,11 +345,9 @@ pub fn run() -> anyhow::Result<()> {
     if !options.test && elevated {
         argus_core::privilege::enable_debug_privilege();
     }
-    // Executable metadata (versions, icons) has no macOS source yet: the
-    // store stays empty rather than reporting invented values.
-    #[cfg(windows)]
+    #[cfg(any(windows, target_os = "macos"))]
     let metrics = argus_core::diagnostics::startup_phase("host.metadata", MetaStore::new);
-    #[cfg(not(windows))]
+    #[cfg(not(any(windows, target_os = "macos")))]
     let metrics = argus_core::diagnostics::startup_phase("host.metadata", MetaStore::inactive);
     let rules = Arc::new(RuleRunner::spawn(elevated));
     let sampler = if options.fixture.is_some() {

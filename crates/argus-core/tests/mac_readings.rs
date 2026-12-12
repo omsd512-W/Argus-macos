@@ -169,6 +169,10 @@ fn the_processes_together_use_what_the_machine_does() {
 #[test]
 fn the_chips_sensors_are_in_range_and_its_parts_add_up() {
     let mut collector = Collector::new(MetaStore::inactive());
+    // The sensors are read by a thread of their own, whose first interval
+    // may begin later than that of the load.
+    std::thread::sleep(Duration::from_secs(1));
+    collector.sample();
     std::thread::sleep(Duration::from_secs(1));
     let snapshot = collector.sample();
     let hardware = &snapshot.hardware;
@@ -178,12 +182,13 @@ fn the_chips_sensors_are_in_range_and_its_parts_add_up() {
         return;
     }
     assert_eq!(hardware.core_mhz.len(), cpu.logical as usize);
-    // Every core that worked has a clock.
+    // Every core that worked has a clock. The two intervals are not quite the
+    // same, so one that hardly did may have none.
     for (index, usage) in snapshot.system.cores.iter().enumerate() {
         let clock = hardware.core_mhz[index];
         assert!(clock <= 6000, "processor {index} at {clock} MHz");
         assert!(
-            usage.unwrap_or(0.) < 2. || clock >= 500,
+            usage.unwrap_or(0.) < 10. || clock >= 500,
             "processor {index} at {clock} MHz with {usage:?} % load"
         );
     }
@@ -219,4 +224,23 @@ fn the_processes_gpu_shares_stay_within_the_adapters() {
         "adapter {:.0} %, processes {shares:?}",
         snapshot.hardware.gpus.first().map_or(0., |gpu| gpu.util)
     );
+}
+
+#[test]
+fn applications_come_with_their_icon_and_publisher() {
+    let meta = MetaStore::new();
+    let mut collector = Collector::new(meta.clone());
+    // Programs are read in the background, some hundreds of them.
+    let finder = (0..40).find_map(|_| {
+        std::thread::sleep(Duration::from_millis(250));
+        let snapshot = collector.sample();
+        snapshot
+            .processes
+            .into_iter()
+            .find(|process| process.name.as_ref() == "Finder" && process.icon.is_some())
+    });
+    let finder = finder.expect("the Finder's icon");
+    assert_eq!(finder.company.as_deref(), Some("Apple"));
+    let icon = meta.icon_png(finder.icon.unwrap()).unwrap();
+    assert!(icon.starts_with(b"\x89PNG"));
 }

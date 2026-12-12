@@ -18,7 +18,7 @@ mod smc;
 use std::{
     collections::{HashMap, HashSet},
     ffi::{CStr, CString, c_char, c_int, c_void},
-    sync::{Arc, Mutex},
+    sync::{Arc, Mutex, MutexGuard},
     time::{Instant, SystemTime, UNIX_EPOCH},
 };
 
@@ -340,6 +340,10 @@ impl Timebase {
         // counter's product fits in 64 bits by a wide margin.
         ticks.saturating_mul(self.numer) / self.denom
     }
+}
+
+fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
+    mutex.lock().unwrap_or_else(|e| e.into_inner())
 }
 
 fn now_ms() -> i64 {
@@ -1408,9 +1412,9 @@ pub type Collector =
 impl Collector {
     /// Creates the collector and takes a priming sample, so the first
     /// snapshot already has meaningful rates.
-    pub fn new(_meta: Arc<MetaStore>) -> Self {
+    pub fn new(meta: Arc<MetaStore>) -> Self {
         let system = MacSystem::new();
-        let mut processes = MacProcesses::new(system.uids.clone());
+        let mut processes = MacProcesses::new(meta, system.uids.clone());
         processes.prefetch(system.logical_cpus());
         processes.sample(system.logical_cpus(), None);
         let hardware = MacHardware::new();
@@ -1509,7 +1513,7 @@ mod tests {
     #[test]
     fn a_live_sample_reports_processes_and_devices() {
         let uids = Arc::new(Mutex::new(HashSet::new()));
-        let mut processes = MacProcesses::new(uids);
+        let mut processes = MacProcesses::new(MetaStore::inactive(), uids);
         let first = processes.sample(4, None);
         assert!(first.len() > 10, "{} processes", first.len());
         assert!(first.iter().all(|row| !row.name.is_empty()));

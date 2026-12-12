@@ -44,6 +44,8 @@ mod mac_launchd;
 mod mac_locale;
 #[cfg(target_os = "macos")]
 pub mod mac_proc;
+#[cfg(target_os = "macos")]
+mod mac_programs;
 pub mod meta;
 pub mod monitors;
 #[cfg(windows)]

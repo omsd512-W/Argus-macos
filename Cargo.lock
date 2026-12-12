@@ -374,6 +374,7 @@ dependencies = [
  "arc-swap",
  "log",
  "miniz_oxide 0.9.1",
+ "objc2 0.6.5",
  "plist",
  "png",
  "serde",
