@@ -384,7 +384,8 @@
   "section": {
     "apps": "التطبيقات",
     "background": "عمليات الخلفية",
-    "windows": "عمليات Windows"
+    "windows": "عمليات Windows",
+    "windows@mac": "عمليات macOS"
   },
   "user": {
     "system": "النظام",

@@ -375,7 +375,8 @@
   "section": {
     "apps": "Applications",
     "background": "Processus en arrière-plan",
-    "windows": "Processus Windows"
+    "windows": "Processus Windows",
+    "windows@mac": "Processus macOS"
   },
   "user": {
     "system": "Système",

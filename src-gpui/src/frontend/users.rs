@@ -88,15 +88,19 @@ impl Desktop {
         } else {
             sign_out.detail(label("processes.user.signOut.needsAdmin"))
         };
-        vec![
+        let mut items = vec![
             MenuItem::separator(),
             MenuItem::new(
                 label("processes.user.manage"),
                 FrontendAction::Invoke(crate::app_command::UiCommand::OpenUserAccounts),
             )
             .icon("AccountsIcon"),
-            sign_out,
-        ]
+        ];
+        // macOS lets no program end a session but by ending its processes.
+        if !theme::mac() {
+            items.push(sign_out);
+        }
+        items
     }
 
     /// Signs the user of a confirmed `signOut` dialog out. A fixture never

@@ -369,7 +369,8 @@
   "section": {
     "apps": "アプリ",
     "background": "バックグラウンド プロセス",
-    "windows": "Windows プロセス"
+    "windows": "Windows プロセス",
+    "windows@mac": "macOS プロセス"
   },
   "user": {
     "system": "システム",

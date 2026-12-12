@@ -372,7 +372,8 @@
   "section": {
     "apps": "Uygulamalar",
     "background": "Arka plan işlemleri",
-    "windows": "Windows işlemleri"
+    "windows": "Windows işlemleri",
+    "windows@mac": "macOS işlemleri"
   },
   "user": {
     "system": "Sistem",

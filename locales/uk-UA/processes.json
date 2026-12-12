@@ -378,7 +378,8 @@
   "section": {
     "apps": "Програми",
     "background": "Фонові процеси",
-    "windows": "Процеси Windows"
+    "windows": "Процеси Windows",
+    "windows@mac": "Процеси macOS"
   },
   "user": {
     "system": "Системний",

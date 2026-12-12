@@ -31,6 +31,18 @@ pub fn run_task(
 /// Opens Control Panel's User Accounts, as Task Manager's "Manage user
 /// accounts" does. Started with the desktop's rights also when Argus is
 /// elevated: Control Panel asks for elevation where a change needs it.
+#[cfg(target_os = "macos")]
+pub fn open_user_accounts(app: &Host) -> Result<(), crate::tasks::TaskError> {
+    run_task(
+        app,
+        crate::tasks::TaskOptions {
+            command: "x-apple.systempreferences:com.apple.Users-Groups-Settings.extension".into(),
+            ..Default::default()
+        },
+    )
+}
+
+#[cfg(not(target_os = "macos"))]
 pub fn open_user_accounts(app: &Host) -> Result<(), crate::tasks::TaskError> {
     let owner = app
         .get_window("main")
