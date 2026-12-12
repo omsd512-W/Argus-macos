@@ -217,10 +217,12 @@ fn steps(table: &[u8]) -> Option<Vec<u32>> {
         1_000
     };
     let steps: Vec<u32> = raw.iter().map(|frequency| frequency / unit).collect();
-    let plausible = !steps.is_empty()
-        && steps.iter().all(|mhz| (100..=12_000).contains(mhz))
-        && steps.is_sorted();
-    plausible.then_some(steps)
+    // The graphics cores of an M4 have steps slower than the one before
+    // them, so that only the ends tell a table of clocks.
+    let plausible = steps.iter().all(|mhz| (100..=12_000).contains(mhz))
+        && steps.iter().min() == steps.first()
+        && steps.iter().max() == steps.last();
+    (plausible && !steps.is_empty()).then_some(steps)
 }
 
 /// The clock tables of the power manager's node.
@@ -456,11 +458,25 @@ mod tests {
             (vec![1_344_000, 4_380_000], vec![1344, 4380]),
             (vec![600_000_000, 3_228_000_000], vec![600, 3228]),
             (vec![0, 338_000_000, 1_620_000_000], vec![338, 1620]),
+            // An M4's, abridged.
+            (
+                vec![
+                    0,
+                    338_000_000,
+                    1_056_000_000,
+                    1_053_000_000,
+                    1_170_000_000,
+                    1_152_000_000,
+                    1_578_000_000,
+                ],
+                vec![338, 1056, 1053, 1170, 1152, 1578],
+            ),
         ] {
             assert_eq!(steps(&table(&frequencies)), Some(mhz));
         }
         // Voltages, as the tables without `-sram` have in that place.
         assert_eq!(steps(&table(&[50_103, 40_454])), None);
+        assert_eq!(steps(&table(&[4_380_000, 1_344_000])), None);
         assert_eq!(steps(&table(&[0, 0])), None);
         assert_eq!(steps(&[]), None);
     }
