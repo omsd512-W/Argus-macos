@@ -30,6 +30,7 @@
       "title": "ترتيب الأقراص",
       "number": "حسب رقم القرص",
       "letter": "حسب حرف محرك الأقراص",
+      "letter@mac": "حسب اسم وحدة التخزين",
       "custom": "مخصص (اسحب للترتيب)"
     },
     "resetOrder": "استعادة الترتيب الافتراضي",
@@ -342,6 +343,7 @@
   "disk": {
     "title": "القرص {index}",
     "titleVolumes": "القرص {index} ({volumes})",
+    "titleVolumes@mac": "{volumes}",
     "removableMedia": "قابل للإزالة",
     "activeTime": "وقت النشاط",
     "transferRate": "معدل نقل القرص",

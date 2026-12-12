@@ -16,6 +16,7 @@
       "title": "디스크 정렬",
       "number": "디스크 번호순",
       "letter": "드라이브 문자순",
+      "letter@mac": "볼륨 이름순",
       "custom": "사용자 지정(끌어서 정렬)"
     },
     "resetOrder": "기본 순서로 복원",
@@ -314,6 +315,7 @@
   "disk": {
     "title": "디스크 {index}",
     "titleVolumes": "디스크 {index} ({volumes})",
+    "titleVolumes@mac": "{volumes}",
     "removableMedia": "이동식",
     "activeTime": "활성 시간",
     "transferRate": "디스크 전송 속도",

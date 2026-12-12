@@ -16,6 +16,7 @@
       "title": "磁碟排序",
       "number": "依磁碟編號",
       "letter": "依磁碟機代號",
+      "letter@mac": "依磁碟區名稱",
       "custom": "自訂（拖曳調整）"
     },
     "resetOrder": "還原預設順序",
@@ -314,6 +315,7 @@
   "disk": {
     "title": "磁碟 {index}",
     "titleVolumes": "磁碟 {index}（{volumes}）",
+    "titleVolumes@mac": "{volumes}",
     "removableMedia": "抽取式",
     "activeTime": "使用時間",
     "transferRate": "磁碟傳輸速率",

@@ -24,6 +24,7 @@
       "title": "Orden de los discos",
       "number": "Por número de disco",
       "letter": "Por letra de unidad",
+      "letter@mac": "Por nombre del volumen",
       "custom": "Personalizado (arrastrar para ordenar)"
     },
     "resetOrder": "Restaurar orden predeterminado",
@@ -333,6 +334,7 @@
     "volumeCountersMultiple": "Las velocidades de lectura y escritura y el tiempo de respuesta se agregan para los volúmenes {volumes}; el tiempo de actividad no está disponible.",
     "title": "Disco {index}",
     "titleVolumes": "Disco {index} ({volumes})",
+    "titleVolumes@mac": "{volumes}",
     "removableMedia": "Extraíble",
     "activeTime": "Tiempo de actividad",
     "transferRate": "Tasa de transferencia de disco",

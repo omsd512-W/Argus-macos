@@ -22,6 +22,7 @@
       "title": "Disk sırası",
       "number": "Disk numarasına göre",
       "letter": "Sürücü harfine göre",
+      "letter@mac": "Birim adına göre",
       "custom": "Özel (düzenlemek için sürükleyin)"
     },
     "resetOrder": "Varsayılan sırayı geri yükle",
@@ -326,6 +327,7 @@
   "disk": {
     "title": "Disk {index}",
     "titleVolumes": "Disk {index} ({volumes})",
+    "titleVolumes@mac": "{volumes}",
     "removableMedia": "Çıkarılabilir",
     "activeTime": "Etkin süre",
     "transferRate": "Disk aktarım hızı",

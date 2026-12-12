@@ -24,6 +24,7 @@
       "title": "סדר הדיסקים",
       "number": "לפי מספר דיסק",
       "letter": "לפי אות כונן",
+      "letter@mac": "לפי שם אמצעי האחסון",
       "custom": "מותאם אישית (גרור כדי לסדר)"
     },
     "resetOrder": "שחזר את סדר ברירת המחדל",
@@ -330,6 +331,7 @@
   "disk": {
     "title": "דיסק {index}",
     "titleVolumes": "דיסק {index} ({volumes})",
+    "titleVolumes@mac": "{volumes}",
     "removableMedia": "נשלף",
     "activeTime": "זמן פעיל",
     "transferRate": "קצב העברה בדיסק",

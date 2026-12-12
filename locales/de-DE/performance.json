@@ -22,6 +22,7 @@
       "title": "Reihenfolge der Datenträger",
       "number": "Nach Datenträgernummer",
       "letter": "Nach Laufwerksbuchstabe",
+      "letter@mac": "Nach Volumename",
       "custom": "Benutzerdefiniert (per Ziehen anordnen)"
     },
     "resetOrder": "Standardreihenfolge wiederherstellen",
@@ -329,6 +330,7 @@
     "volumeCountersMultiple": "Lese- und Schreibraten sowie Antwortzeit werden für die Volumes {volumes} zusammengefasst; die aktive Zeit ist nicht verfügbar.",
     "title": "Datenträger {index}",
     "titleVolumes": "Datenträger {index} ({volumes})",
+    "titleVolumes@mac": "{volumes}",
     "removableMedia": "Wechselmedium",
     "activeTime": "Aktive Zeit",
     "transferRate": "Festplattenübertragungsrate",

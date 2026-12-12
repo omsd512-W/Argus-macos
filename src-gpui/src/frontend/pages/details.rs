@@ -1812,7 +1812,7 @@ impl Desktop {
                         String::new()
                     },
                     disk_kind(info),
-                    info.volumes.join(" "),
+                    argus_view_logic::monitor_projection::volume_names(&info.volumes),
                 ]),
             });
         }

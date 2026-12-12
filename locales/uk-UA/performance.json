@@ -26,6 +26,7 @@
       "title": "Порядок дисків",
       "number": "За номером диска",
       "letter": "За літерою диска",
+      "letter@mac": "За назвою тому",
       "custom": "Власний порядок (перетягуванням)"
     },
     "resetOrder": "Відновити стандартний порядок",
@@ -334,6 +335,7 @@
   "disk": {
     "title": "Диск {index}",
     "titleVolumes": "Диск {index} ({volumes})",
+    "titleVolumes@mac": "{volumes}",
     "removableMedia": "Знімний носій",
     "activeTime": "Час активності",
     "transferRate": "Швидкість передавання даних диска",

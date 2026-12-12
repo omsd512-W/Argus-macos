@@ -720,8 +720,8 @@ impl Desktop {
                 )
             })
             .unwrap_or_else(missing);
-        let volumes = details.volumes.join(" ");
-        let mut identity_rows = vec![
+        let volumes = argus_view_logic::monitor_projection::volume_names(&details.volumes);
+        let identity_rows = vec![
             (
                 label("performance.disk.model"),
                 plain(either(IdentityText::Model)),
@@ -740,18 +740,15 @@ impl Desktop {
                 ),
             ),
             (label("performance.disk.capacity"), plain(capacity)),
-        ];
-        // macOS does not tell which volumes are on a disk yet.
-        if !(theme::mac() && volumes.is_empty()) {
-            identity_rows.push((
+            (
                 label("performance.disk.volumes"),
                 plain(if volumes.is_empty() {
                     label("common.none")
                 } else {
                     volumes
                 }),
-            ));
-        }
+            ),
+        ];
         let bus = details
             .identity
             .as_ref()

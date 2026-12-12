@@ -19,6 +19,7 @@ mod processes;
 mod sensors;
 mod smc;
 mod traffic;
+mod volumes;
 
 use std::{
     collections::{HashMap, HashSet},
@@ -794,6 +795,7 @@ impl MacHardware {
             collected.push((driver, drive, (bytes_read, bytes_written, busy_ns)));
         }
         let mut stats = Vec::with_capacity(collected.len());
+        let mounted = volumes::mounted();
         for (index, (driver, drive, counters)) in collected.into_iter().enumerate() {
             let key = format!("{index}:{}:{}", drive.model, drive.size);
             let previous = self
@@ -801,6 +803,7 @@ impl MacHardware {
                 .entry(key.clone())
                 .or_insert_with(|| DiskPrev::new(driver, drive.built_in, now));
             previous.read_temperature(driver, now);
+            let volumes = volumes::names(driver, &mounted);
             release_object(driver);
             let (read, write, active) = match previous.counters.replace((counters, now)) {
                 Some(((before_read, before_write, before_busy), at)) => {
@@ -830,7 +833,7 @@ impl MacHardware {
                 bus: drive.bus,
                 ssd: drive.ssd,
                 removable: drive.removable,
-                volumes: Vec::new(),
+                volumes,
             });
             stats.push(DiskStats {
                 info,

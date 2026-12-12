@@ -24,6 +24,7 @@
       "title": "Ordem dos discos",
       "number": "Por número do disco",
       "letter": "Por letra da unidade",
+      "letter@mac": "Por nome do volume",
       "custom": "Personalizada (arraste para organizar)"
     },
     "resetOrder": "Restaurar ordem padrão",
@@ -330,6 +331,7 @@
   "disk": {
     "title": "Disco {index}",
     "titleVolumes": "Disco {index} ({volumes})",
+    "titleVolumes@mac": "{volumes}",
     "removableMedia": "Removível",
     "activeTime": "Tempo de atividade",
     "transferRate": "Taxa de transferência do disco",

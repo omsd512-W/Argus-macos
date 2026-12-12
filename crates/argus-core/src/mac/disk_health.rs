@@ -13,7 +13,7 @@ use std::{
 
 use super::{
     CFTypeRef, IORegistryEntryGetParentEntry, IoObject, c_string, dictionary, dictionary_of, drive,
-    property_boolean, property_number, release, release_object, services, string,
+    property_boolean, property_number, release, release_object, services, string, volumes,
 };
 use crate::hardware::disk_details::{
     DiskDetails, DiskIdentity, DiskQuery, DiskQueryState, DiskQueryStatus, nvme_health,
@@ -232,6 +232,7 @@ pub fn query(index: u32) -> DiskDetails {
         ..DiskIdentity::default()
     });
     details.capacity_bytes = Some(drive.size);
+    details.volumes = volumes::names(*driver, &volumes::mounted());
     details.solid_state = drive.ssd;
     details.nvme_identity = identity;
     details.nvme_health = health;

@@ -20,6 +20,7 @@
       "title": "ディスクの並び順",
       "number": "ディスク番号順",
       "letter": "ドライブ文字順",
+      "letter@mac": "ボリューム名順",
       "custom": "カスタム（ドラッグで並べ替え）"
     },
     "resetOrder": "既定の順序に戻す",
@@ -325,6 +326,7 @@
     "volumeCountersMultiple": "ボリューム {volumes} の読み取り・書き込み速度と応答時間を集計しています。アクティブ時間は取得できません。",
     "title": "ディスク {index}",
     "titleVolumes": "ディスク {index}（{volumes}）",
+    "titleVolumes@mac": "{volumes}",
     "removableMedia": "取り外し可能",
     "activeTime": "アクティブな時間",
     "transferRate": "ディスク転送速度",

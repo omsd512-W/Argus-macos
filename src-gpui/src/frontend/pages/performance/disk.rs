@@ -1,6 +1,7 @@
 //! Disk performance overview view and disk title/medium helpers.
 use super::super::super::*;
 use super::{Device, HALF_MIN, fmt_capacity, missing};
+use argus_view_logic::monitor_projection;
 use charts::{ChartHeight, Line, Look, MetricFormat, RateScale, Scale};
 
 pub(super) fn disk_title(info: &argus_core::hardware::DiskInfo) -> String {
@@ -10,7 +11,7 @@ pub(super) fn disk_title(info: &argus_core::hardware::DiskInfo) -> String {
         tr!(
             "performance.disk.titleVolumes",
             index = info.index,
-            volumes = info.volumes.join(" ")
+            volumes = monitor_projection::volume_names(&info.volumes)
         )
     }
 }
@@ -179,7 +180,7 @@ impl Desktop {
             ));
         }
         let plain = |value: String| div().child(value).into_any_element();
-        let volumes = info.volumes.join(" ");
+        let volumes = monitor_projection::volume_names(&info.volumes);
         let kind = disk_kind(info);
         let mut rows = vec![
             (
@@ -194,18 +195,15 @@ impl Desktop {
                 label("performance.disk.type"),
                 plain(if kind.is_empty() { missing() } else { kind }),
             ),
-        ];
-        // macOS does not tell which volumes are on a disk yet.
-        if !(theme::mac() && volumes.is_empty()) {
-            rows.push((
+            (
                 label("performance.disk.volumes"),
                 plain(if volumes.is_empty() {
                     label("common.none")
                 } else {
                     volumes
                 }),
-            ));
-        }
+            ),
+        ];
         if info.removable {
             rows.push((
                 label("performance.disk.removable"),

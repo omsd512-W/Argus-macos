@@ -225,12 +225,22 @@ pub struct Device<'a> {
     sample: DeviceSample<'a>,
 }
 
-/// A disk's drive letters, or its number when it has none.
+/// A disk's volumes in one line: drive letters on Windows ("C: D:"), names,
+/// which may have spaces of their own, on macOS.
+pub fn volume_names(volumes: &[String]) -> String {
+    if cfg!(target_os = "macos") {
+        volumes.join(&tr!("common.listSeparator"))
+    } else {
+        volumes.join(" ")
+    }
+}
+
+/// A disk's volumes, or its number when it has none.
 fn disk_title(info: &argus_core::hardware::DiskInfo) -> String {
     if info.volumes.is_empty() {
         tr!("components.metrics.diskNumber", index = info.index)
     } else {
-        info.volumes.join(" ")
+        volume_names(&info.volumes)
     }
 }
 
@@ -1758,6 +1768,20 @@ mod tests {
         info.name = name.into();
         info.description = description.into();
         Arc::new(info)
+    }
+
+    #[test]
+    fn volumes_are_told_apart_though_their_names_have_spaces() {
+        let names = ["Macintosh HD".to_owned(), "Time Machine".to_owned()];
+        let line = volume_names(&names);
+        if cfg!(target_os = "macos") {
+            let separator = tr!("common.listSeparator");
+            assert_eq!(line, format!("Macintosh HD{separator}Time Machine"));
+        } else {
+            assert_eq!(line, "Macintosh HD Time Machine");
+            assert_eq!(volume_names(&["C:".into(), "D:".into()]), "C: D:");
+        }
+        assert_eq!(volume_names(&[]), "");
     }
 
     fn snapshot() -> Snapshot {

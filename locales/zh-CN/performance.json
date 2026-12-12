@@ -16,6 +16,7 @@
       "title": "磁盘排序",
       "number": "按磁盘编号",
       "letter": "按盘符",
+      "letter@mac": "按卷名",
       "custom": "自定义（拖动调整）"
     },
     "resetOrder": "恢复默认顺序",
@@ -314,6 +315,7 @@
   "disk": {
     "title": "磁盘 {index}",
     "titleVolumes": "磁盘 {index} ({volumes})",
+    "titleVolumes@mac": "{volumes}",
     "removableMedia": "可移动",
     "activeTime": "活动时间",
     "transferRate": "磁盘传输速率",

@@ -26,6 +26,7 @@
       "title": "Порядок дисков",
       "number": "По номеру диска",
       "letter": "По букве диска",
+      "letter@mac": "По имени тома",
       "custom": "Свой (перетаскиванием)"
     },
     "resetOrder": "Восстановить порядок по умолчанию",
@@ -337,6 +338,7 @@
     "volumeCountersMultiple": "Показаны суммарные скорости чтения и записи и среднее время отклика для томов {volumes}; время активности недоступно.",
     "title": "Диск {index}",
     "titleVolumes": "Диск {index} ({volumes})",
+    "titleVolumes@mac": "{volumes}",
     "removableMedia": "Съёмный носитель",
     "activeTime": "Время активности",
     "transferRate": "Скорость передачи данных",
