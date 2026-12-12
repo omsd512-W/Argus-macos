@@ -33,18 +33,19 @@ pub(super) fn disk_kind(info: &argus_core::hardware::DiskInfo) -> String {
         None if info.removable => label("performance.disk.removableMedia"),
         None => String::new(),
     };
-    [
-        media,
-        if bus.is_empty() {
-            String::new()
-        } else {
-            format!("({bus})")
-        },
-    ]
-    .into_iter()
-    .filter(|part| !part.is_empty())
-    .collect::<Vec<_>>()
-    .join(" ")
+    let bus = if bus.is_empty() {
+        String::new()
+    } else if theme::mac() && media.is_empty() {
+        // A drive in an enclosure does not tell its medium.
+        bus.to_owned()
+    } else {
+        format!("({bus})")
+    };
+    [media, bus]
+        .into_iter()
+        .filter(|part| !part.is_empty())
+        .collect::<Vec<_>>()
+        .join(" ")
 }
 
 impl Desktop {

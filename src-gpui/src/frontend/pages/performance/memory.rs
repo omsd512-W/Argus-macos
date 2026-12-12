@@ -5,10 +5,16 @@ use super::{MAIN_MIN, gb, gb_symbol, missing};
 use charts::{ChartHeight, Line, Look, MetricFormat, Scale};
 
 /// Memory parts that do not overlap; standby and the rest are unknown without the page lists.
+/// On macOS what is on standby are the files kept in memory, and nothing is modified.
 fn memory_composition(
     sys: &argus_core::SystemStats,
 ) -> (f64, Option<f64>, Option<f64>, Option<f64>) {
     let total = (sys.mem_total as f64).max(0.);
+    if theme::mac() {
+        let used = (sys.mem_used as f64).clamp(0., total);
+        let files = (sys.cached as f64).clamp(0., total - used);
+        return (used, None, Some(files), Some(total - used - files));
+    }
     let Some(lists) = sys.memory_lists.as_ref() else {
         return ((sys.mem_used as f64).clamp(0., total), None, None, None);
     };
@@ -144,15 +150,17 @@ impl Desktop {
                     ),
                 ))
             })
-            .child(legend_item(
-                "memory-legend-modified",
-                div().bg(p.memory.opacity(0.9)),
-                "performance.memory.modifiedDescription",
-                tr!(
-                    "performance.memory.legendModified",
-                    value = reading(modified)
-                ),
-            ))
+            .children((!theme::mac()).then(|| {
+                legend_item(
+                    "memory-legend-modified",
+                    div().bg(p.memory.opacity(0.9)),
+                    "performance.memory.modifiedDescription",
+                    tr!(
+                        "performance.memory.legendModified",
+                        value = reading(modified)
+                    ),
+                )
+            }))
             .child(legend_item(
                 "memory-legend-standby",
                 div().bg(p.memory.opacity(0.2)),
@@ -220,7 +228,7 @@ impl Desktop {
         } else {
             gb_stat("performance.memory.inUse", used)
         };
-        let stats = vec![
+        let mut stats = vec![
             in_use,
             gb_stat("performance.memory.available", sys.mem_available as f64),
             self.stat(
@@ -234,15 +242,19 @@ impl Desktop {
                 None,
             ),
             gb_stat("performance.memory.cached", sys.cached as f64),
-            self.stat_parts(
-                label("performance.memory.pagedPool"),
-                theme::memory(sys.kernel_paged as f64),
-            ),
-            self.stat_parts(
-                label("performance.memory.nonPagedPool"),
-                theme::memory(sys.kernel_nonpaged as f64),
-            ),
         ];
+        if !theme::mac() {
+            stats.extend([
+                self.stat_parts(
+                    label("performance.memory.pagedPool"),
+                    theme::memory(sys.kernel_paged as f64),
+                ),
+                self.stat_parts(
+                    label("performance.memory.nonPagedPool"),
+                    theme::memory(sys.kernel_nonpaged as f64),
+                ),
+            ]);
+        }
         let plain = |value: String| div().child(value).into_any_element();
         let reserved = (installed - total).max(0.);
         let form_factor = memory.form_factor.as_deref();
@@ -279,6 +291,10 @@ impl Desktop {
                 plain(memory.kind.clone().unwrap_or_else(missing)),
             ),
         ];
+        // A Mac's memory is part of its chip and describes no modules.
+        if theme::mac() {
+            rows.clear();
+        }
         if reserved > 0. {
             rows.push((
                 label("performance.memory.reserved"),
