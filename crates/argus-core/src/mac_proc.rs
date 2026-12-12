@@ -1,5 +1,9 @@
-//! macOS's process table, read through `libproc`: identities, start times,
-//! names and executable paths, shared by collection and the process actions.
+//! macOS's process table, read through the `KERN_PROC` sysctl: identities,
+//! owners, start times, states and executable paths, shared by collection and
+//! the process actions.
+//!
+//! The kernel answers this sysctl for every process, whoever owns it, while
+//! `libproc`'s detailed flavors answer only for the caller's own.
 //!
 //! A module of its own rather than a part of `mac`: the actions verify what
 //! they change here, and neither the collection nor this table may depend on
@@ -7,56 +11,42 @@
 
 use std::ffi::{c_int, c_void};
 
-const PROC_ALL_PIDS: u32 = 1;
-const PROC_PIDTBSDINFO: c_int = 3;
+const CTL_KERN: c_int = 1;
+const KERN_PROC: c_int = 14;
+const KERN_PROC_ALL: c_int = 0;
+const KERN_PROC_PID: c_int = 1;
 
-/// `SSTOP`, from `sys/proc.h`: the process is stopped (suspended).
-pub(crate) const PROC_STATUS_SSTOP: u32 = 4;
+/// `sizeof(struct kinfo_proc)`, and the offsets of the fields read from it:
+/// `extern_proc` first, `eproc` at 296 (probed against the SDK's headers).
+const KINFO_SIZE: usize = 648;
+const START_SECONDS: usize = 0;
+const START_MICROS: usize = 8;
+const STATE: usize = 36;
+const PID: usize = 40;
+const NICE: usize = 242;
+const COMM: std::ops::Range<usize> = 243..260;
+const EFFECTIVE_UID: usize = 420;
+const PARENT: usize = 560;
+
+/// `SSTOP` and `SZOMB`, from `sys/proc.h`: suspended, and ended but not yet
+/// collected by its parent.
+const STOPPED: u8 = 4;
+const ZOMBIE: u8 = 5;
+
+unsafe extern "C" {
+    fn sysctl(
+        name: *mut c_int,
+        namelen: u32,
+        oldp: *mut c_void,
+        oldlenp: *mut usize,
+        newp: *mut c_void,
+        newlen: usize,
+    ) -> c_int;
+}
 
 #[link(name = "proc")]
 unsafe extern "C" {
-    pub(crate) fn proc_listpids(
-        t: u32,
-        typeinfo: u32,
-        buffer: *mut c_void,
-        buffersize: c_int,
-    ) -> c_int;
-    pub(crate) fn proc_pidinfo(
-        pid: c_int,
-        flavor: c_int,
-        arg: u64,
-        buffer: *mut c_void,
-        buffersize: c_int,
-    ) -> c_int;
-    pub(crate) fn proc_pidpath(pid: c_int, buffer: *mut c_void, buffersize: u32) -> c_int;
-}
-
-/// `struct proc_bsdinfo`, as `PROC_PIDTBSDINFO` fills it in.
-#[repr(C)]
-#[derive(Clone, Copy, Default)]
-pub(crate) struct ProcBsdInfo {
-    pub(crate) flags: u32,
-    pub(crate) status: u32,
-    pub(crate) xstatus: u32,
-    pub(crate) pid: u32,
-    pub(crate) ppid: u32,
-    pub(crate) uid: u32,
-    pub(crate) gid: u32,
-    pub(crate) ruid: u32,
-    pub(crate) rgid: u32,
-    pub(crate) svuid: u32,
-    pub(crate) svgid: u32,
-    pub(crate) rfu_1: u32,
-    pub(crate) comm: [u8; 16],
-    pub(crate) name: [u8; 32],
-    pub(crate) nfiles: u32,
-    pub(crate) pgid: u32,
-    pub(crate) pjobc: u32,
-    pub(crate) e_tdev: u32,
-    pub(crate) e_tpgid: u32,
-    pub(crate) nice: i32,
-    pub(crate) start_tvsec: u64,
-    pub(crate) start_tvusec: u64,
+    fn proc_pidpath(pid: c_int, buffer: *mut c_void, buffersize: u32) -> c_int;
 }
 
 /// A live process as BSD reports it: what an action verifies before it acts
@@ -71,101 +61,109 @@ pub struct ProcessInfo {
     pub nice: i32,
     /// The start time in Unix milliseconds, as snapshots carry it.
     pub birth_ms: i64,
-    /// The process name.
+    /// The process is stopped, as `SIGSTOP` leaves it.
+    pub suspended: bool,
+    /// The name the kernel keeps, cut after 16 bytes: the executable's file
+    /// name (`process_path`) is the whole one.
     pub name: String,
 }
 
-pub(crate) fn c_array(bytes: &[u8]) -> Option<String> {
-    let end = bytes.iter().position(|b| *b == 0).unwrap_or(bytes.len());
-    (end > 0).then(|| String::from_utf8_lossy(&bytes[..end]).into_owned())
+/// The entries `mib` selects. The table can grow between the size query and
+/// the read, which then fails for want of room: it is asked again.
+fn entries(mib: &mut [c_int]) -> Vec<u8> {
+    for _ in 0..4 {
+        let mut size = 0usize;
+        let asked = unsafe {
+            sysctl(
+                mib.as_mut_ptr(),
+                mib.len() as u32,
+                std::ptr::null_mut(),
+                &mut size,
+                std::ptr::null_mut(),
+                0,
+            )
+        };
+        if asked != 0 || size == 0 {
+            return Vec::new();
+        }
+        size += 16 * KINFO_SIZE;
+        let mut buffer = vec![0u8; size];
+        let read = unsafe {
+            sysctl(
+                mib.as_mut_ptr(),
+                mib.len() as u32,
+                buffer.as_mut_ptr().cast(),
+                &mut size,
+                std::ptr::null_mut(),
+                0,
+            )
+        };
+        if read == 0 {
+            buffer.truncate(size);
+            return buffer;
+        }
+    }
+    Vec::new()
 }
 
-pub(crate) fn bsd_info(pid: u32) -> Option<ProcBsdInfo> {
-    if pid == 0 {
+/// One `kinfo_proc`; none for a zombie, which holds nothing but its exit
+/// status and cannot be acted on.
+fn process_info(entry: &[u8]) -> Option<ProcessInfo> {
+    let int = |at: usize| i32::from_ne_bytes(entry[at..at + 4].try_into().expect("4 bytes"));
+    if entry[STATE] == ZOMBIE {
         return None;
     }
-    let mut bsd = ProcBsdInfo::default();
-    let got = unsafe {
-        proc_pidinfo(
-            pid as c_int,
-            PROC_PIDTBSDINFO,
-            0,
-            (&raw mut bsd).cast(),
-            std::mem::size_of::<ProcBsdInfo>() as c_int,
-        )
-    };
-    (got > 0).then_some(bsd)
-}
-
-pub(crate) fn start_ms(bsd: &ProcBsdInfo) -> i64 {
-    bsd.start_tvsec
-        .saturating_mul(1000)
-        .saturating_add(bsd.start_tvusec / 1000) as i64
-}
-
-fn process_info(pid: u32, bsd: &ProcBsdInfo) -> ProcessInfo {
-    ProcessInfo {
-        pid,
-        ppid: bsd.ppid,
-        uid: bsd.uid,
-        nice: bsd.nice,
-        birth_ms: start_ms(bsd),
-        name: c_array(&bsd.name)
-            .or_else(|| c_array(&bsd.comm))
-            .unwrap_or_default(),
-    }
+    let seconds = i64::from_ne_bytes(
+        entry[START_SECONDS..START_SECONDS + 8]
+            .try_into()
+            .expect("8 bytes"),
+    );
+    let comm = &entry[COMM];
+    let end = comm.iter().position(|b| *b == 0).unwrap_or(comm.len());
+    Some(ProcessInfo {
+        pid: u32::try_from(int(PID)).ok()?,
+        ppid: u32::try_from(int(PARENT)).unwrap_or(0),
+        uid: int(EFFECTIVE_UID) as u32,
+        nice: i32::from(entry[NICE] as i8),
+        birth_ms: seconds
+            .saturating_mul(1000)
+            .saturating_add(i64::from(int(START_MICROS)) / 1000),
+        suspended: entry[STATE] == STOPPED,
+        name: String::from_utf8_lossy(&comm[..end]).into_owned(),
+    })
 }
 
 /// The identity of a live process, or `None` when it is gone.
 pub fn process_identity(pid: u32) -> Option<ProcessInfo> {
-    let bsd = bsd_info(pid)?;
-    Some(process_info(pid, &bsd))
+    let mut mib = [
+        CTL_KERN,
+        KERN_PROC,
+        KERN_PROC_PID,
+        c_int::try_from(pid).ok()?,
+    ];
+    entries(&mut mib)
+        .as_chunks::<KINFO_SIZE>()
+        .0
+        .iter()
+        .filter_map(|entry| process_info(entry))
+        .find(|process| process.pid == pid)
 }
 
 /// Whether the process is stopped (suspended), or `None` when it is gone.
 pub fn process_suspended(pid: u32) -> Option<bool> {
-    Some(bsd_info(pid)?.status == PROC_STATUS_SSTOP)
+    Some(process_identity(pid)?.suspended)
 }
 
-/// Every live process's PID.
-pub(crate) fn all_pids() -> Vec<u32> {
-    let bytes = unsafe { proc_listpids(PROC_ALL_PIDS, 0, std::ptr::null_mut(), 0) };
-    if bytes <= 0 {
-        return Vec::new();
-    }
-    // Processes can start between the size query and the listing.
-    let mut buffer = vec![0u8; bytes as usize + 64 * std::mem::size_of::<u32>()];
-    let written = unsafe {
-        proc_listpids(
-            PROC_ALL_PIDS,
-            0,
-            buffer.as_mut_ptr().cast(),
-            buffer.len() as c_int,
-        )
-    };
-    if written <= 0 {
-        return Vec::new();
-    }
-    let count = written as usize / std::mem::size_of::<u32>();
-    buffer[..count * 4]
-        .as_chunks::<4>()
+/// Every live process by PID, the kernel's own (`kernel_task`, PID 0) first.
+pub fn process_lineage() -> Vec<ProcessInfo> {
+    let mut processes: Vec<_> = entries(&mut [CTL_KERN, KERN_PROC, KERN_PROC_ALL])
+        .as_chunks::<KINFO_SIZE>()
         .0
         .iter()
-        .map(|chunk| u32::from_ne_bytes(*chunk))
-        .filter(|pid| *pid != 0)
-        .collect()
-}
-
-/// Every live process, read one by one.
-pub fn process_lineage() -> Vec<ProcessInfo> {
-    let mut pids = all_pids();
-    pids.sort_unstable();
-    pids.iter()
-        .filter_map(|&pid| {
-            let bsd = bsd_info(pid)?;
-            Some(process_info(pid, &bsd))
-        })
-        .collect()
+        .filter_map(|entry| process_info(entry))
+        .collect();
+    processes.sort_unstable_by_key(|process| process.pid);
+    processes
 }
 
 /// The executable path of a process, or `None` when it cannot be read.
@@ -204,11 +202,34 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_bsd_info_matches_the_sdk_layout() {
-        assert_eq!(std::mem::size_of::<ProcBsdInfo>(), 136);
-        assert_eq!(std::mem::offset_of!(ProcBsdInfo, comm), 48);
-        assert_eq!(std::mem::offset_of!(ProcBsdInfo, nice), 116);
-        assert_eq!(std::mem::offset_of!(ProcBsdInfo, start_tvsec), 120);
+    fn the_table_holds_this_process_as_the_system_started_it() {
+        let me = process_identity(std::process::id()).unwrap();
+        assert_eq!(me.pid, std::process::id());
+        assert_eq!(me.ppid, std::os::unix::process::parent_id());
+        assert!(!me.suspended);
+        let now = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_millis() as i64;
+        assert!(me.birth_ms <= now && me.birth_ms > now - 24 * 3_600_000);
+        let path = process_path(me.pid).unwrap();
+        let file = path.rsplit('/').next().unwrap();
+        assert!(!me.name.is_empty() && file.starts_with(&me.name));
+    }
+
+    #[test]
+    fn the_table_lists_the_kernel_and_other_accounts_processes() {
+        let all = process_lineage();
+        let named = |pid: u32| all.iter().find(|process| process.pid == pid).unwrap();
+        assert_eq!((named(0).name.as_str(), named(0).uid), ("kernel_task", 0));
+        assert_eq!((named(1).name.as_str(), named(1).uid), ("launchd", 0));
+        assert!(all.is_sorted_by_key(|process| process.pid));
+    }
+
+    #[test]
+    fn a_process_that_does_not_exist_has_no_identity() {
+        assert_eq!(process_identity(u32::MAX), None);
+        assert_eq!(process_identity(i32::MAX as u32), None);
     }
 
     #[test]

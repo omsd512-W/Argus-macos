@@ -1114,6 +1114,23 @@ mod mac_tests {
         assert!(!found.name.is_empty());
         assert!(found.birth_ms > 0);
     }
+
+    #[test]
+    fn another_accounts_process_is_denied_rather_than_not_found() {
+        let processes = crate::mac_proc::process_lineage();
+        let me = crate::mac_proc::process_identity(std::process::id()).unwrap();
+        if me.uid == 0 {
+            return;
+        }
+        // The system's log daemon always runs; the kernel refuses the change.
+        let logd = processes.iter().find(|process| process.name == "logd");
+        let logd = logd.expect("logd runs");
+        let created = ProcessBirthMs::from_raw(logd.birth_ms);
+        assert!(matches!(
+            set_priority(logd.pid, created, Priority::BelowNormal),
+            Err(super::ActionError::AccessDenied)
+        ));
+    }
 }
 
 #[cfg(all(test, windows))]

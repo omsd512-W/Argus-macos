@@ -31,7 +31,7 @@ Argus 是 Windows（x64 与 ARM64）原生应用。`argus-core` 读取系统数�
 
 ## macOS 移植
 
-`macos-mvp` 分支把同一套界面、采样调度与历史记录带到 macOS，作为自用版本维护，不提供签名与公证的发布包。`argus-core` 的 `mac.rs` 经 libproc、Mach、sysctl 与 IOKit 采集，`argus-app` 的采样调度、历史记录与设置不变。宿主使用 GPUI 的 macOS 后端，平台能力与前端仍然分离；`src-gpui/src` 下以 `_macos.rs` 结尾的同名模块对不可用的能力返回“不支持”，不模拟成功。
+`macos-mvp` 分支把同一套界面、采样调度与历史记录带到 macOS，作为自用版本维护，不提供签名与公证的发布包。`argus-core` 的 `mac.rs` 经 Mach、sysctl 与 IOKit 采集系统与设备，`mac/processes.rs` 采集进程，`argus-app` 的采样调度、历史记录与设置不变。宿主使用 GPUI 的 macOS 后端，平台能力与前端仍然分离；`src-gpui/src` 下以 `_macos.rs` 结尾的同名模块对不可用的能力返回“不支持”，不模拟成功。
 
 | 不可用的能力 | 原因 |
 | --- | --- |
@@ -41,6 +41,8 @@ Argus 是 Windows（x64 与 ARM64）原生应用。`argus-core` 读取系统数�
 
 进程操作按同一用户的权限执行：结束、挂起、恢复与优先级经 `kill` 和 `setpriority`，修改前核对 PID 与启动时间；没有权限时返回“拒绝访问”。结束访达（Finder）由 launchd 重新启动，与资源管理器的“重新启动”走同一条流程。菜单栏图标显示 CPU 占用，单击显示或隐藏主窗口；关闭窗口按设置隐藏到菜单栏或退出。再次启动经 Unix 域套接字转交给已运行的实例。登录时启动写入用户的 LaunchAgent。窗口位置与大小保存在 `preferences.json`，按 AppKit 的屏幕坐标恢复。
 
-采集口径与 Windows 不同。内存占用按活动监视器的口径：内部页减去可清除页，加上 wired 页与压缩页。登录会话的编号由用户编号推出；网络适配器只列 `en*` 与 `utun*`；磁盘只列物理卷，不列磁盘映像。GPU 利用率取自 IOAccelerator 的 `PerformanceStatistics`。
+进程名单取自 `KERN_PROC` sysctl，包含全部账户的进程与 `kernel_task`。内核只向本账户开放 libproc 的计数器，其他账户的进程（约占三分之一）改由系统自带的 setuid 工具读取（`mac/foreign.rs`），Argus 自身不需要更高权限：每次采样运行一次 `ps` 取 CPU 时间，常驻一个 `top` 每 5 秒取一次内存与线程数，`top` 在 Argus 退出后随管道关闭而结束。这些进程的磁盘读写没有来源，显示为未知。`crates/argus-core/tests/mac_readings.rs` 在本机上逐个进程核对名单、内存与 CPU 时间是否与这两个工具一致。
+
+采集口径与 Windows 不同，以活动监视器为准。进程的“内存”与“提交大小”都是物理占用（physical footprint），含已压缩的部分，不含与其他进程共享的页；macOS 的虚拟地址空间不计入提交。系统的“使用中”为总量减去空闲页与缓存，缓存为文件页加可清除页，因此固件预留的内存也计入使用中。CPU 沿用 Windows 任务管理器的口径，以全部处理器为 100%，活动监视器以单个处理器为 100%。用户编号 500 以下的系统账户归入系统会话，其余账户各为一个登录会话，编号由用户编号推出；“隐藏系统进程”按程序所在的受保护目录判断。网络适配器只列 `en*` 与 `utun*`；磁盘只列物理卷，不列磁盘映像。GPU 利用率取自 IOAccelerator 的 `PerformanceStatistics`。
 
 界面沿用同一套布局，控件改用 macOS 的样式：系统字体、系统蓝、6 px 圆角，开关与分段控件按 macOS 的尺寸绘制。主题底色取自 `resources/theme.json`，控件与强调色在 `theme.rs` 中按平台替换，Windows 构建保持 Fluent 外观。标题栏左侧是系统交通灯，右侧只保留置顶按钮。主题选择跟随系统时取主窗口的 AppKit 外观，系统切换浅色与深色后界面随之切换。

@@ -1,0 +1,647 @@
+//! Processes: who runs comes from the process table (`mac_proc`), which lists
+//! everyone's; the counters come from `libproc` for the caller's own
+//! processes and from `foreign` for the rest.
+//!
+//! "Memory" is the physical footprint, as in Activity Monitor: what the
+//! process alone accounts for, compressed or not. The resident size next to
+//! it counts shared pages and leaves out compressed ones.
+
+use std::{
+    collections::{HashMap, HashSet},
+    ffi::c_int,
+    sync::{Arc, Mutex, MutexGuard, atomic::AtomicU64, atomic::Ordering},
+    time::{Duration, Instant},
+};
+
+use super::{
+    Timebase, bytes_per_second,
+    foreign::{Footprint, Ps, Times, TimesTable, Top},
+    now_ms, window_owner_pids,
+};
+use crate::{
+    ExtraCounters,
+    app_windows::TaskbarWindow,
+    collector::ProcessSource,
+    mac_proc::{ProcessInfo, base_priority_of_nice, process_lineage, process_path},
+    process::{Facts, ProcessCounters, ProcessExtra, ProcessRow},
+    system::CycleUsage,
+};
+
+const PROC_PIDTASKINFO: c_int = 4;
+const RUSAGE_INFO_V4: c_int = 4;
+
+/// macOS gives the accounts people log on to ids from 500 up. Those below are
+/// the system's own (root, `_windowserver`), and so are the two at the very
+/// end, `nobody` and "none".
+const FIRST_ACCOUNT: u32 = 500;
+const NOBODY: u32 = u32::MAX - 1;
+
+#[repr(C)]
+#[derive(Clone, Copy, Default)]
+struct ProcTaskInfo {
+    virtual_size: u64,
+    resident_size: u64,
+    total_user: u64,
+    total_system: u64,
+    threads_user: u64,
+    threads_system: u64,
+    policy: i32,
+    faults: i32,
+    pageins: i32,
+    cow_faults: i32,
+    messages_sent: i32,
+    messages_received: i32,
+    syscalls_mach: i32,
+    syscalls_unix: i32,
+    csw: i32,
+    threadnum: i32,
+    numrunning: i32,
+    /// The scheduled priority; the interface shows the nice-based class
+    /// instead, so this only keeps the struct's layout.
+    #[allow(dead_code)]
+    priority: i32,
+}
+
+/// `rusage_info_v4`.
+#[repr(C)]
+#[derive(Clone, Copy, Default)]
+struct RusageInfoV4 {
+    uuid: [u8; 16],
+    /// Mach ticks, as the system time.
+    user_time: u64,
+    system_time: u64,
+    pkg_idle_wkups: u64,
+    interrupt_wkups: u64,
+    pageins: u64,
+    wired_size: u64,
+    resident_size: u64,
+    phys_footprint: u64,
+    proc_start_abstime: u64,
+    proc_exit_abstime: u64,
+    child_times_and_counts: [u64; 6],
+    diskio_bytesread: u64,
+    diskio_byteswritten: u64,
+    qos_times: [u64; 7],
+    billed_and_serviced_system_time: [u64; 2],
+    logical_writes: u64,
+    lifetime_max_phys_footprint: u64,
+    instructions_cycles_and_energy: [u64; 4],
+    interval_max_phys_footprint: u64,
+    runnable_time: u64,
+}
+
+#[link(name = "proc")]
+unsafe extern "C" {
+    fn proc_pid_rusage(pid: c_int, flavor: c_int, buffer: *mut RusageInfoV4) -> c_int;
+    fn proc_pidinfo(
+        pid: c_int,
+        flavor: c_int,
+        arg: u64,
+        buffer: *mut ProcTaskInfo,
+        buffersize: c_int,
+    ) -> c_int;
+}
+
+/// `libproc`'s counters of one of the caller's own processes; none for
+/// another account's, and for one that just ended.
+fn own_counters(pid: u32) -> Option<(RusageInfoV4, ProcTaskInfo)> {
+    let pid = c_int::try_from(pid).ok().filter(|pid| *pid > 0)?;
+    let mut usage = RusageInfoV4::default();
+    if unsafe { proc_pid_rusage(pid, RUSAGE_INFO_V4, &mut usage) } != 0 {
+        return None;
+    }
+    let mut task = ProcTaskInfo::default();
+    let size = std::mem::size_of::<ProcTaskInfo>() as c_int;
+    let read = unsafe { proc_pidinfo(pid, PROC_PIDTASKINFO, 0, &mut task, size) };
+    (read == size).then_some((usage, task))
+}
+
+/// The session a process belongs to: its account's, or the system's. Users
+/// are their own session, `uid + 1`, so that 0 stays the system's.
+pub(super) fn session_id(uid: u32) -> u32 {
+    if (FIRST_ACCOUNT..NOBODY).contains(&uid) {
+        uid + 1
+    } else {
+        0
+    }
+}
+
+/// Whether macOS itself ships the program, apart from the apps it comes with:
+/// what hiding system processes hides. These folders are sealed or protected,
+/// so nothing else is installed there.
+fn system_program(path: &str) -> bool {
+    const FOLDERS: [&str; 6] = [
+        "/System/",
+        "/usr/libexec/",
+        "/usr/sbin/",
+        "/usr/bin/",
+        "/sbin/",
+        "/Library/Apple/",
+    ];
+    FOLDERS.iter().any(|folder| path.starts_with(folder))
+        && !path.contains("/System/Applications/")
+        && !path.contains("/Finder.app/")
+}
+
+/// What one process had used up when it was read.
+#[derive(Clone, Copy)]
+struct Reading {
+    at: Instant,
+    user_ns: u64,
+    system_ns: u64,
+    footprint: u64,
+    resident: u64,
+    virtual_size: u64,
+    threads: u32,
+    own: Option<OwnReading>,
+}
+
+/// What only `libproc` tells, for the caller's own processes.
+#[derive(Clone, Copy)]
+struct OwnReading {
+    disk_read: u64,
+    disk_write: u64,
+    faults: u64,
+    pageins: u64,
+    switches: u64,
+    peak_footprint: u64,
+}
+
+impl Reading {
+    fn own(timebase: Timebase, usage: &RusageInfoV4, task: &ProcTaskInfo) -> Self {
+        let count = |value: i32| u64::try_from(value).unwrap_or(0);
+        Self {
+            at: Instant::now(),
+            user_ns: timebase.nanos(usage.user_time),
+            system_ns: timebase.nanos(usage.system_time),
+            footprint: usage.phys_footprint,
+            resident: task.resident_size,
+            virtual_size: task.virtual_size,
+            threads: u32::try_from(task.threadnum).unwrap_or(0),
+            own: Some(OwnReading {
+                disk_read: usage.diskio_bytesread,
+                disk_write: usage.diskio_byteswritten,
+                faults: count(task.faults),
+                pageins: count(task.pageins),
+                switches: count(task.csw),
+                peak_footprint: usage.lifetime_max_phys_footprint,
+            }),
+        }
+    }
+
+    /// Another account's process. `top` reports every few seconds, so one
+    /// that just started has no footprint yet and shows its resident size.
+    fn foreign(at: Instant, times: &Times, footprint: Option<&Footprint>) -> Self {
+        Self {
+            at,
+            user_ns: times.user_ms * 1_000_000,
+            system_ns: times.total_ms.saturating_sub(times.user_ms) * 1_000_000,
+            footprint: footprint.map_or(times.resident, |row| row.bytes),
+            resident: times.resident,
+            virtual_size: times.virtual_size,
+            threads: footprint.map_or(0, |row| row.threads),
+            own: None,
+        }
+    }
+}
+
+/// The rates between two readings of a process.
+#[derive(Clone, Copy, Default)]
+struct Rates {
+    /// Percent of the whole machine.
+    cpu: f64,
+    cpu_kernel: f64,
+    disk_read: Option<u64>,
+    disk_write: Option<u64>,
+    faults: u64,
+    pageins: u64,
+    switches: u64,
+}
+
+impl Rates {
+    fn between(before: &Reading, now: &Reading, logical_cpus: u32) -> Self {
+        let seconds = now.at.duration_since(before.at).as_secs_f64().max(0.001);
+        let percent = |now: u64, before: u64| {
+            let used = now.saturating_sub(before) as f64 / 1e9;
+            (used / seconds / f64::from(logical_cpus) * 100.).min(100.)
+        };
+        let cpu_kernel = percent(now.system_ns, before.system_ns);
+        let mut rates = Self {
+            cpu: (percent(now.user_ns, before.user_ns) + cpu_kernel).min(100.),
+            cpu_kernel,
+            ..Self::default()
+        };
+        if let (Some(now), Some(before)) = (&now.own, &before.own) {
+            let rate =
+                |now: u64, before: u64| bytes_per_second(now.saturating_sub(before), seconds);
+            rates.disk_read = Some(rate(now.disk_read, before.disk_read));
+            rates.disk_write = Some(rate(now.disk_write, before.disk_write));
+            rates.faults = rate(now.faults, before.faults);
+            rates.pageins = rate(now.pageins, before.pageins);
+            rates.switches = rate(now.switches, before.switches);
+        }
+        rates
+    }
+}
+
+/// An instance's last reading, and the rates it had then.
+struct Known {
+    birth_ms: i64,
+    reading: Reading,
+    rates: Option<Rates>,
+}
+
+struct Named {
+    birth_ms: i64,
+    /// The kernel's short name, which changes when the instance runs another
+    /// program (`exec`), as `xpcproxy` does to become the service it starts.
+    comm: String,
+    name: Arc<str>,
+    path: Option<Arc<str>>,
+}
+
+pub struct MacProcesses {
+    logical_cpus: u32,
+    timebase: Timebase,
+    known: HashMap<u32, Known>,
+    named: HashMap<u32, Named>,
+    /// The accounts with processes running, for the system source's sessions.
+    accounts: Arc<Mutex<HashSet<u32>>>,
+    started: Option<Instant>,
+    sequence: AtomicU64,
+    extra: ExtraCounters,
+    app_windows: HashSet<u32>,
+    last_window_scan: Option<Instant>,
+    ps: Ps,
+    top: Top,
+}
+
+impl MacProcesses {
+    pub(super) fn new(accounts: Arc<Mutex<HashSet<u32>>>) -> Self {
+        Self {
+            logical_cpus: 1,
+            timebase: Timebase::new(),
+            known: HashMap::new(),
+            named: HashMap::new(),
+            accounts,
+            started: None,
+            sequence: AtomicU64::new(0),
+            extra: ExtraCounters::Off,
+            app_windows: HashSet::new(),
+            last_window_scan: None,
+            ps: Ps::start(),
+            top: Top::start(),
+        }
+    }
+
+    /// The rates since the instance's last reading. A reading that was
+    /// already seen (`ps` did not answer in time) keeps the rates it had.
+    fn rates(&mut self, process: &ProcessInfo, reading: Reading) -> Option<Rates> {
+        let before = self
+            .known
+            .get(&process.pid)
+            .filter(|known| known.birth_ms == process.birth_ms);
+        let rates = match before {
+            Some(known) if reading.at <= known.reading.at => known.rates,
+            Some(known) => Some(Rates::between(&known.reading, &reading, self.logical_cpus)),
+            None => None,
+        };
+        self.known.insert(
+            process.pid,
+            Known {
+                birth_ms: process.birth_ms,
+                reading,
+                rates,
+            },
+        );
+        rates
+    }
+
+    /// The row without counters: who the process is.
+    fn identity(&mut self, process: &ProcessInfo) -> ProcessRow {
+        let (pid, birth_ms) = (process.pid, process.birth_ms);
+        let (name, path) = self.names(process);
+        ProcessRow {
+            listed_by_roster: true,
+            sequence_number: Some(self.sequence.fetch_add(1, Ordering::Relaxed)),
+            instance_key: Some(format!("{pid}:{birth_ms}").into()),
+            pid,
+            ppid: process.ppid,
+            create_time: birth_ms.into(),
+            windows_process: pid == 0 || path.as_deref().is_some_and(system_program),
+            name,
+            path,
+            facts: Facts {
+                elevated: Some(process.uid == 0),
+                ..Facts::default()
+            },
+            session_id: session_id(process.uid),
+            // The interface names classes by the Windows base priorities;
+            // the BSD nice value stands for the same classes here.
+            base_priority: base_priority_of_nice(process.nice),
+            suspended: process.suspended,
+            app_window: self.app_windows.contains(&pid),
+            ..ProcessRow::default()
+        }
+    }
+
+    fn row(&mut self, process: &ProcessInfo, reading: Reading) -> ProcessRow {
+        let measured = self.rates(process, reading);
+        let rates = measured.unwrap_or_default();
+        let mut row = self.identity(process);
+        row.cpu = rates.cpu as f32;
+        row.cpu_time = (reading.user_ns + reading.system_ns) / 1_000_000;
+        row.counters = ProcessCounters {
+            cpu_user_time: reading.user_ns / 1_000_000,
+            cpu_kernel_time: reading.system_ns / 1_000_000,
+            virtual_size: reading.virtual_size,
+            page_faults: reading
+                .own
+                .map_or(0, |own| u32::try_from(own.faults).unwrap_or(u32::MAX)),
+            io_read_total: reading.own.map_or(0, |own| own.disk_read),
+            io_write_total: reading.own.map_or(0, |own| own.disk_write),
+            ..ProcessCounters::default()
+        };
+        row.private_ws = reading.footprint;
+        // Address space is free on macOS (WindowServer maps 460 GB): what a
+        // process really commits is its footprint.
+        row.commit = reading.footprint;
+        row.working_set = reading.resident;
+        row.io_read = rates.disk_read.unwrap_or(0);
+        row.io_write = rates.disk_write.unwrap_or(0);
+        row.disk_read = rates.disk_read;
+        row.disk_write = rates.disk_write;
+        row.threads = reading.threads;
+        if measured.is_some() && extra_covers(&self.extra, process.pid) {
+            row.extra = Some(Box::new(extra(process, &reading, &rates)));
+        }
+        row
+    }
+
+    /// The kernel itself, which only `top` tells anything about.
+    fn kernel_row(&mut self, process: &ProcessInfo, report: Option<&Footprint>) -> ProcessRow {
+        let mut row = self.identity(process);
+        let Some(report) = report else {
+            row.counters_pending = true;
+            return row;
+        };
+        row.cpu = (report.cpu / self.logical_cpus as f32).clamp(0., 100.);
+        row.cpu_time = report.total_ms;
+        row.counters.cpu_kernel_time = report.total_ms;
+        row.private_ws = report.bytes;
+        row.commit = report.bytes;
+        row.working_set = report.bytes;
+        row.threads = report.threads;
+        row
+    }
+
+    fn names(&mut self, process: &ProcessInfo) -> (Arc<str>, Option<Arc<str>>) {
+        if let Some(named) = self.named.get(&process.pid)
+            && named.birth_ms == process.birth_ms
+            && named.comm == process.name
+        {
+            return (named.name.clone(), named.path.clone());
+        }
+        let path: Option<Arc<str>> = process_path(process.pid).map(Into::into);
+        let name: Arc<str> = path
+            .as_deref()
+            .and_then(|path| path.rsplit('/').next())
+            .filter(|name| !name.is_empty())
+            .unwrap_or(&process.name)
+            .into();
+        self.named.insert(
+            process.pid,
+            Named {
+                birth_ms: process.birth_ms,
+                comm: process.name.clone(),
+                name: name.clone(),
+                path: path.clone(),
+            },
+        );
+        (name, path)
+    }
+
+    fn scan_windows(&mut self, now: Instant) {
+        if self
+            .last_window_scan
+            .is_some_and(|last| now.duration_since(last) < Duration::from_secs(2))
+        {
+            return;
+        }
+        self.last_window_scan = Some(now);
+        self.app_windows = window_owner_pids().into_iter().collect();
+    }
+}
+
+fn extra(process: &ProcessInfo, reading: &Reading, rates: &Rates) -> ProcessExtra {
+    let runtime = (process.birth_ms > 0).then(|| (now_ms() - process.birth_ms).max(0) as u64);
+    let mut extra = ProcessExtra {
+        cpu_user: (rates.cpu - rates.cpu_kernel).max(0.) as f32,
+        cpu_kernel: rates.cpu_kernel as f32,
+        peak_threads: reading.threads,
+        runtime,
+        ..ProcessExtra::default()
+    };
+    if let Some(own) = &reading.own {
+        extra.shared_ws = reading.resident.saturating_sub(reading.footprint);
+        extra.peak_commit = own.peak_footprint;
+        extra.hard_faults = u32::try_from(own.pageins).unwrap_or(u32::MAX);
+        extra.page_fault_rate = rates.faults;
+        extra.hard_fault_rate = rates.pageins;
+        extra.context_switch_rate = rates.switches;
+        extra.context_switches = own.switches;
+        extra.disk_read_total = Some(own.disk_read);
+        extra.disk_write_total = Some(own.disk_write);
+    }
+    extra
+}
+
+pub(super) fn extra_covers(extra: &ExtraCounters, pid: u32) -> bool {
+    match extra {
+        ExtraCounters::Off => false,
+        ExtraCounters::All => true,
+        ExtraCounters::Processes(pids) => pids.binary_search(&pid).is_ok(),
+    }
+}
+
+fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
+    mutex.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+impl ProcessSource for MacProcesses {
+    fn sample_started(&self) -> Option<Instant> {
+        self.started
+    }
+
+    fn set_extra_counters(&mut self, rows: ExtraCounters) {
+        self.extra = rows;
+    }
+
+    fn set_background(&mut self, _background: bool) {}
+
+    fn prefetch(&mut self, logical_cpus: u32) {
+        self.logical_cpus = logical_cpus.max(1);
+    }
+
+    fn sample(
+        &mut self,
+        logical_cpus: u32,
+        _precise_idle_fraction: Option<f64>,
+    ) -> Vec<ProcessRow> {
+        self.logical_cpus = logical_cpus.max(1);
+        let started = Instant::now();
+        self.started = Some(started);
+        self.scan_windows(started);
+        let processes = process_lineage();
+        let readings: Vec<Option<Reading>> = processes
+            .iter()
+            .map(|process| {
+                own_counters(process.pid)
+                    .map(|(usage, task)| Reading::own(self.timebase, &usage, &task))
+            })
+            .collect();
+        // Read after the table, `ps` knows every process of it still running.
+        let foreign: HashMap<u32, Reading> = match self.ps.read() {
+            Some(TimesTable { at, rows }) => {
+                let reports = self.top.rows();
+                processes
+                    .iter()
+                    .zip(&readings)
+                    .filter(|(_, own)| own.is_none())
+                    .filter_map(|(process, _)| {
+                        let report = reports
+                            .get(&process.pid)
+                            .filter(|report| report.at_ms >= process.birth_ms);
+                        let times = rows.get(&process.pid)?;
+                        Some((process.pid, Reading::foreign(*at, times, report)))
+                    })
+                    .collect()
+            }
+            None => HashMap::new(),
+        };
+        let answered = self.ps.answered_since(started);
+        let kernel = self.top.rows().get(&0).copied();
+        let mut rows = Vec::with_capacity(processes.len());
+        for (process, own) in processes.iter().zip(readings) {
+            if process.pid == 0 {
+                rows.push(self.kernel_row(process, kernel.as_ref()));
+            } else if let Some(reading) = own.or_else(|| foreign.get(&process.pid).copied()) {
+                rows.push(self.row(process, reading));
+            } else if !answered {
+                // It runs, but nothing said yet what it uses.
+                let mut row = self.identity(process);
+                row.counters_pending = true;
+                rows.push(row);
+            }
+            // Otherwise it ended while this sample was taken.
+        }
+        let seen: HashSet<u32> = rows.iter().map(|row| row.pid).collect();
+        self.known.retain(|pid, _| seen.contains(pid));
+        self.named.retain(|pid, _| seen.contains(pid));
+        *lock(&self.accounts) = processes
+            .iter()
+            .map(|process| process.uid)
+            .filter(|uid| session_id(*uid) != 0)
+            .collect();
+        rows
+    }
+
+    fn cycle_usage(&self) -> Option<&CycleUsage> {
+        None
+    }
+
+    /// None are listed: reading another application's window titles takes the
+    /// screen recording permission, and rows without a title would name
+    /// nothing. The owners are known without it.
+    fn taskbar_windows(&self) -> Vec<TaskbarWindow> {
+        Vec::new()
+    }
+
+    fn app_window_owners(&self, _windows: &[TaskbarWindow]) -> HashSet<u32> {
+        self.app_windows.clone()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn ffi_structs_match_the_sdk_layouts() {
+        assert_eq!(std::mem::size_of::<ProcTaskInfo>(), 96);
+        assert_eq!(std::mem::size_of::<RusageInfoV4>(), 296);
+        assert_eq!(std::mem::offset_of!(RusageInfoV4, user_time), 16);
+        assert_eq!(std::mem::offset_of!(RusageInfoV4, phys_footprint), 72);
+        assert_eq!(std::mem::offset_of!(RusageInfoV4, diskio_bytesread), 144);
+        assert_eq!(
+            std::mem::offset_of!(RusageInfoV4, lifetime_max_phys_footprint),
+            240
+        );
+    }
+
+    #[test]
+    fn only_accounts_people_log_on_to_have_a_session() {
+        assert_eq!(session_id(501), 502);
+        // root, _windowserver, nobody and no account at all.
+        for uid in [0, 88, NOBODY, u32::MAX] {
+            assert_eq!(session_id(uid), 0);
+        }
+    }
+
+    #[test]
+    fn extra_counters_cover_the_requested_rows() {
+        assert!(!extra_covers(&ExtraCounters::Off, 1));
+        assert!(extra_covers(&ExtraCounters::All, 1));
+        assert!(extra_covers(&ExtraCounters::processes(vec![2, 1]), 1));
+        assert!(!extra_covers(&ExtraCounters::processes(vec![2, 1]), 3));
+    }
+
+    #[test]
+    fn the_systems_own_programs_are_told_from_its_apps() {
+        for path in [
+            "/System/Library/PrivateFrameworks/SkyLight.framework/Resources/WindowServer",
+            "/usr/libexec/logd",
+            "/sbin/launchd",
+        ] {
+            assert!(system_program(path), "{path}");
+        }
+        for path in [
+            "/System/Applications/Mail.app/Contents/MacOS/Mail",
+            "/System/Cryptexes/App/System/Applications/Safari.app/Contents/MacOS/Safari",
+            "/System/Library/CoreServices/Finder.app/Contents/MacOS/Finder",
+            "/Applications/Example.app/Contents/MacOS/Example",
+            "/usr/local/bin/tool",
+            "/opt/homebrew/bin/tool",
+        ] {
+            assert!(!system_program(path), "{path}");
+        }
+    }
+
+    fn reading(at: Instant, user_ms: u64, system_ms: u64) -> Reading {
+        Reading {
+            at,
+            user_ns: user_ms * 1_000_000,
+            system_ns: system_ms * 1_000_000,
+            footprint: 0,
+            resident: 0,
+            virtual_size: 0,
+            threads: 0,
+            own: None,
+        }
+    }
+
+    #[test]
+    fn cpu_is_a_share_of_the_whole_machine_split_by_mode() {
+        let start = Instant::now();
+        let before = reading(start, 1000, 1000);
+        // Two seconds on four processors: 0.4 s in user and 1.2 s in kernel
+        // mode, of the 8 s there were.
+        let now = reading(start + Duration::from_secs(2), 1400, 2200);
+        let rates = Rates::between(&before, &now, 4);
+        assert!((rates.cpu - 20.).abs() < 1e-9, "{}", rates.cpu);
+        assert!((rates.cpu_kernel - 15.).abs() < 1e-9);
+        assert_eq!(rates.disk_read, None);
+        // Counters that went backwards count as nothing used.
+        assert_eq!(Rates::between(&now, &before, 4).cpu, 0.);
+    }
+}

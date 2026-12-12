@@ -6,40 +6,30 @@
 //! zero: per-process network traffic, kernel sensors, handle counts and the
 //! Windows compression store have no macOS source here.
 
+mod foreign;
+mod processes;
+
 use std::{
     collections::{HashMap, HashSet},
     ffi::{CStr, CString, c_char, c_int, c_void},
-    sync::{
-        Arc, Mutex,
-        atomic::{AtomicU64, Ordering},
-    },
-    time::{Duration, Instant, SystemTime, UNIX_EPOCH},
+    sync::{Arc, Mutex},
+    time::{Instant, SystemTime, UNIX_EPOCH},
 };
 
 use crate::{
-    ExtraCounters, MetaStore,
-    app_windows::TaskbarWindow,
-    collector::{GpuSource, HardwareSource, ProcessSource, SystemSource},
+    MetaStore,
+    collector::{GpuSource, HardwareSource, ProcessSource as _, SystemSource},
     gpu_process::{GpuAdapters, ProcessGpu},
     hardware::{
         CpuInfo, CpuThread, DiskInfo, DiskStats, GpuInfo, GpuStats, Hardware, MemoryInfo, NicInfo,
         NicStats,
     },
-    process::{Facts, ProcessCounters, ProcessExtra, ProcessRow},
     sessions::LogonSession,
-    system::{CompressionStore, CycleUsage, SystemStats},
-};
-
-use crate::mac_proc::{
-    PROC_STATUS_SSTOP, ProcBsdInfo, all_pids, base_priority_of_nice, bsd_info, c_array,
-    proc_pidinfo, proc_pidpath, start_ms,
+    system::{CompressionStore, SystemStats},
 };
 
 // ---------------------------------------------------------------------------
-// libproc and Mach FFI
-
-const PROC_PIDTASKINFO: c_int = 4;
-const RUSAGE_INFO_V4: c_int = 4;
+// Mach and BSD FFI
 
 const PROCESSOR_CPU_LOAD_INFO: c_int = 2;
 const HOST_VM_INFO64: c_int = 4;
@@ -55,59 +45,6 @@ const IFF_LOOPBACK: u32 = 0x8;
 const AF_INET: i32 = 2;
 const AF_LINK: i32 = 18;
 const AF_INET6: i32 = 30;
-
-#[repr(C)]
-#[derive(Clone, Copy, Default)]
-struct ProcTaskInfo {
-    virtual_size: u64,
-    resident_size: u64,
-    total_user: u64,
-    total_system: u64,
-    threads_user: u64,
-    threads_system: u64,
-    policy: i32,
-    faults: i32,
-    pageins: i32,
-    cow_faults: i32,
-    messages_sent: i32,
-    messages_received: i32,
-    syscalls_mach: i32,
-    syscalls_unix: i32,
-    csw: i32,
-    threadnum: i32,
-    numrunning: i32,
-    /// The scheduled priority; the interface shows the nice-based class
-    /// instead, so this only keeps the struct's layout.
-    #[allow(dead_code)]
-    priority: i32,
-}
-
-/// The fields of `rusage_info_v4` this collector reads, at their offsets in
-/// the SDK's struct; the rest is reserved.
-#[repr(C)]
-#[derive(Clone, Copy)]
-struct RusageInfoV4 {
-    uuid: [u8; 16],
-    user_time: u64,
-    system_time: u64,
-    pkg_idle_wkups: u64,
-    interrupt_wkups: u64,
-    pageins: u64,
-    wired_size: u64,
-    resident_size: u64,
-    phys_footprint: u64,
-    proc_start_abstime: u64,
-    proc_exit_abstime: u64,
-    child_user_time: u64,
-    child_system_time: u64,
-    child_pkg_idle_wkups: u64,
-    child_interrupt_wkups: u64,
-    child_pageins: u64,
-    child_elapsed_abstime: u64,
-    diskio_bytesread: u64,
-    diskio_byteswritten: u64,
-    reserved: [u8; 296 - 160],
-}
 
 /// The fields of `vm_statistics64` this collector reads, at their offsets in
 /// the SDK's struct; the rest is reserved. The SDK's struct is larger.
@@ -139,13 +76,6 @@ struct VmStatistics64 {
     internal_page_count: u32,
     total_uncompressed_pages_in_compressor: u64,
     reserved: [u8; 416 - 152],
-}
-
-impl Default for RusageInfoV4 {
-    fn default() -> Self {
-        // SAFETY: the struct is plain integers and byte arrays.
-        unsafe { std::mem::zeroed() }
-    }
 }
 
 impl Default for VmStatistics64 {
@@ -295,11 +225,6 @@ unsafe extern "C" {
     static mach_task_self_: u32;
 }
 
-#[link(name = "proc")]
-unsafe extern "C" {
-    fn proc_pid_rusage(pid: c_int, flavor: c_int, buffer: *mut RusageInfoV4) -> c_int;
-}
-
 #[repr(C)]
 struct Passwd {
     name: *mut c_char,
@@ -377,6 +302,11 @@ fn sysctl<T: Copy>(name: &str) -> Option<T> {
     Some(unsafe { std::ptr::read_unaligned(bytes.as_ptr().cast::<T>()) })
 }
 
+fn c_array(bytes: &[u8]) -> Option<String> {
+    let end = bytes.iter().position(|b| *b == 0).unwrap_or(bytes.len());
+    (end > 0).then(|| String::from_utf8_lossy(&bytes[..end]).into_owned())
+}
+
 /// Converts Mach absolute time ticks to nanoseconds.
 #[derive(Clone, Copy)]
 struct Timebase {
@@ -421,7 +351,10 @@ pub struct MacSystem {
     host: u32,
     base_cpu: Option<Vec<[u32; CPU_STATE_MAX]>>,
     boot_ms: i64,
+    /// The accounts with processes running, as the process source lists them.
     uids: Arc<Mutex<HashSet<u32>>>,
+    /// Account names, which do not change while Argus runs.
+    names: HashMap<u32, Arc<str>>,
 }
 
 impl MacSystem {
@@ -435,10 +368,6 @@ impl MacSystem {
         let boot_ms = sysctl::<TimeVal>("kern.boottime")
             .map(|tv| tv.tv_sec.saturating_mul(1000) + i64::from(tv.tv_usec) / 1000)
             .unwrap_or(0);
-        let uids = Arc::new(Mutex::new(HashSet::new()));
-        uids.lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .insert(unsafe { geteuid() });
         Self {
             logical_cpus,
             page_size: u64::from(page_size),
@@ -446,7 +375,8 @@ impl MacSystem {
             host,
             base_cpu: None,
             boot_ms,
-            uids,
+            uids: Arc::default(),
+            names: HashMap::new(),
         }
     }
 
@@ -621,7 +551,7 @@ impl SystemSource for MacSystem {
         let current = unsafe { geteuid() };
         let uids: Vec<u32> = {
             let uids = self.uids.lock().unwrap_or_else(|e| e.into_inner());
-            let mut uids: Vec<u32> = uids.iter().copied().filter(|uid| *uid != 0).collect();
+            let mut uids: Vec<u32> = uids.iter().copied().collect();
             uids.sort_unstable();
             uids
         };
@@ -634,20 +564,18 @@ impl SystemSource for MacSystem {
         };
         uids.into_iter()
             .map(|uid| LogonSession {
-                // Users are their own session: `uid + 1`, so that session 0
-                // stays the system's (root's).
-                id: uid.saturating_add(1),
-                user: user_name(uid),
+                id: processes::session_id(uid),
+                user: self
+                    .names
+                    .entry(uid)
+                    .or_insert_with(|| user_name(uid))
+                    .clone(),
                 domain: domain.clone(),
                 current: uid == current,
                 disconnected: false,
             })
             .collect()
     }
-}
-
-fn session_id(uid: u32) -> u32 {
-    if uid == 0 { 0 } else { uid.saturating_add(1) }
 }
 
 fn user_name(uid: u32) -> Arc<str> {
@@ -664,260 +592,6 @@ fn user_name(uid: u32) -> Arc<str> {
     format!("uid {uid}").into()
 }
 
-// ---------------------------------------------------------------------------
-// Processes
-
-struct CachedProc {
-    birth_ms: i64,
-    name: Arc<str>,
-    path: Option<Arc<str>>,
-}
-
-#[derive(Clone, Copy)]
-struct PrevProc {
-    birth_ms: i64,
-    user_ticks: u64,
-    system_ticks: u64,
-    disk_read: u64,
-    disk_write: u64,
-    faults: u64,
-    pageins: u64,
-    csw: u64,
-    at: Instant,
-}
-
-pub struct MacProcesses {
-    logical_cpus: u32,
-    timebase: Timebase,
-    prev: HashMap<u32, PrevProc>,
-    cached: HashMap<u32, CachedProc>,
-    uids: Arc<Mutex<HashSet<u32>>>,
-    started: Option<Instant>,
-    sequence: AtomicU64,
-    extra: ExtraCounters,
-    app_windows: HashSet<u32>,
-    last_window_scan: Option<Instant>,
-}
-
-impl MacProcesses {
-    fn new(uids: Arc<Mutex<HashSet<u32>>>) -> Self {
-        Self {
-            logical_cpus: 1,
-            timebase: Timebase::new(),
-            prev: HashMap::new(),
-            cached: HashMap::new(),
-            uids,
-            started: None,
-            sequence: AtomicU64::new(0),
-            extra: ExtraCounters::Off,
-            app_windows: HashSet::new(),
-            last_window_scan: None,
-        }
-    }
-
-    fn sample_one(&mut self, pid: u32, now: Instant) -> Option<ProcessRow> {
-        let bsd = bsd_info(pid)?;
-        let mut task = ProcTaskInfo::default();
-        unsafe {
-            proc_pidinfo(
-                pid as c_int,
-                PROC_PIDTASKINFO,
-                0,
-                (&raw mut task).cast(),
-                std::mem::size_of::<ProcTaskInfo>() as c_int,
-            );
-        }
-        let mut usage = RusageInfoV4::default();
-        let usage_got = unsafe { proc_pid_rusage(pid as c_int, RUSAGE_INFO_V4, &mut usage) } == 0;
-        let birth_ms = start_ms(&bsd);
-        let (name, path) = self.names(pid, birth_ms, &bsd);
-        let previous = self
-            .prev
-            .get(&pid)
-            .copied()
-            .filter(|previous| previous.birth_ms == birth_ms);
-        let interval =
-            previous.map(|previous| now.duration_since(previous.at).as_secs_f64().max(0.001));
-        let mut cpu = 0.;
-        let mut cpu_kernel = 0.;
-        let mut disk_read = None;
-        let mut disk_write = None;
-        let mut rates = None;
-        if let (Some(previous), Some(interval)) = (previous, interval)
-            && usage_got
-        {
-            let user = usage.user_time.saturating_sub(previous.user_ticks);
-            let system = usage.system_time.saturating_sub(previous.system_ticks);
-            let used = self.timebase.nanos(user.saturating_add(system));
-            cpu = used as f64 / 1e9 / interval / f64::from(self.logical_cpus) * 100.;
-            cpu_kernel = if used == 0 {
-                0.
-            } else {
-                self.timebase.nanos(system) as f64 / used as f64
-            };
-            disk_read = Some(bytes_per_second(
-                usage.diskio_bytesread.saturating_sub(previous.disk_read),
-                interval,
-            ));
-            disk_write = Some(bytes_per_second(
-                usage
-                    .diskio_byteswritten
-                    .saturating_sub(previous.disk_write),
-                interval,
-            ));
-            rates = Some((interval, previous));
-        }
-        if usage_got {
-            self.prev.insert(
-                pid,
-                PrevProc {
-                    birth_ms,
-                    user_ticks: usage.user_time,
-                    system_ticks: usage.system_time,
-                    disk_read: usage.diskio_bytesread,
-                    disk_write: usage.diskio_byteswritten,
-                    faults: u64::try_from(task.faults).unwrap_or(0),
-                    pageins: u64::try_from(task.pageins).unwrap_or(0),
-                    csw: u64::try_from(task.csw).unwrap_or(0),
-                    at: now,
-                },
-            );
-        }
-        let cpu_percent = cpu as f32;
-        let mut row = ProcessRow {
-            listed_by_roster: true,
-            sequence_number: Some(self.sequence.fetch_add(1, Ordering::Relaxed)),
-            instance_key: Some(format!("{pid}:{birth_ms}").into()),
-            pid,
-            ppid: bsd.ppid,
-            create_time: birth_ms.into(),
-            name,
-            path,
-            facts: Facts {
-                elevated: Some(bsd.uid == 0),
-                ..Facts::default()
-            },
-            cpu: cpu_percent,
-            cpu_time: self
-                .timebase
-                .nanos(usage.user_time.saturating_add(usage.system_time))
-                / 1_000_000,
-            counters: ProcessCounters {
-                virtual_size: task.virtual_size,
-                page_faults: u32::try_from(task.faults).unwrap_or(0),
-                ..ProcessCounters::default()
-            },
-            private_ws: usage.phys_footprint,
-            working_set: task.resident_size,
-            commit: task.virtual_size,
-            io_read: disk_read.unwrap_or(0),
-            io_write: disk_write.unwrap_or(0),
-            disk_read,
-            disk_write,
-            threads: task.threadnum.max(0) as u32,
-            session_id: session_id(bsd.uid),
-            // The interface names classes by the Windows base priorities;
-            // the BSD nice value stands for the same classes here.
-            base_priority: base_priority_of_nice(bsd.nice),
-            suspended: bsd.status == PROC_STATUS_SSTOP,
-            app_window: self.app_windows.contains(&pid),
-            ..ProcessRow::default()
-        };
-        if let Some((interval, previous)) = rates
-            && extra_covers(&self.extra, pid)
-        {
-            let faults = u64::try_from(task.faults)
-                .unwrap_or(0)
-                .saturating_sub(previous.faults);
-            let pageins = u64::try_from(task.pageins)
-                .unwrap_or(0)
-                .saturating_sub(previous.pageins);
-            let csw = u64::try_from(task.csw)
-                .unwrap_or(0)
-                .saturating_sub(previous.csw);
-            row.extra = Some(Box::new(ProcessExtra {
-                cpu_user: cpu_percent * (1. - cpu_kernel) as f32,
-                cpu_kernel: cpu_percent * cpu_kernel as f32,
-                shared_ws: task.resident_size.saturating_sub(usage.phys_footprint),
-                hard_faults: u32::try_from(pageins).unwrap_or(0),
-                page_fault_rate: (faults as f64 / interval) as u64,
-                hard_fault_rate: (pageins as f64 / interval) as u64,
-                context_switch_rate: (csw as f64 / interval) as u64,
-                context_switches: u64::try_from(task.csw).unwrap_or(0),
-                peak_threads: row.threads,
-                disk_read_total: Some(usage.diskio_bytesread),
-                disk_write_total: Some(usage.diskio_byteswritten),
-                runtime: Some((now_ms() - birth_ms).max(0) as u64),
-                ..ProcessExtra::default()
-            }));
-        }
-        Some(row)
-    }
-
-    fn names(
-        &mut self,
-        pid: u32,
-        birth_ms: i64,
-        bsd: &ProcBsdInfo,
-    ) -> (Arc<str>, Option<Arc<str>>) {
-        if let Some(cached) = self.cached.get(&pid)
-            && cached.birth_ms == birth_ms
-        {
-            return (cached.name.clone(), cached.path.clone());
-        }
-        let mut path_buffer = vec![0u8; 4096];
-        let path_len = unsafe {
-            proc_pidpath(
-                pid as c_int,
-                path_buffer.as_mut_ptr().cast(),
-                path_buffer.len() as u32,
-            )
-        };
-        let path = (path_len > 0).then(|| {
-            Arc::<str>::from(
-                String::from_utf8_lossy(&path_buffer[..path_len as usize]).into_owned(),
-            )
-        });
-        let comm = c_array(&bsd.name)
-            .or_else(|| c_array(&bsd.comm))
-            .unwrap_or_default();
-        let name: Arc<str> = path
-            .as_deref()
-            .and_then(|path| path.rsplit('/').next())
-            .filter(|name| !name.is_empty())
-            .map(Arc::from)
-            .unwrap_or_else(|| Arc::from(comm.as_str()));
-        self.cached.insert(
-            pid,
-            CachedProc {
-                birth_ms,
-                name: name.clone(),
-                path: path.clone(),
-            },
-        );
-        (name, path)
-    }
-
-    fn scan_windows(&mut self, now: Instant) {
-        if self
-            .last_window_scan
-            .is_some_and(|last| now.duration_since(last) < Duration::from_secs(2))
-        {
-            return;
-        }
-        self.last_window_scan = Some(now);
-        self.app_windows = window_owner_pids().into_iter().collect();
-    }
-}
-
-fn extra_covers(extra: &ExtraCounters, pid: u32) -> bool {
-    match extra {
-        ExtraCounters::Off => false,
-        ExtraCounters::All => true,
-        ExtraCounters::Processes(pids) => pids.binary_search(&pid).is_ok(),
-    }
-}
-
 fn bytes_per_second(bytes: u64, seconds: f64) -> u64 {
     if seconds > 0. {
         (bytes as f64 / seconds) as u64
@@ -932,67 +606,6 @@ fn counter_rate(now: u32, before: u32, seconds: f64) -> u64 {
         return 0;
     }
     (f64::from(now.wrapping_sub(before)) / seconds) as u64
-}
-
-impl ProcessSource for MacProcesses {
-    fn sample_started(&self) -> Option<Instant> {
-        self.started
-    }
-
-    fn set_extra_counters(&mut self, rows: ExtraCounters) {
-        self.extra = rows;
-    }
-
-    fn set_background(&mut self, _background: bool) {}
-
-    fn prefetch(&mut self, logical_cpus: u32) {
-        self.logical_cpus = logical_cpus.max(1);
-    }
-
-    fn sample(
-        &mut self,
-        logical_cpus: u32,
-        _precise_idle_fraction: Option<f64>,
-    ) -> Vec<ProcessRow> {
-        self.logical_cpus = logical_cpus.max(1);
-        let started = Instant::now();
-        self.started = Some(started);
-        let mut pids = all_pids();
-        pids.sort_unstable();
-        self.scan_windows(started);
-        let mut rows = Vec::with_capacity(pids.len());
-        for pid in pids {
-            if let Some(row) = self.sample_one(pid, started) {
-                rows.push(row);
-            }
-        }
-        let seen: HashSet<u32> = rows.iter().map(|row| row.pid).collect();
-        self.prev.retain(|pid, _| seen.contains(pid));
-        self.cached.retain(|pid, _| seen.contains(pid));
-        {
-            let mut uids = self.uids.lock().unwrap_or_else(|e| e.into_inner());
-            for row in &rows {
-                // A row's session carries its user id: `uid + 1`, or 0.
-                uids.insert(row.session_id.saturating_sub(1));
-            }
-        }
-        rows
-    }
-
-    fn cycle_usage(&self) -> Option<&CycleUsage> {
-        None
-    }
-
-    /// None are listed: reading another application's window titles takes the
-    /// screen recording permission, and rows without a title would name
-    /// nothing. The owners are known without it.
-    fn taskbar_windows(&self) -> Vec<TaskbarWindow> {
-        Vec::new()
-    }
-
-    fn app_window_owners(&self, _windows: &[TaskbarWindow]) -> HashSet<u32> {
-        self.app_windows.clone()
-    }
 }
 
 // ---------------------------------------------------------------------------
@@ -1783,6 +1396,8 @@ fn push_unique(list: &mut Vec<String>, value: String) {
 /// The macOS collector: the sources above, in the order the collector holds
 /// them. Defined here rather than in `collector` so that the two modules do
 /// not depend on each other.
+pub use processes::MacProcesses;
+
 pub type Collector =
     crate::collector::CollectorWith<MacSystem, MacProcesses, MacGpuProcesses, MacHardware>;
 
@@ -1810,21 +1425,16 @@ impl Collector {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::time::Duration;
 
     #[test]
     fn ffi_structs_match_the_sdk_layouts() {
         // Probed against the SDK headers on macOS; a changed layout fails
         // here rather than reading another field's bytes.
-        assert_eq!(std::mem::size_of::<ProcBsdInfo>(), 136);
-        assert_eq!(std::mem::size_of::<ProcTaskInfo>(), 96);
-        assert_eq!(std::mem::size_of::<RusageInfoV4>(), 296);
         assert_eq!(std::mem::size_of::<VmStatistics64>(), 416);
         assert_eq!(std::mem::size_of::<IfAddrs>(), 56);
         assert_eq!(std::mem::size_of::<IfData>(), 96);
         assert_eq!(std::mem::size_of::<XswUsage>(), 32);
-        assert_eq!(std::mem::offset_of!(RusageInfoV4, user_time), 16);
-        assert_eq!(std::mem::offset_of!(RusageInfoV4, phys_footprint), 72);
-        assert_eq!(std::mem::offset_of!(RusageInfoV4, diskio_bytesread), 144);
         assert_eq!(std::mem::offset_of!(VmStatistics64, purgeable_count), 88);
         assert_eq!(
             std::mem::offset_of!(VmStatistics64, compressor_page_count),
@@ -1852,17 +1462,31 @@ mod tests {
     }
 
     #[test]
-    fn root_runs_in_the_system_session() {
-        assert_eq!(session_id(0), 0);
-        assert_eq!(session_id(501), 502);
+    fn the_kernels_load_is_a_part_of_the_machines() {
+        // User, system, idle and nice ticks of three processors, the last of
+        // which was parked; the first wrapped around.
+        let before = [[u32::MAX - 9, 0, 0, 0], [100, 100, 100, 100], [7, 7, 7, 7]];
+        let now = [[20, 10, 60, 0], [110, 130, 150, 110], [7, 7, 7, 7]];
+        let (cpu, kernel, cores, core_kernel) = cpu_usage(&before, &now);
+        assert_eq!(cores, [Some(40.), Some(50.), None]);
+        assert_eq!(core_kernel, [Some(10.), Some(30.), None]);
+        assert_eq!((cpu, kernel), (45., 20.));
+        assert_eq!(cpu_usage(&now, &now).0, 0.);
     }
 
     #[test]
-    fn extra_counters_cover_the_requested_rows() {
-        assert!(!extra_covers(&ExtraCounters::Off, 1));
-        assert!(extra_covers(&ExtraCounters::All, 1));
-        assert!(extra_covers(&ExtraCounters::processes(vec![2, 1]), 1));
-        assert!(!extra_covers(&ExtraCounters::processes(vec![2, 1]), 3));
+    fn memory_is_divided_as_activity_monitor_does() {
+        // 100 pages: 25 free, 5 of them read ahead, 30 of files and 10 an app
+        // would give up.
+        let vm = VmStatistics64 {
+            free_count: 25,
+            speculative_count: 5,
+            external_page_count: 30,
+            purgeable_count: 10,
+            ..Default::default()
+        };
+        let memory = Memory::of(&vm, 4096, 100 * 4096);
+        assert_eq!((memory.used, memory.cached), (40 * 4096, 40 * 4096));
     }
 
     #[test]
