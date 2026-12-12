@@ -150,15 +150,15 @@ mod tests {
     #[test]
     fn frames_are_as_far_apart_as_the_mode_says() {
         let every = |mode| {
-            [59.94, 60.01, 120., 144., 240.]
+            [59.94, 60.01, 120., 144., 165.]
                 .map(|hz| super::refreshes(mode, Duration::from_secs_f64(1. / hz)))
         };
         if cfg!(target_os = "macos") {
-            assert_eq!(every(Mode::Fluid), [1, 1, 2, 3, 4]);
-            assert_eq!(every(Mode::Balanced), [2, 2, 4, 5, 8]);
+            assert_eq!(every(Mode::Fluid), [1, 1, 2, 3, 3]);
+            assert_eq!(every(Mode::Balanced), [2, 2, 4, 5, 6]);
         } else {
             assert_eq!(every(Mode::Fluid), [1; 5]);
-            assert_eq!(every(Mode::Balanced), [1, 1, 2, 2, 4]);
+            assert_eq!(every(Mode::Balanced), [1, 1, 2, 2, 2]);
         }
     }
 }
