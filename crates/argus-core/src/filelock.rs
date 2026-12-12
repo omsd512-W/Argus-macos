@@ -1,6 +1,7 @@
 //! "Who is using this file?" through the Restart Manager, which finds the
 //! processes holding a file open (or a DLL loaded) without administrator
-//! rights, as long as we may query those processes.
+//! rights, as long as we may query those processes. macOS has no such
+//! service: there each process is asked what it has open (`open_files`).
 
 use serde::{Deserialize, Serialize};
 
@@ -37,6 +38,8 @@ pub struct Locker {
 #[serde(default, rename_all = "camelCase")]
 pub struct LockReport {
     pub lockers: Vec<Locker>,
+    /// The files checked; on macOS, where processes are asked what they hold
+    /// rather than files who holds them, the processes asked.
     pub files_checked: usize,
     /// Files the Restart Manager refused to inspect (typically system files
     /// loaded by protected processes).
@@ -92,6 +95,11 @@ impl LockReport {
         self.handles = Some(report.summary);
     }
 }
+
+#[cfg(target_os = "macos")]
+mod open_files;
+#[cfg(target_os = "macos")]
+pub use open_files::find_lockers;
 
 #[cfg(windows)]
 mod native {

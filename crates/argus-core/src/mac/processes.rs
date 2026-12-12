@@ -8,7 +8,7 @@
 
 use std::{
     collections::{HashMap, HashSet},
-    ffi::c_int,
+    ffi::{c_int, c_void},
     sync::{Arc, Mutex, atomic::AtomicU64, atomic::Ordering},
     time::{Duration, Instant},
 };
@@ -130,7 +130,7 @@ unsafe extern "C" {
         pid: c_int,
         flavor: c_int,
         arg: u64,
-        buffer: *mut ProcTaskAllInfo,
+        buffer: *mut c_void,
         buffersize: c_int,
     ) -> c_int;
 }
@@ -145,7 +145,7 @@ fn own_counters(pid: u32) -> Option<(RusageInfoV6, ProcTaskAllInfo)> {
     }
     let mut info = ProcTaskAllInfo::default();
     let size = std::mem::size_of::<ProcTaskAllInfo>() as c_int;
-    let read = unsafe { proc_pidinfo(pid, PROC_PIDTASKALLINFO, 0, &mut info, size) };
+    let read = unsafe { proc_pidinfo(pid, PROC_PIDTASKALLINFO, 0, (&raw mut info).cast(), size) };
     (read == size).then_some((usage, info))
 }
 

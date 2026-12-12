@@ -28,6 +28,7 @@
     "many": "{count} handles",
     "other": "{count} handles"
   },
+  "handleCount@mac": "Fichiers : {count}",
   "showProcess": "Afficher dans les processus",
   "end": "Fin de tâche",
   "checked": {
@@ -35,6 +36,7 @@
     "many": "{count} fichiers vérifiés. {handles}",
     "other": "{count} fichiers vérifiés. {handles}"
   },
+  "checked@mac": "Processus de ce compte vérifiés : {count}. {handles}",
   "handles": {
     "service": {
       "one": "Le service privilégié a vérifié {count} handle.",
@@ -46,9 +48,11 @@
       "many": "{count} handles vérifiés localement.",
       "other": "{count} handles vérifiés localement."
     },
+    "local@mac": "Fichiers qu’ils utilisent : {count}.",
     "unfinished": "La requête de handle n’a pas abouti."
   },
   "incomplete": "Les résultats sont incomplets. Processus inaccessibles : {denied} ; handles illisibles : {skipped} ; requêtes expirées : {timeouts}. {limit}",
+  "incomplete@mac": "Processus d’autres comptes, que le système ne permet pas de vérifier : {denied}. {limit}",
   "limitReached": "La limite de requêtes a été atteinte.",
   "serviceHint": "Activez le service privilégié dans Paramètres pour vérifier davantage de processus système.",
   "unchecked": {
@@ -57,5 +61,6 @@
     "other": "{count} autres fichiers n’ont pas pu être vérifiés."
   },
   "truncated": "Le dossier contient trop de fichiers ; seuls les premiers {count} ont été vérifiés.",
-  "footerHint": "Les résultats peuvent omettre les fichiers utilisés par des processus protégés."
+  "footerHint": "Les résultats peuvent omettre les fichiers utilisés par des processus protégés.",
+  "footerHint@mac": "Sont pris en compte les fichiers ouverts, les dossiers de travail ainsi que les programmes et bibliothèques chargés."
 }

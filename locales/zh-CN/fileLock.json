@@ -20,18 +20,23 @@
   },
   "service": "服务 {name}",
   "handleCount": "{count} 个句柄",
+  "handleCount@mac": "{count} 个文件",
   "showProcess": "在进程列表中查看",
   "end": "结束",
   "checked": "已检查 {count} 个文件。{handles}",
+  "checked@mac": "已检查当前账户的 {count} 个进程。{handles}",
   "handles": {
     "service": "特权服务已检查 {count} 个句柄。",
     "local": "本地已检查 {count} 个句柄。",
+    "local@mac": "共使用 {count} 个文件。",
     "unfinished": "句柄查询未完成。"
   },
   "incomplete": "结果不完整：{denied} 个进程无法访问，{skipped} 个句柄无法读取，{timeouts} 次查询超时。{limit}",
+  "incomplete@mac": "另有 {denied} 个其他账户的进程，系统不允许检查。{limit}",
   "limitReached": "已达到查询限制。",
   "serviceHint": "可在设置中启用特权服务，以检查更多系统进程。",
   "unchecked": "另有 {count} 个文件未能检查。",
   "truncated": "文件夹中的文件过多，仅检查了前 {count} 个。",
-  "footerHint": "受保护进程的文件占用可能无法显示。"
+  "footerHint": "受保护进程的文件占用可能无法显示。",
+  "footerHint@mac": "包括打开的文件、工作目录，以及载入的程序与动态库。"
 }

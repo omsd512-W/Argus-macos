@@ -26,12 +26,14 @@
     "one": "{count} tanıtıcı",
     "other": "{count} tanıtıcı"
   },
+  "handleCount@mac": "Dosya: {count}",
   "showProcess": "İşlemler'de göster",
   "end": "Görevi sonlandır",
   "checked": {
     "one": "{count} dosya denetlendi. {handles}",
     "other": "{count} dosya denetlendi. {handles}"
   },
+  "checked@mac": "Bu hesabın denetlenen işlemleri: {count}. {handles}",
   "handles": {
     "service": {
       "one": "Ayrıcalıklı hizmet {count} tanıtıcıyı denetledi.",
@@ -41,9 +43,11 @@
       "one": "{count} tanıtıcı yerel olarak denetlendi.",
       "other": "{count} tanıtıcı yerel olarak denetlendi."
     },
+    "local@mac": "Kullandıkları dosya sayısı: {count}.",
     "unfinished": "Tanıtıcı sorgusu tamamlanmadı."
   },
   "incomplete": "Sonuçlar eksik. Erişilemeyen işlemler: {denied}; okunamayan tanıtıcılar: {skipped}; zaman aşımına uğrayan sorgular: {timeouts}. {limit}",
+  "incomplete@mac": "Sistemin denetlenmesine izin vermediği, diğer hesaplara ait işlemler: {denied}. {limit}",
   "limitReached": "Sorgu sınırına ulaşıldı.",
   "serviceHint": "Daha fazla sistem işlemini denetlemek için Ayarlar'dan ayrıcalıklı hizmeti etkinleştirin.",
   "unchecked": {
@@ -51,5 +55,6 @@
     "other": "{count} diğer dosya denetlenemedi."
   },
   "truncated": "Klasörde çok fazla dosya var; yalnızca ilk {count} tanesi denetlendi.",
-  "footerHint": "Korumalı işlemlerin dosya kullanımı sonuçlarda eksik olabilir."
+  "footerHint": "Korumalı işlemlerin dosya kullanımı sonuçlarda eksik olabilir.",
+  "footerHint@mac": "Açık dosyaları, çalışma klasörlerini ve yüklenmiş programlarla kitaplıkları kapsar."
 }

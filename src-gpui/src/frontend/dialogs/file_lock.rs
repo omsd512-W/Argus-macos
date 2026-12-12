@@ -465,7 +465,7 @@ impl Desktop {
                     denied = handles.denied_processes,
                     skipped = handles.skipped,
                     timeouts = handles.timeouts,
-                    limit = if handles.truncated {
+                    limit = if handles.truncated || (theme::mac() && handles.timeouts > 0) {
                         label("fileLock.limitReached")
                     } else {
                         String::new()
@@ -477,7 +477,7 @@ impl Desktop {
                 .as_ref()
                 .is_some_and(argus_core::handles::HandleFailure::involves_service);
             // When the service was asked and failed, the error below names it.
-            if !handles.via_service && !service_asked && !handles.elevated {
+            if !theme::mac() && !handles.via_service && !service_asked && !handles.elevated {
                 column = column.child(note(label("fileLock.serviceHint")));
             }
             if let Some(error) = &handles.error {

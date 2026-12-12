@@ -1104,7 +1104,7 @@ impl Desktop {
                 d.child(controls)
                     .child(div().w(px(1.)).h(px(20.)).mx_1().bg(p.stroke))
             })
-            // Neither this nor who uses a file ("More") is known on macOS.
+            // Which process a point of the screen belongs to is not known here on macOS.
             .children((!theme::mac()).then(|| self.window_picker_button(cx)))
             .child(self.more_button(cx))
             .child(probe(0));
@@ -1316,17 +1316,13 @@ impl Desktop {
             )
             .icon("RunTaskIcon")
             .hint("Ctrl+N"),
+            MenuItem::new(
+                label("shell.more.fileLock"),
+                FrontendAction::Dialog("filelock".into(), json!({})),
+            )
+            .icon("LockIcon")
+            .detail(label("shell.more.fileLockDetail")),
         ];
-        if !theme::mac() {
-            items.push(
-                MenuItem::new(
-                    label("shell.more.fileLock"),
-                    FrontendAction::Dialog("filelock".into(), json!({})),
-                )
-                .icon("LockIcon")
-                .detail(label("shell.more.fileLockDetail")),
-            );
-        }
         if self.compact_process_toolbar(window) {
             let mut controls = ProcessView::ALL
                 .iter()

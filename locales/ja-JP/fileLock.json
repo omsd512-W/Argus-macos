@@ -24,11 +24,13 @@
   "handleCount": {
     "other": "{count} ハンドル"
   },
+  "handleCount@mac": "ファイル：{count}",
   "showProcess": "プロセスで表示",
   "end": "タスクの終了",
   "checked": {
     "other": "{count} 個のファイルを確認しました。{handles}"
   },
+  "checked@mac": "このアカウントのプロセスを {count} 個確認しました。{handles}",
   "handles": {
     "service": {
       "other": "特権サービスが {count} 個のハンドルを確認しました。"
@@ -36,14 +38,17 @@
     "local": {
       "other": "ローカルで {count} 個のハンドルを確認しました。"
     },
+    "local@mac": "これらが使用中のファイルは {count} 個です。",
     "unfinished": "ハンドル クエリが完了しませんでした。"
   },
   "incomplete": "結果は不完全です。アクセスできないプロセス：{denied} 件、読み取れないハンドル：{skipped} 件、検索のタイムアウト：{timeouts} 回。{limit}",
+  "incomplete@mac": "ほかのアカウントのプロセス {denied} 個は、システムにより確認が許可されていません。{limit}",
   "limitReached": "クエリ制限に達しました。",
   "serviceHint": "設定で特権サービスを有効にして、より多くのシステム プロセスを確認します。",
   "unchecked": {
     "other": "ほかに {count} 個のファイルを確認できませんでした。"
   },
   "truncated": "フォルダー内のファイルが多いため、最初の {count} 件のみを確認しました。",
-  "footerHint": "保護されたプロセスによるファイルの使用は結果に表示されない場合があります。"
+  "footerHint": "保護されたプロセスによるファイルの使用は結果に表示されない場合があります。",
+  "footerHint@mac": "開いているファイル、作業フォルダー、読み込まれたプログラムとライブラリが対象です。"
 }

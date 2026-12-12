@@ -18,7 +18,7 @@ use argus_core::app_windows::WindowAction;
 use argus_core::connections;
 use argus_core::connections::Connection;
 use argus_core::details::{self, ProcessDetails};
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "macos"))]
 use argus_core::filelock;
 use argus_core::filelock::LockReport;
 use argus_core::history::{self, HistoryUsage};
@@ -1707,14 +1707,27 @@ pub fn find_lockers(
     router: &dyn PrivilegeRouter,
     paths: Vec<String>,
 ) -> Result<LockReport, AppActionError> {
-    #[cfg(windows)]
-    let base = filelock::find_lockers(&paths);
-    #[cfg(not(windows))]
-    let base = unsupported();
+    #[cfg(not(target_os = "macos"))]
+    let (source, report) = {
+        #[cfg(windows)]
+        let base = filelock::find_lockers(&paths);
+        #[cfg(not(windows))]
+        let base = unsupported();
+        (
+            "Restart Manager and handle scan",
+            LockReport::combine(base, router.find_handle_lockers(paths)),
+        )
+    };
+    // One question to each process answers both, and no service helps.
+    #[cfg(target_os = "macos")]
+    let (source, report) = {
+        let _ = router;
+        ("open files", filelock::find_lockers(&paths))
+    };
     action_result(
         "find file locks",
-        "Restart Manager and handle scan",
-        LockReport::combine(base, router.find_handle_lockers(paths)).map_err(AppActionError::from),
+        source,
+        report.map_err(AppActionError::from),
     )
 }
 

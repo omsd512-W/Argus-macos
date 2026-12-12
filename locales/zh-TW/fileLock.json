@@ -20,18 +20,23 @@
   },
   "service": "服務 {name}",
   "handleCount": "{count} 個控制代碼",
+  "handleCount@mac": "{count} 個檔案",
   "showProcess": "在處理程序清單中檢視",
   "end": "結束",
   "checked": "已檢查 {count} 個檔案。{handles}",
+  "checked@mac": "已檢查目前帳戶的 {count} 個處理程序。{handles}",
   "handles": {
     "service": "特殊權限服務已檢查 {count} 個控制代碼。",
     "local": "已在本機檢查 {count} 個控制代碼。",
+    "local@mac": "共使用 {count} 個檔案。",
     "unfinished": "控制代碼查詢未完成。"
   },
   "incomplete": "結果不完整：{denied} 個處理程序無法存取，{skipped} 個控制代碼無法讀取，{timeouts} 次查詢逾時。{limit}",
+  "incomplete@mac": "另有 {denied} 個其他帳戶的處理程序，系統不允許檢查。{limit}",
   "limitReached": "已達到查詢限制。",
   "serviceHint": "可在設定中啟用特殊權限服務，以檢查更多系統處理程序。",
   "unchecked": "另有 {count} 個檔案未能檢查。",
   "truncated": "資料夾中的檔案過多，僅檢查了前 {count} 個。",
-  "footerHint": "受保護處理程序的檔案使用狀況可能無法顯示。"
+  "footerHint": "受保護處理程序的檔案使用狀況可能無法顯示。",
+  "footerHint@mac": "包括開啟的檔案、工作目錄，以及載入的程式與動態程式庫。"
 }

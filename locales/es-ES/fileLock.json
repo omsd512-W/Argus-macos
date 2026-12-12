@@ -28,6 +28,7 @@
     "many": "{count} identificadores",
     "other": "{count} identificadores"
   },
+  "handleCount@mac": "Archivos: {count}",
   "showProcess": "Mostrar en Procesos",
   "end": "Finalizar tarea",
   "checked": {
@@ -35,6 +36,7 @@
     "many": "Se comprobaron {count} archivos. {handles}",
     "other": "Se comprobaron {count} archivos. {handles}"
   },
+  "checked@mac": "Procesos de esta cuenta comprobados: {count}. {handles}",
   "handles": {
     "service": {
       "one": "El servicio privilegiado comprobó {count} identificador.",
@@ -46,9 +48,11 @@
       "many": "Se comprobaron {count} identificadores localmente.",
       "other": "Se comprobaron {count} identificadores localmente."
     },
+    "local@mac": "Archivos que utilizan: {count}.",
     "unfinished": "La consulta de identificadores no ha finalizado."
   },
   "incomplete": "Los resultados están incompletos. Procesos inaccesibles: {denied}; identificadores ilegibles: {skipped}; consultas con tiempo de espera agotado: {timeouts}. {limit}",
+  "incomplete@mac": "Procesos de otras cuentas, que el sistema no permite comprobar: {denied}. {limit}",
   "limitReached": "Se alcanzó el límite de consultas.",
   "serviceHint": "Habilite el servicio privilegiado en Configuración para verificar más procesos del sistema.",
   "unchecked": {
@@ -57,5 +61,6 @@
     "other": "No se pudieron comprobar {count} archivos más."
   },
   "truncated": "La carpeta tiene demasiados archivos; solo se comprobaron los primeros {count}.",
-  "footerHint": "Los resultados pueden omitir archivos en uso por procesos protegidos."
+  "footerHint": "Los resultados pueden omitir archivos en uso por procesos protegidos.",
+  "footerHint@mac": "Incluye archivos abiertos, carpetas de trabajo y programas y bibliotecas cargados."
 }

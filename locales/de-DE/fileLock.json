@@ -26,12 +26,14 @@
     "one": "{count} Handle",
     "other": "{count} Handles"
   },
+  "handleCount@mac": "Dateien: {count}",
   "showProcess": "In Prozessen anzeigen",
   "end": "Task beenden",
   "checked": {
     "one": "{count} Datei geprüft. {handles}",
     "other": "{count} Dateien geprüft. {handles}"
   },
+  "checked@mac": "Geprüfte Prozesse dieses Kontos: {count}. {handles}",
   "handles": {
     "service": {
       "one": "Der privilegierte Dienst hat {count} Handle geprüft.",
@@ -41,9 +43,11 @@
       "one": "{count} Handle lokal geprüft.",
       "other": "{count} Handles lokal geprüft."
     },
+    "local@mac": "Von ihnen verwendete Dateien: {count}.",
     "unfinished": "Die Handle-Abfrage wurde nicht abgeschlossen."
   },
   "incomplete": "Ergebnisse sind unvollständig. Unzugängliche Prozesse: {denied}; unlesbare Handles: {skipped}; Abfragen mit Zeitüberschreitung: {timeouts}. {limit}",
+  "incomplete@mac": "Prozesse anderer Konten, deren Prüfung das System nicht zulässt: {denied}. {limit}",
   "limitReached": "Das Abfragelimit wurde erreicht.",
   "serviceHint": "Aktivieren Sie den privilegierten Dienst in den Einstellungen, um weitere Systemprozesse zu überprüfen.",
   "unchecked": {
@@ -51,5 +55,6 @@
     "other": "{count} weitere Dateien konnten nicht geprüft werden."
   },
   "truncated": "Der Ordner enthält zu viele Dateien; es wurden nur die ersten {count} überprüft.",
-  "footerHint": "Dateizugriffe geschützter Prozesse werden möglicherweise nicht angezeigt."
+  "footerHint": "Dateizugriffe geschützter Prozesse werden möglicherweise nicht angezeigt.",
+  "footerHint@mac": "Dazu zählen geöffnete Dateien, Arbeitsordner sowie geladene Programme und Bibliotheken."
 }
