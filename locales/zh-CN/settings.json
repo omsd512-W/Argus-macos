@@ -142,6 +142,7 @@
       "shiftWheel": "Shift + 滚轮",
       "shiftWheelText": "平移时间范围，并暂停自动更新",
       "ctrlClick": "Ctrl + 单击",
+      "ctrlClick@mac": "⌘ + 单击",
       "shiftClick": "Shift + 单击",
       "double": "双击图表",
       "doubleText": "显示整个范围",
@@ -317,11 +318,13 @@
     "intervalDesc": "间隔越短，曲线越精细，Argus 自身的资源开销也越高。",
     "minimized": {
       "title": "最小化时的刷新间隔",
-      "desc": "间隔越长，后台开销越低，但规则对新启动程序的生效最多延后一个间隔；长于 5 秒时，历史记录也随之变稀。桌面监控或任务栏监控显示期间按刷新频率采样。"
+      "desc": "间隔越长，后台开销越低，但规则对新启动程序的生效最多延后一个间隔；长于 5 秒时，历史记录也随之变稀。桌面监控或任务栏监控显示期间按刷新频率采样。",
+      "desc@mac": "间隔越长，后台开销越低，但规则对新启动程序的生效最多延后一个间隔；长于 5 秒时，历史记录也随之变稀。"
     },
     "tray": {
       "title": "后台常驻时的刷新间隔",
-      "desc": "间隔越长，后台开销越低，但规则对新启动程序的生效最多延后一个间隔；长于 5 秒时，历史记录也随之变稀。桌面监控或任务栏监控显示期间按刷新频率采样。"
+      "desc": "间隔越长，后台开销越低，但规则对新启动程序的生效最多延后一个间隔；长于 5 秒时，历史记录也随之变稀。桌面监控或任务栏监控显示期间按刷新频率采样。",
+      "desc@mac": "间隔越长，后台开销越低，但规则对新启动程序的生效最多延后一个间隔；长于 5 秒时，历史记录也随之变稀。"
     },
     "background": {
       "error": "无法保存刷新间隔：{error}"
@@ -364,6 +367,7 @@
       "record": {
         "title": "记录内容",
         "desc": "需要特权服务的读数在服务可用后开始记录。",
+        "desc@mac": "选择要记录的读数。",
         "always": "系统读数",
         "alwaysDesc": "CPU、内存、磁盘、网络、GPU 与电池的总量",
         "alwaysBadge": "始终记录",
@@ -371,16 +375,20 @@
         "cpuExtraDesc": "内核时间、频率、封装功耗",
         "sensors": "传感器",
         "sensorsDesc": "CPU 温度、核心电压、风扇转速与各设备的温度",
+        "sensorsDesc@mac": "CPU 温度、风扇转速与各设备的温度",
         "memoryDetail": "内存细分",
         "memoryDetailDesc": "已提交、缓存、压缩、分页与非分页缓冲池",
+        "memoryDetailDesc@mac": "已提交、缓存与压缩",
         "counts": "系统计数",
         "countsDesc": "进程数、线程数、句柄数",
+        "countsDesc@mac": "进程数、线程数",
         "disks": "每块磁盘",
         "disksDesc": "读写速率、活动时间、平均响应时间",
         "nics": "每个网络适配器",
         "nicsDesc": "接收与发送速率",
         "gpus": "每块显卡",
         "gpusDesc": "使用率、专用显存、功耗",
+        "gpusDesc@mac": "使用率、功耗",
         "batteryDetail": "电池细分",
         "batteryDetailDesc": "电压与温度",
         "processDisk": "进程：磁盘读写",
@@ -388,7 +396,9 @@
         "processNetwork": "进程：网络",
         "processNetworkDesc": "每个记录的进程的发送与接收速率",
         "processGpu": "进程：显存与计数",
+        "processGpu@mac": "进程：线程数",
         "processGpuDesc": "专用显存、线程数、句柄数",
+        "processGpuDesc@mac": "每个记录的进程的线程数",
         "processes": "每帧记录的进程",
         "processesDesc": "进程越多，区间排行越完整，记录也越大",
         "processes20": "约 20 个（默认）",
@@ -477,7 +487,9 @@
       "notSeen": "尚未检测到该程序。",
       "applied": "已应用于 {count} 个进程",
       "denied": "{count} 个权限不足，可启用特权服务；受保护的进程仍可能受限",
+      "denied@mac": "{count} 个权限不足",
       "failed": "{count} 个未能应用，请检查特权服务状态后重新保存规则",
+      "failed@mac": "{count} 个未能应用",
       "separator": "，",
       "sentence": "{parts}。"
     }
@@ -682,6 +694,7 @@
   "leaks": {
     "title": "资源泄漏提示",
     "desc": "在进程页标出可能泄漏句柄或进程的程序。",
+    "desc@mac": "在进程页标出可能泄漏进程的程序。",
     "restore": "恢复 {count} 个已忽略的程序"
   },
   "ai": {
@@ -746,6 +759,7 @@
     "title": "配置文件",
     "desc": "将设置与界面偏好导出为文件，可在其他电脑或重新安装后导入。导入后 Argus 将重新启动。",
     "excluded": "不包含历史记录、登录启动、管理员运行、内核传感器、AI 访问、历史记录文件夹、硬件加速与显卡选择，以及窗口和桌面监控在屏幕上的位置。",
+    "excluded@mac": "不包含历史记录、登录启动、历史记录文件夹，以及窗口在屏幕上的位置。",
     "export": "导出…",
     "import": "导入…",
     "filter": "Argus 配置",

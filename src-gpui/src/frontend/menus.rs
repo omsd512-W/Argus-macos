@@ -1994,7 +1994,11 @@ impl Desktop {
                 (|m: &argus_core::ProcessRow| m.memory_priority.map(|p| p.as_str()))
                     as fn(&argus_core::ProcessRow) -> Option<&'static str>,
             ),
-        ] {
+        ]
+        .into_iter()
+        // macOS lets only a process itself change these.
+        .filter(|_| !cfg!(target_os = "macos"))
+        {
             let current = shared_text(members, value_of);
             items.push(
                 MenuItem::new(

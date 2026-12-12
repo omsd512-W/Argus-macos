@@ -1134,7 +1134,10 @@ impl Desktop {
                     tips.push(label("onboarding.tips.drop").into_any_element());
                 }
                 tips.push(label("onboarding.tips.history").into_any_element());
-                tips.push(label("onboarding.tips.ai").into_any_element());
+                // Nothing answers an AI client on macOS yet (`automation_macos.rs`).
+                if !theme::mac() {
+                    tips.push(label("onboarding.tips.ai").into_any_element());
+                }
                 body = body
                     .child(self.onboarding_heading("SparkleIcon", "tips"))
                     .child(self.onboarding_list(tips))

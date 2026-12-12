@@ -1854,10 +1854,10 @@ impl Desktop {
             return;
         }
         if self.nav.page == Page::Processes
-            && (key == "delete" || (m.alt && !m.shift && key == "e"))
+            && (chords::removes(key, &m) || (m.alt && !m.shift && key == "e"))
         {
             self.open_selected_action("end", window, cx);
-            if key == "delete" && m.shift {
+            if chords::removes(key, &m) && m.shift {
                 self.confirm_dialog(window, cx);
             }
             return;

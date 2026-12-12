@@ -120,6 +120,7 @@
       "shiftWheel": "Shift + 滾輪",
       "shiftWheelText": "平移時間範圍，並暫停自動更新",
       "ctrlClick": "Ctrl + 按一下",
+      "ctrlClick@mac": "⌘ + 按一下",
       "shiftClick": "Shift + 按一下",
       "double": "按兩下圖表",
       "doubleText": "顯示整個範圍",
@@ -295,11 +296,13 @@
     "intervalDesc": "間隔越短，折線越精細，Argus 本身的資源負擔也越高。",
     "minimized": {
       "title": "最小化時的重新整理間隔",
-      "desc": "間隔越長，背景負擔越低，但規則對新啟動程式的生效最多延後一個間隔；長於 5 秒時，歷程記錄也隨之變稀疏。桌面監控或工作列監控顯示期間按重新整理頻率取樣。"
+      "desc": "間隔越長，背景負擔越低，但規則對新啟動程式的生效最多延後一個間隔；長於 5 秒時，歷程記錄也隨之變稀疏。桌面監控或工作列監控顯示期間按重新整理頻率取樣。",
+      "desc@mac": "間隔越長，背景負擔越低，但規則對新啟動程式的生效最多延後一個間隔；長於 5 秒時，歷程記錄也隨之變稀疏。"
     },
     "tray": {
       "title": "背景常駐時的重新整理間隔",
-      "desc": "間隔越長，背景負擔越低，但規則對新啟動程式的生效最多延後一個間隔；長於 5 秒時，歷程記錄也隨之變稀疏。桌面監控或工作列監控顯示期間按重新整理頻率取樣。"
+      "desc": "間隔越長，背景負擔越低，但規則對新啟動程式的生效最多延後一個間隔；長於 5 秒時，歷程記錄也隨之變稀疏。桌面監控或工作列監控顯示期間按重新整理頻率取樣。",
+      "desc@mac": "間隔越長，背景負擔越低，但規則對新啟動程式的生效最多延後一個間隔；長於 5 秒時，歷程記錄也隨之變稀疏。"
     },
     "background": {
       "error": "無法儲存重新整理間隔：{error}"
@@ -342,6 +345,7 @@
       "record": {
         "title": "記錄內容",
         "desc": "需要特殊權限服務的讀數在服務可用後開始記錄。",
+        "desc@mac": "選擇要記錄的讀數。",
         "always": "系統讀數",
         "alwaysDesc": "CPU、記憶體、磁碟、網路、GPU 與電池的總量",
         "alwaysBadge": "一律記錄",
@@ -349,16 +353,20 @@
         "cpuExtraDesc": "核心時間、速度、封裝功耗",
         "sensors": "感應器",
         "sensorsDesc": "CPU 溫度、核心電壓、風扇轉速與各裝置的溫度",
+        "sensorsDesc@mac": "CPU 溫度、風扇轉速與各裝置的溫度",
         "memoryDetail": "記憶體細分",
         "memoryDetailDesc": "已認可、快取、壓縮、分頁與非分頁集區",
+        "memoryDetailDesc@mac": "已認可、快取與壓縮",
         "counts": "系統計數",
         "countsDesc": "處理程序數、執行緒數、控制代碼數",
+        "countsDesc@mac": "處理程序數、執行緒數",
         "disks": "每個磁碟",
         "disksDesc": "讀寫速率、使用時間、平均回應時間",
         "nics": "每個網路介面卡",
         "nicsDesc": "接收與傳送速率",
         "gpus": "每個 GPU",
         "gpusDesc": "使用率、專用 GPU 記憶體、功耗",
+        "gpusDesc@mac": "使用率、功耗",
         "batteryDetail": "電池細分",
         "batteryDetailDesc": "電壓與溫度",
         "processDisk": "處理程序：磁碟讀寫",
@@ -366,7 +374,9 @@
         "processNetwork": "處理程序：網路",
         "processNetworkDesc": "每個記錄的處理程序的傳送與接收速率",
         "processGpu": "處理程序：GPU 記憶體與計數",
+        "processGpu@mac": "處理程序：執行緒數",
         "processGpuDesc": "專用 GPU 記憶體、執行緒數、控制代碼數",
+        "processGpuDesc@mac": "每個記錄的處理程序的執行緒數",
         "processes": "每幀記錄的處理程序",
         "processesDesc": "處理程序越多，區間排行越完整，記錄也越大",
         "processes20": "約 20 個（預設）",
@@ -455,7 +465,9 @@
       "notSeen": "尚未偵測到該程式。",
       "applied": "已套用於 {count} 個處理程序",
       "denied": "{count} 個權限不足，可啟用特殊權限服務；受保護的處理程序仍可能受限",
+      "denied@mac": "{count} 個權限不足",
       "failed": "{count} 個未能套用，請檢查特殊權限服務狀態後重新儲存規則",
+      "failed@mac": "{count} 個未能套用",
       "separator": "，",
       "sentence": "{parts}。"
     }
@@ -682,6 +694,7 @@
   "leaks": {
     "title": "資源洩漏提示",
     "desc": "在處理程序頁標出可能洩漏控制代碼或處理程序的程式。",
+    "desc@mac": "在處理程序頁標出可能洩漏處理程序的程式。",
     "restore": "還原 {count} 個已忽略的程式"
   },
   "ai": {
@@ -746,6 +759,7 @@
     "title": "設定檔",
     "desc": "將設定與介面偏好匯出為檔案，可在其他電腦或重新安裝後匯入。匯入後 Argus 將重新啟動。",
     "excluded": "不包含歷程記錄、登入啟動、系統管理員執行、核心感測器、AI 存取、歷程記錄資料夾、硬體加速與顯示卡選擇，以及視窗與桌面監控在螢幕上的位置。",
+    "excluded@mac": "不包含歷程記錄、登入啟動、歷程記錄資料夾，以及視窗在螢幕上的位置。",
     "export": "匯出…",
     "import": "匯入…",
     "filter": "Argus 設定",

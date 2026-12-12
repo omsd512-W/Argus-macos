@@ -142,6 +142,7 @@
       "shiftWheel": "Maj + molette",
       "shiftWheelText": "Faire défiler la plage et suspendre la mise à jour",
       "ctrlClick": "Ctrl + clic",
+      "ctrlClick@mac": "⌘ + clic",
       "shiftClick": "Maj + clic",
       "double": "Double-clic sur le graphique",
       "doubleText": "Afficher toute la plage",
@@ -317,11 +318,13 @@
     "intervalDesc": "Des intervalles plus courts donnent des graphiques plus fins mais font que Argus lui-même utilise plus de ressources.",
     "minimized": {
       "title": "Actualisation lorsque la fenêtre est réduite",
-      "desc": "Un intervalle plus long réduit la consommation en arrière-plan, mais peut retarder l’application des règles aux nouveaux programmes d’un intervalle au maximum. Au-delà de 5 secondes, l’historique est aussi enregistré moins souvent. Tant que le moniteur de bureau ou de barre des tâches est affiché, l’échantillonnage suit la fréquence d’actualisation."
+      "desc": "Un intervalle plus long réduit la consommation en arrière-plan, mais peut retarder l’application des règles aux nouveaux programmes d’un intervalle au maximum. Au-delà de 5 secondes, l’historique est aussi enregistré moins souvent. Tant que le moniteur de bureau ou de barre des tâches est affiché, l’échantillonnage suit la fréquence d’actualisation.",
+      "desc@mac": "Un intervalle plus long réduit la consommation en arrière-plan, mais peut retarder l’application des règles aux nouveaux programmes d’un intervalle au maximum. Au-delà de 5 secondes, l’historique est aussi enregistré moins souvent."
     },
     "tray": {
       "title": "Actualisation dans la zone de notification",
-      "desc": "Un intervalle plus long réduit la consommation en arrière-plan, mais peut retarder l’application des règles aux nouveaux programmes d’un intervalle au maximum. Au-delà de 5 secondes, l’historique est aussi enregistré moins souvent. Tant que le moniteur de bureau ou de barre des tâches est affiché, l’échantillonnage suit la fréquence d’actualisation."
+      "desc": "Un intervalle plus long réduit la consommation en arrière-plan, mais peut retarder l’application des règles aux nouveaux programmes d’un intervalle au maximum. Au-delà de 5 secondes, l’historique est aussi enregistré moins souvent. Tant que le moniteur de bureau ou de barre des tâches est affiché, l’échantillonnage suit la fréquence d’actualisation.",
+      "desc@mac": "Un intervalle plus long réduit la consommation en arrière-plan, mais peut retarder l’application des règles aux nouveaux programmes d’un intervalle au maximum. Au-delà de 5 secondes, l’historique est aussi enregistré moins souvent."
     },
     "background": {
       "error": "Impossible d’enregistrer le taux de rafraîchissement : {error}"
@@ -364,6 +367,7 @@
       "record": {
         "title": "Éléments enregistrés",
         "desc": "Les mesures qui nécessitent le service privilégié sont enregistrées dès qu’il est disponible.",
+        "desc@mac": "Choisissez les mesures à enregistrer.",
         "always": "Mesures du système",
         "alwaysDesc": "Totaux du CPU, de la mémoire, des disques, du réseau, du GPU et de la batterie",
         "alwaysBadge": "Toujours enregistré",
@@ -371,16 +375,20 @@
         "cpuExtraDesc": "Temps noyau, vitesse, puissance du boîtier",
         "sensors": "Capteurs",
         "sensorsDesc": "Température du CPU, tension des cœurs, vitesse des ventilateurs et températures des périphériques",
+        "sensorsDesc@mac": "Température du CPU, vitesse des ventilateurs et températures des périphériques",
         "memoryDetail": "Détail de la mémoire",
         "memoryDetailDesc": "Validée, en cache, compressée, réserve paginée et non paginée",
+        "memoryDetailDesc@mac": "Validée, en cache et compressée",
         "counts": "Compteurs système",
         "countsDesc": "Processus, threads, handles",
+        "countsDesc@mac": "Processus, threads",
         "disks": "Chaque disque",
         "disksDesc": "Débit de lecture et d’écriture, temps d’activité, temps de réponse moyen",
         "nics": "Chaque carte réseau",
         "nicsDesc": "Débit de réception et d’envoi",
         "gpus": "Chaque GPU",
         "gpusDesc": "Utilisation, mémoire GPU dédiée, puissance",
+        "gpusDesc@mac": "Utilisation, puissance",
         "batteryDetail": "Détail de la batterie",
         "batteryDetailDesc": "Tension et température",
         "processDisk": "Processus : disque",
@@ -388,7 +396,9 @@
         "processNetwork": "Processus : réseau",
         "processNetworkDesc": "Débit d’envoi et de réception de chaque processus enregistré",
         "processGpu": "Processus : mémoire GPU et compteurs",
+        "processGpu@mac": "Processus : threads",
         "processGpuDesc": "Mémoire GPU dédiée, threads, handles",
+        "processGpuDesc@mac": "Nombre de threads de chaque processus enregistré",
         "processes": "Processus par image",
         "processesDesc": "Plus de processus rendent les classements par plage plus complets et l’enregistrement plus volumineux",
         "processes20": "Environ 20 (par défaut)",
@@ -501,10 +511,20 @@
         "many": "Accès refusé pour {count} processus. Activez le service privilégié ; les processus protégés peuvent rester inaccessibles",
         "other": "Accès refusé pour {count} processus. Activez le service privilégié ; les processus protégés peuvent rester inaccessibles"
       },
+      "denied@mac": {
+        "one": "Accès refusé pour {count} processus",
+        "many": "Accès refusé pour {count} processus",
+        "other": "Accès refusé pour {count} processus"
+      },
       "failed": {
         "one": "Impossible d’appliquer la règle à {count} processus. Vérifiez le service privilégié, puis enregistrez à nouveau les règles",
         "many": "Impossible d’appliquer la règle à {count} processus. Vérifiez le service privilégié, puis enregistrez à nouveau les règles",
         "other": "Impossible d’appliquer la règle à {count} processus. Vérifiez le service privilégié, puis enregistrez à nouveau les règles"
+      },
+      "failed@mac": {
+        "one": "Impossible d’appliquer la règle à {count} processus",
+        "many": "Impossible d’appliquer la règle à {count} processus",
+        "other": "Impossible d’appliquer la règle à {count} processus"
       },
       "separator": ". ",
       "sentence": "{parts}."
@@ -710,6 +730,7 @@
   "leaks": {
     "title": "Alertes de fuites de ressources",
     "desc": "Signale sur la page Processus les programmes qui semblent perdre des handles ou des processus.",
+    "desc@mac": "Signale sur la page Processus les programmes qui semblent perdre des processus.",
     "restore": {
       "one": "Rétablir {count} programme ignoré",
       "many": "Rétablir {count} programmes ignorés",
@@ -778,6 +799,7 @@
     "title": "Fichier de configuration",
     "desc": "Exporte les paramètres et les préférences de l’interface dans un fichier afin de les importer sur un autre ordinateur ou après une réinstallation. Argus redémarre après l’importation.",
     "excluded": "N’inclut pas l’historique enregistré, le démarrage à l’ouverture de session, l’exécution en tant qu’administrateur, les capteurs du noyau, l’accès IA, le dossier de l’historique, l’accélération matérielle et le choix de la carte graphique, ni la position à l’écran de la fenêtre et du moniteur de bureau.",
+    "excluded@mac": "N’inclut pas l’historique enregistré, le démarrage à l’ouverture de session, le dossier de l’historique, ni la position de la fenêtre à l’écran.",
     "export": "Exporter…",
     "import": "Importer…",
     "filter": "Configuration Argus",

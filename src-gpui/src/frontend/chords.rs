@@ -17,6 +17,12 @@ pub(super) fn foreign(m: &Modifiers) -> bool {
     if MAC { m.control } else { m.platform }
 }
 
+/// Whether the key removes the selection: macOS's keyboards have no Delete key
+/// of their own, and its programs take Command with the one that is there.
+pub(super) fn removes(key: &str, m: &Modifiers) -> bool {
+    key == "delete" || (MAC && key == "backspace" && m.platform)
+}
+
 /// A shortcut as the menus and the search box write it: the order and the
 /// symbols of macOS's menus there, `shortcut` itself elsewhere.
 pub(super) fn written(shortcut: &'static str) -> &'static str {
@@ -35,7 +41,10 @@ pub(super) fn written(shortcut: &'static str) -> &'static str {
 /// The keys of a shortcut, as the settings page draws them one by one.
 pub(super) fn keys(shortcut: &str) -> String {
     if MAC {
-        shortcut.replace("Ctrl", "⌘").replace("Alt", "⌥")
+        shortcut
+            .replace("Ctrl", "⌘")
+            .replace("Alt", "⌥")
+            .replace("Delete", "⌘+⌫")
     } else {
         shortcut.to_owned()
     }
@@ -66,5 +75,17 @@ mod tests {
             assert_eq!(keys(shortcut).contains("Ctrl"), !MAC);
         }
         assert_eq!(written("Enter"), "Enter");
+        assert_eq!(keys("Delete"), if MAC { "⌘+⌫" } else { "Delete" });
+    }
+
+    #[test]
+    fn the_key_that_removes_is_the_platforms_own() {
+        let command = Modifiers {
+            platform: true,
+            ..Default::default()
+        };
+        assert!(removes("delete", &Modifiers::default()));
+        assert_eq!(removes("backspace", &command), MAC);
+        assert!(!removes("backspace", &Modifiers::default()));
     }
 }

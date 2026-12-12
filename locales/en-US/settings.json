@@ -142,6 +142,7 @@
       "shiftWheel": "Shift + wheel",
       "shiftWheelText": "Pan the time range and pause updates",
       "ctrlClick": "Ctrl + click",
+      "ctrlClick@mac": "⌘ + click",
       "shiftClick": "Shift + click",
       "double": "Double-click the chart",
       "doubleText": "Show the whole range",
@@ -317,11 +318,13 @@
     "intervalDesc": "Shorter intervals give finer charts but make Argus itself use more resources.",
     "minimized": {
       "title": "Refresh rate while minimized",
-      "desc": "Longer intervals cost less in the background, but rules can take up to one interval to apply to newly started programs, and above 5 seconds history is recorded more sparsely. While the desktop or taskbar monitor is shown, sampling follows the refresh rate."
+      "desc": "Longer intervals cost less in the background, but rules can take up to one interval to apply to newly started programs, and above 5 seconds history is recorded more sparsely. While the desktop or taskbar monitor is shown, sampling follows the refresh rate.",
+      "desc@mac": "Longer intervals cost less in the background, but rules can take up to one interval to apply to newly started programs, and above 5 seconds history is recorded more sparsely."
     },
     "tray": {
       "title": "Refresh rate in the tray",
-      "desc": "Longer intervals cost less in the background, but rules can take up to one interval to apply to newly started programs, and above 5 seconds history is recorded more sparsely. While the desktop or taskbar monitor is shown, sampling follows the refresh rate."
+      "desc": "Longer intervals cost less in the background, but rules can take up to one interval to apply to newly started programs, and above 5 seconds history is recorded more sparsely. While the desktop or taskbar monitor is shown, sampling follows the refresh rate.",
+      "desc@mac": "Longer intervals cost less in the background, but rules can take up to one interval to apply to newly started programs, and above 5 seconds history is recorded more sparsely."
     },
     "background": {
       "error": "Couldn't save the refresh rate: {error}"
@@ -364,6 +367,7 @@
       "record": {
         "title": "What to record",
         "desc": "Readings that need the privileged service are recorded once it is available.",
+        "desc@mac": "Choose which readings are recorded.",
         "always": "System readings",
         "alwaysDesc": "Totals of CPU, memory, disks, network, GPU and battery",
         "alwaysBadge": "Always recorded",
@@ -371,16 +375,20 @@
         "cpuExtraDesc": "Kernel time, speed, package power",
         "sensors": "Sensors",
         "sensorsDesc": "CPU temperature, core voltage, fan speeds and device temperatures",
+        "sensorsDesc@mac": "CPU temperature, fan speeds and device temperatures",
         "memoryDetail": "Memory details",
         "memoryDetailDesc": "Committed, cached, compressed, paged and non-paged pool",
+        "memoryDetailDesc@mac": "Committed, cached and compressed",
         "counts": "System counts",
         "countsDesc": "Processes, threads, handles",
+        "countsDesc@mac": "Processes, threads",
         "disks": "Each disk",
         "disksDesc": "Read and write rates, active time, average response time",
         "nics": "Each network adapter",
         "nicsDesc": "Receive and send rates",
         "gpus": "Each GPU",
         "gpusDesc": "Utilization, dedicated GPU memory, power",
+        "gpusDesc@mac": "Utilization, power",
         "batteryDetail": "Battery details",
         "batteryDetailDesc": "Voltage and temperature",
         "processDisk": "Processes: disk",
@@ -388,7 +396,9 @@
         "processNetwork": "Processes: network",
         "processNetworkDesc": "Send and receive rates of each recorded process",
         "processGpu": "Processes: GPU memory and counts",
+        "processGpu@mac": "Processes: threads",
         "processGpuDesc": "Dedicated GPU memory, threads, handles",
+        "processGpuDesc@mac": "Thread count of each recorded process",
         "processes": "Processes per frame",
         "processesDesc": "More processes make range rankings more complete and records larger",
         "processes20": "About 20 (default)",
@@ -495,9 +505,17 @@
         "one": "Access denied for {count} process; enable the privileged service, though protected processes may still be restricted",
         "other": "Access denied for {count} processes; enable the privileged service, though protected processes may still be restricted"
       },
+      "denied@mac": {
+        "one": "Access denied for {count} process",
+        "other": "Access denied for {count} processes"
+      },
       "failed": {
         "one": "Couldn't apply to {count} process; check the privileged service status, then save the rules again",
         "other": "Couldn't apply to {count} processes; check the privileged service status, then save the rules again"
+      },
+      "failed@mac": {
+        "one": "Couldn't apply to {count} process",
+        "other": "Couldn't apply to {count} processes"
       },
       "separator": ". ",
       "sentence": "{parts}."
@@ -703,6 +721,7 @@
   "leaks": {
     "title": "Resource leak alerts",
     "desc": "Marks programs on the Processes page that appear to leak handles or processes.",
+    "desc@mac": "Marks programs on the Processes page that appear to leak processes.",
     "restore": {
       "one": "Restore {count} ignored program",
       "other": "Restore {count} ignored programs"
@@ -770,6 +789,7 @@
     "title": "Configuration file",
     "desc": "Export settings and interface preferences to a file to import on another computer or after reinstalling. Argus restarts after importing.",
     "excluded": "Excludes recorded history, startup at sign-in, running as administrator, kernel sensors, AI access, the history folder, hardware acceleration and graphics adapter selection, and the on-screen positions of the window and desktop monitor.",
+    "excluded@mac": "Excludes recorded history, startup at sign-in, the history folder, and the on-screen position of the window.",
     "export": "Export…",
     "import": "Import…",
     "filter": "Argus configuration",

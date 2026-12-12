@@ -35,8 +35,8 @@ const MERGED: f64 = 0.13;
 /// Whether a group of readings is recorded.
 type Recorded = fn(&RecordGroups) -> bool;
 /// What can be left out, in the order shown: whether it is read through the
-/// privileged service when Argus runs with standard rights, and whether it
-/// is recorded.
+/// privileged service when Argus runs with standard rights (on Windows, the
+/// only system with one), and whether it is recorded.
 const GROUPS: [(&str, bool, Recorded); 11] = [
     ("cpuExtra", false, |record| record.cpu_extra),
     ("sensors", true, |record| record.sensors),
@@ -266,7 +266,7 @@ impl Desktop {
             ));
         for (key, service, recorded) in GROUPS {
             let on = recorded(&settings.history_record);
-            let badge = service.then(|| {
+            let badge = (service && !theme::mac()).then(|| {
                 if ready {
                     self.history_badge(
                         Some(("ShieldCheckIcon", p.muted)),

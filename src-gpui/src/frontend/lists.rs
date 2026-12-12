@@ -929,7 +929,10 @@ mod tests {
             list_rows(&spec, ListSource::Connections(&source), &owners).len(),
             5
         );
-        spec.visibility = Some(crate::frontend::visibility::Rules::default());
+        spec.visibility = Some(crate::frontend::visibility::Rules {
+            keep: ["cmd.exe".to_owned()].into(),
+            ..Default::default()
+        });
         let rows = list_rows(&spec, ListSource::Connections(&source), &owners);
         assert_eq!(
             rows.iter()

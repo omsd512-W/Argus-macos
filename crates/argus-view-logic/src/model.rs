@@ -1249,7 +1249,10 @@ mod tests {
             json!({"pid":40,"ppid":0,"createTime":1,"name":"svchost.exe","windowsProcess":false,"cpu":1}),
         ]);
         let snap = snap_of(processes.clone());
-        let rules = crate::visibility::Rules::default();
+        let rules = crate::visibility::Rules {
+            keep: ["cmd.exe".to_owned()].into(),
+            ..Default::default()
+        };
         let empty = HashSet::new();
         let hosted = HashMap::new();
         for mode in ProcessView::ALL {

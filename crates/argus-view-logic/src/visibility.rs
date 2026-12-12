@@ -21,20 +21,25 @@ pub struct Rules {
     pub keep: BTreeSet<String>,
     pub hide: BTreeSet<String>,
 }
+/// What is part of the system, yet used like a program of one's own. On macOS
+/// neither the Finder nor the shells count as the system's
+/// (`mac/processes.rs`).
+#[cfg(not(target_os = "macos"))]
+const KEPT: [&str; 6] = [
+    "explorer.exe",
+    "cmd.exe",
+    "conhost.exe",
+    "openconsole.exe",
+    "powershell.exe",
+    "pwsh.exe",
+];
+#[cfg(target_os = "macos")]
+const KEPT: [&str; 0] = [];
+
 impl Default for Rules {
     fn default() -> Self {
         Self {
-            keep: [
-                "explorer.exe",
-                "cmd.exe",
-                "conhost.exe",
-                "openconsole.exe",
-                "powershell.exe",
-                "pwsh.exe",
-            ]
-            .into_iter()
-            .map(str::to_owned)
-            .collect(),
+            keep: KEPT.into_iter().map(str::to_owned).collect(),
             hide: BTreeSet::new(),
         }
     }
@@ -89,6 +94,15 @@ pub fn normalize(value: &str) -> Result<BTreeSet<String>, ()> {
 #[cfg(test)]
 mod tests {
     use super::{Rules, normalize};
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn no_windows_program_is_named_in_the_rules_on_macos() {
+        let rules = Rules::default();
+        assert!(rules.keep.is_empty());
+        assert!(rules.hides("launchd", true));
+        assert!(!rules.hides("Safari", false));
+    }
+    #[cfg(not(target_os = "macos"))]
     #[test]
     fn windows_components_hide_but_interactive_tools_and_other_publishers_remain() {
         let rules = Rules::default();

@@ -142,6 +142,7 @@
       "shiftWheel": "Mayús + rueda",
       "shiftWheelText": "Desplazar el intervalo y pausar la actualización",
       "ctrlClick": "Ctrl + clic",
+      "ctrlClick@mac": "⌘ + clic",
       "shiftClick": "Mayús + clic",
       "double": "Doble clic en el gráfico",
       "doubleText": "Mostrar todo el intervalo",
@@ -317,11 +318,13 @@
     "intervalDesc": "Los intervalos más cortos proporcionan gráficos más finos pero hacen que el propio Argus utilice más recursos.",
     "minimized": {
       "title": "Actualización al minimizar",
-      "desc": "Un intervalo mayor reduce el consumo en segundo plano, pero puede retrasar hasta un intervalo la aplicación de reglas a programas nuevos. Si supera los 5 segundos, los registros del historial quedan más espaciados. Mientras se muestra el monitor de escritorio o el de la barra de tareas, el muestreo sigue la frecuencia de actualización."
+      "desc": "Un intervalo mayor reduce el consumo en segundo plano, pero puede retrasar hasta un intervalo la aplicación de reglas a programas nuevos. Si supera los 5 segundos, los registros del historial quedan más espaciados. Mientras se muestra el monitor de escritorio o el de la barra de tareas, el muestreo sigue la frecuencia de actualización.",
+      "desc@mac": "Un intervalo mayor reduce el consumo en segundo plano, pero puede retrasar hasta un intervalo la aplicación de reglas a programas nuevos. Si supera los 5 segundos, los registros del historial quedan más espaciados."
     },
     "tray": {
       "title": "Actualización en la bandeja",
-      "desc": "Un intervalo mayor reduce el consumo en segundo plano, pero puede retrasar hasta un intervalo la aplicación de reglas a programas nuevos. Si supera los 5 segundos, los registros del historial quedan más espaciados. Mientras se muestra el monitor de escritorio o el de la barra de tareas, el muestreo sigue la frecuencia de actualización."
+      "desc": "Un intervalo mayor reduce el consumo en segundo plano, pero puede retrasar hasta un intervalo la aplicación de reglas a programas nuevos. Si supera los 5 segundos, los registros del historial quedan más espaciados. Mientras se muestra el monitor de escritorio o el de la barra de tareas, el muestreo sigue la frecuencia de actualización.",
+      "desc@mac": "Un intervalo mayor reduce el consumo en segundo plano, pero puede retrasar hasta un intervalo la aplicación de reglas a programas nuevos. Si supera los 5 segundos, los registros del historial quedan más espaciados."
     },
     "background": {
       "error": "No se pudo guardar la frecuencia de actualización: {error}"
@@ -364,6 +367,7 @@
       "record": {
         "title": "Qué registrar",
         "desc": "Las lecturas que requieren el servicio privilegiado se registran cuando está disponible.",
+        "desc@mac": "Elija qué lecturas se registran.",
         "always": "Lecturas del sistema",
         "alwaysDesc": "Totales de CPU, memoria, discos, red, GPU y batería",
         "alwaysBadge": "Siempre se registra",
@@ -371,16 +375,20 @@
         "cpuExtraDesc": "Tiempo de kernel, velocidad, potencia del paquete",
         "sensors": "Sensores",
         "sensorsDesc": "Temperatura de la CPU, voltaje de los núcleos, velocidad de los ventiladores y temperaturas de los dispositivos",
+        "sensorsDesc@mac": "Temperatura de la CPU, velocidad de los ventiladores y temperaturas de los dispositivos",
         "memoryDetail": "Detalle de memoria",
         "memoryDetailDesc": "Confirmada, en caché, comprimida, grupo paginado y no paginado",
+        "memoryDetailDesc@mac": "Confirmada, en caché y comprimida",
         "counts": "Recuentos del sistema",
         "countsDesc": "Procesos, subprocesos, identificadores",
+        "countsDesc@mac": "Procesos, subprocesos",
         "disks": "Cada disco",
         "disksDesc": "Velocidad de lectura y escritura, tiempo activo, tiempo medio de respuesta",
         "nics": "Cada adaptador de red",
         "nicsDesc": "Velocidad de recepción y envío",
         "gpus": "Cada GPU",
         "gpusDesc": "Uso, memoria de GPU dedicada, potencia",
+        "gpusDesc@mac": "Uso, potencia",
         "batteryDetail": "Detalle de batería",
         "batteryDetailDesc": "Voltaje y temperatura",
         "processDisk": "Procesos: disco",
@@ -388,7 +396,9 @@
         "processNetwork": "Procesos: red",
         "processNetworkDesc": "Velocidad de envío y recepción de cada proceso registrado",
         "processGpu": "Procesos: memoria de GPU y recuentos",
+        "processGpu@mac": "Procesos: subprocesos",
         "processGpuDesc": "Memoria de GPU dedicada, subprocesos, identificadores",
+        "processGpuDesc@mac": "Número de subprocesos de cada proceso registrado",
         "processes": "Procesos por fotograma",
         "processesDesc": "Más procesos completan las clasificaciones por intervalo y agrandan el registro",
         "processes20": "Unos 20 (predeterminado)",
@@ -501,10 +511,20 @@
         "many": "Acceso denegado a {count} procesos. Active el servicio privilegiado; los procesos protegidos pueden seguir restringidos",
         "other": "Acceso denegado a {count} procesos. Active el servicio privilegiado; los procesos protegidos pueden seguir restringidos"
       },
+      "denied@mac": {
+        "one": "Acceso denegado a {count} proceso",
+        "many": "Acceso denegado a {count} procesos",
+        "other": "Acceso denegado a {count} procesos"
+      },
       "failed": {
         "one": "No se pudo aplicar a {count} proceso. Compruebe el servicio privilegiado y vuelva a guardar las reglas",
         "many": "No se pudo aplicar a {count} procesos. Compruebe el servicio privilegiado y vuelva a guardar las reglas",
         "other": "No se pudo aplicar a {count} procesos. Compruebe el servicio privilegiado y vuelva a guardar las reglas"
+      },
+      "failed@mac": {
+        "one": "No se pudo aplicar a {count} proceso",
+        "many": "No se pudo aplicar a {count} procesos",
+        "other": "No se pudo aplicar a {count} procesos"
       },
       "separator": ". ",
       "sentence": "{parts}."
@@ -710,6 +730,7 @@
   "leaks": {
     "title": "Avisos de fugas de recursos",
     "desc": "Marca en la página Procesos los programas que parecen tener fugas de identificadores o de procesos.",
+    "desc@mac": "Marca en la página Procesos los programas que parecen tener fugas de procesos.",
     "restore": {
       "one": "Restablecer {count} programa omitido",
       "many": "Restablecer {count} programas omitidos",
@@ -778,6 +799,7 @@
     "title": "Archivo de configuración",
     "desc": "Exporta los ajustes y las preferencias de la interfaz a un archivo para importarlos en otro equipo o tras reinstalar. Argus se reiniciará después de importar.",
     "excluded": "No incluye el historial grabado, el inicio al iniciar sesión, la ejecución como administrador, los sensores del núcleo, el acceso de IA, la carpeta del historial, la aceleración por hardware y la selección de tarjeta gráfica, ni la posición en pantalla de la ventana y del monitor de escritorio.",
+    "excluded@mac": "No incluye el historial grabado, el inicio al iniciar sesión, la carpeta del historial ni la posición de la ventana en pantalla.",
     "export": "Exportar…",
     "import": "Importar…",
     "filter": "Configuración de Argus",

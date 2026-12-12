@@ -1760,6 +1760,10 @@ impl Desktop {
             ),
         ]
         .into_iter()
+        // macOS has neither.
+        .filter(|(key, _)| {
+            !theme::mac() || !matches!(*key, "shell.status.handles" | "shell.status.pagedPool")
+        })
         .enumerate()
         {
             figures = figures.child(

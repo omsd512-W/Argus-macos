@@ -142,6 +142,7 @@
       "shiftWheel": "Shift + tekerlek",
       "shiftWheelText": "Zaman aralığını kaydır ve güncellemeleri duraklat",
       "ctrlClick": "Ctrl + tıklama",
+      "ctrlClick@mac": "⌘ + tıklama",
       "shiftClick": "Shift + tıklama",
       "double": "Grafiğe çift tıklama",
       "doubleText": "Aralığın tamamını göster",
@@ -317,11 +318,13 @@
     "intervalDesc": "Kısa aralıklar daha ayrıntılı grafikler verir ancak Argus'un kendisinin daha fazla kaynak kullanmasına neden olur.",
     "minimized": {
       "title": "Simge durumundayken yenileme hızı",
-      "desc": "Uzun aralıklar arka planda daha az maliyetlidir; ancak kuralların yeni başlatılan programlara uygulanması bir aralık kadar sürebilir ve 5 saniyenin üzerinde geçmiş daha seyrek kaydedilir. Masaüstü veya görev çubuğu izleyicisi gösterilirken örnekleme yenileme hızını izler."
+      "desc": "Uzun aralıklar arka planda daha az maliyetlidir; ancak kuralların yeni başlatılan programlara uygulanması bir aralık kadar sürebilir ve 5 saniyenin üzerinde geçmiş daha seyrek kaydedilir. Masaüstü veya görev çubuğu izleyicisi gösterilirken örnekleme yenileme hızını izler.",
+      "desc@mac": "Uzun aralıklar arka planda daha az maliyetlidir; ancak kuralların yeni başlatılan programlara uygulanması bir aralık kadar sürebilir ve 5 saniyenin üzerinde geçmiş daha seyrek kaydedilir."
     },
     "tray": {
       "title": "Sistem tepsisindeyken yenileme hızı",
-      "desc": "Uzun aralıklar arka planda daha az maliyetlidir; ancak kuralların yeni başlatılan programlara uygulanması bir aralık kadar sürebilir ve 5 saniyenin üzerinde geçmiş daha seyrek kaydedilir. Masaüstü veya görev çubuğu izleyicisi gösterilirken örnekleme yenileme hızını izler."
+      "desc": "Uzun aralıklar arka planda daha az maliyetlidir; ancak kuralların yeni başlatılan programlara uygulanması bir aralık kadar sürebilir ve 5 saniyenin üzerinde geçmiş daha seyrek kaydedilir. Masaüstü veya görev çubuğu izleyicisi gösterilirken örnekleme yenileme hızını izler.",
+      "desc@mac": "Uzun aralıklar arka planda daha az maliyetlidir; ancak kuralların yeni başlatılan programlara uygulanması bir aralık kadar sürebilir ve 5 saniyenin üzerinde geçmiş daha seyrek kaydedilir."
     },
     "background": {
       "error": "Yenileme hızı kaydedilemedi: {error}"
@@ -364,6 +367,7 @@
       "record": {
         "title": "Neler kaydedilsin",
         "desc": "Ayrıcalıklı hizmet gerektiren değerler, hizmet kullanılabilir olduğunda kaydedilir.",
+        "desc@mac": "Kaydedilecek değerleri seçin.",
         "always": "Sistem değerleri",
         "alwaysDesc": "CPU, bellek, diskler, ağ, GPU ve pil toplamları",
         "alwaysBadge": "Her zaman kaydedilir",
@@ -371,16 +375,20 @@
         "cpuExtraDesc": "Çekirdek süresi, hız, paket gücü",
         "sensors": "Sensörler",
         "sensorsDesc": "CPU sıcaklığı, çekirdek voltajı, fan hızları ve cihaz sıcaklıkları",
+        "sensorsDesc@mac": "CPU sıcaklığı, fan hızları ve cihaz sıcaklıkları",
         "memoryDetail": "Bellek ayrıntıları",
         "memoryDetailDesc": "Kaydedilen, önbellekteki, sıkıştırılmış, disk belleğine alınan ve alınmayan havuz",
+        "memoryDetailDesc@mac": "Kaydedilen, önbellekteki ve sıkıştırılmış",
         "counts": "Sistem sayıları",
         "countsDesc": "İşlemler, iş parçacıkları, tanıtıcılar",
+        "countsDesc@mac": "İşlemler, iş parçacıkları",
         "disks": "Her disk",
         "disksDesc": "Okuma ve yazma hızları, etkin süre, ortalama yanıt süresi",
         "nics": "Her ağ bağdaştırıcısı",
         "nicsDesc": "Alma ve gönderme hızları",
         "gpus": "Her GPU",
         "gpusDesc": "Kullanım, ayrılmış GPU belleği, güç",
+        "gpusDesc@mac": "Kullanım, güç",
         "batteryDetail": "Pil ayrıntıları",
         "batteryDetailDesc": "Voltaj ve sıcaklık",
         "processDisk": "İşlemler: disk",
@@ -388,7 +396,9 @@
         "processNetwork": "İşlemler: ağ",
         "processNetworkDesc": "Kaydedilen her işlemin gönderme ve alma hızları",
         "processGpu": "İşlemler: GPU belleği ve sayılar",
+        "processGpu@mac": "İşlemler: iş parçacıkları",
         "processGpuDesc": "Ayrılmış GPU belleği, iş parçacıkları, tanıtıcılar",
+        "processGpuDesc@mac": "Kaydedilen her işlemin iş parçacığı sayısı",
         "processes": "Kare başına işlem sayısı",
         "processesDesc": "Daha fazla işlem, aralık sıralamalarını daha eksiksiz, kayıtları ise daha büyük yapar",
         "processes20": "Yaklaşık 20 (varsayılan)",
@@ -495,9 +505,17 @@
         "one": "{count} işlem için erişim reddedildi; ayrıcalıklı hizmeti etkinleştirin, ancak korumalı işlemler yine de kısıtlı olabilir",
         "other": "{count} işlem için erişim reddedildi; ayrıcalıklı hizmeti etkinleştirin, ancak korumalı işlemler yine de kısıtlı olabilir"
       },
+      "denied@mac": {
+        "one": "{count} işlem için erişim reddedildi",
+        "other": "{count} işlem için erişim reddedildi"
+      },
       "failed": {
         "one": "{count} işleme uygulanamadı; ayrıcalıklı hizmetin durumunu denetleyin, ardından kuralları yeniden kaydedin",
         "other": "{count} işleme uygulanamadı; ayrıcalıklı hizmetin durumunu denetleyin, ardından kuralları yeniden kaydedin"
+      },
+      "failed@mac": {
+        "one": "{count} işleme uygulanamadı",
+        "other": "{count} işleme uygulanamadı"
       },
       "separator": ". ",
       "sentence": "{parts}."
@@ -703,6 +721,7 @@
   "leaks": {
     "title": "Kaynak sızıntısı uyarıları",
     "desc": "İşlemler sayfasında tanıtıcı veya işlem sızdırıyor gibi görünen programları işaretler.",
+    "desc@mac": "İşlemler sayfasında işlem sızdırıyor gibi görünen programları işaretler.",
     "restore": {
       "one": "Yok sayılan {count} programı geri yükle",
       "other": "Yok sayılan {count} programı geri yükle"
@@ -770,6 +789,7 @@
     "title": "Yapılandırma dosyası",
     "desc": "Başka bir bilgisayarda veya yeniden kurulum sonrasında içe aktarmak üzere ayarları ve arayüz tercihlerini bir dosyaya dışa aktarır. İçe aktarma sonrasında Argus yeniden başlatılır.",
     "excluded": "Kaydedilen geçmiş, oturum açıldığında başlatma, yönetici olarak çalıştırma, çekirdek sensörleri, yapay zekâ erişimi, geçmiş klasörü, donanım hızlandırma ve ekran kartı seçimi ile pencere ve masaüstü izleyicisinin ekrandaki konumları dahil edilmez.",
+    "excluded@mac": "Kaydedilen geçmiş, oturum açıldığında başlatma, geçmiş klasörü ve pencerenin ekrandaki konumu dahil edilmez.",
     "export": "Dışa aktar…",
     "import": "İçe aktar…",
     "filter": "Argus yapılandırması",
