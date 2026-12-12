@@ -59,8 +59,10 @@ impl Paths {
                 return std::env::var_os(name);
             }
             let folder = match name {
-                "APPDATA" => "Library/Application Support",
-                "LOCALAPPDATA" => "Library/Caches",
+                // Not `Library/Caches`: the system empties that when the disk
+                // fills up, and the recorded history is here.
+                "APPDATA" | "LOCALAPPDATA" => "Library/Application Support",
+                "LOGS" => "Library/Logs",
                 _ => return None,
             };
             std::env::var_os("HOME").map(|home| PathBuf::from(home).join(folder).into())
@@ -92,6 +94,9 @@ impl Paths {
         self.directory("LOCALAPPDATA")
     }
     pub fn app_log_dir(&self) -> Result<PathBuf> {
+        if cfg!(target_os = "macos") {
+            return self.directory("LOGS");
+        }
         Ok(self.app_local_data_dir()?.join("logs"))
     }
 }
