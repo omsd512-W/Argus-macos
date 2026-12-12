@@ -327,11 +327,16 @@ pub fn pick_path(_app: &Host, folder: bool, task: Option<bool>) -> Option<String
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::app_command::{AppCommand, AppReply, HostActionError};
+    #[cfg(windows)]
+    use crate::AppState;
+    #[cfg(windows)]
+    use crate::app_command::HostActionError;
+    use crate::app_command::{AppCommand, AppReply};
     use crate::native_runtime::Host;
     use crate::settings::SettingsView;
-    use crate::{AppState, updater};
+    use crate::updater;
     use argus_core::history as core_history;
+    #[cfg(windows)]
     use std::time::Duration;
 
     fn unwrap_series(reply: AppReply) -> core_history::HistorySeries {
@@ -503,6 +508,8 @@ mod tests {
         std::fs::remove_dir_all(dir).unwrap();
     }
 
+    // Process observation, which the steps start and stop, is Windows only.
+    #[cfg(windows)]
     #[test]
     fn history_settings_move_clear_and_reset_through_sampler_and_dispatch() {
         use serde_json::json;
@@ -693,6 +700,7 @@ mod tests {
 
     /// A deletion that fails comes back with its cause, which the log keeps
     /// too, with the stage that failed but not the entry's name.
+    #[cfg(windows)]
     #[test]
     fn a_failed_deletion_is_logged_with_its_cause() {
         argus_core::diagnostics::capture_helper_failures();

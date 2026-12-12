@@ -21,6 +21,7 @@ use windows::Win32::{Foundation::HWND, UI::WindowsAndMessaging::*};
 /// The main window's identity on a platform without window handles. GPUI
 /// owns the window; the value only tells "bound" from "not bound".
 #[cfg(not(windows))]
+#[allow(clippy::upper_case_acronyms)]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 #[repr(transparent)]
 pub struct HWND(pub isize);
@@ -373,6 +374,8 @@ impl HostServices {
         let value = self.0.instance_hwnd.swap(0, Ordering::AcqRel);
         (value != 0).then_some(HWND(value as _))
     }
+    // A pointer on Windows, already an integer elsewhere.
+    #[cfg_attr(not(windows), allow(clippy::unnecessary_cast))]
     pub fn bind_window(&self, hwnd: HWND) {
         self.0.hwnd.store(hwnd.0 as isize, Ordering::Release);
     }
@@ -511,7 +514,7 @@ impl NativeWindow {
         Ok(())
     }
 }
-#[cfg(test)]
+#[cfg(all(test, windows))]
 mod tests {
     use super::Paths;
     use std::{ffi::OsString, path::PathBuf};

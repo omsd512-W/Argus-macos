@@ -120,7 +120,10 @@ fn check_manifest(
 #[cfg(test)]
 mod tests {
     use super::check_manifest;
-    use crate::update_signature::tests::{DATA, DATA_SIG, keys, pq_key};
+    #[cfg(windows)]
+    use crate::update_signature::tests::pq_key;
+    use crate::update_signature::tests::{DATA, DATA_SIG, keys};
+    #[cfg(windows)]
     use argus_update_signature::{Arch, Artifact};
     use serde_json::{Value, json};
 
@@ -153,6 +156,7 @@ mod tests {
         Ok(DATA.to_vec())
     }
 
+    #[cfg(windows)]
     #[test]
     fn releases_pass_with_both_signatures_once_keys_are_listed() {
         let pq = pq_key();
