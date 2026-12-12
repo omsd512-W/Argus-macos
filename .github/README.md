@@ -7,7 +7,7 @@
 **任务管理器 [Argus](https://github.com/Ray-lea/Argus) 的 macOS 移植版**
 
 [![平台](https://img.shields.io/badge/%E5%B9%B3%E5%8F%B0-macOS%2013%2B%20(Apple%20%E8%8A%AF%E7%89%87)-1f2937)](#系统要求)
-[![上游版本](https://img.shields.io/badge/%E5%9F%BA%E4%BA%8E%E4%B8%8A%E6%B8%B8-0.8.0-2f80ed)](https://github.com/Ray-lea/Argus)
+[![上游版本](https://img.shields.io/badge/%E5%9F%BA%E4%BA%8E%E4%B8%8A%E6%B8%B8-0.8.0%20%E4%B9%8B%E5%90%8E%E7%9A%84%E5%BC%80%E5%8F%91%E7%89%88-2f80ed)](#与上游的关系)
 [![许可证](https://img.shields.io/badge/%E8%AE%B8%E5%8F%AF%E8%AF%81-AGPL--3.0--or--later-A42E2B?logo=gnu&logoColor=white)](../LICENSE)
 
 [功能](#功能) · [从源码构建](#从源码构建) · [与 Windows 版的差别](#与-windows-版的差别) · [与上游的关系](#与上游的关系) · [English](#english)
@@ -105,7 +105,7 @@ open target/release/bundle/Argus.app
 
 ## 与上游的关系
 
-本仓库是 [Ray-lea/Argus](https://github.com/Ray-lea/Argus) 的分支，自 2026 年 12 月起修改。上游发布正式版后，再将其合并到本仓库。
+本仓库是 [Ray-lea/Argus](https://github.com/Ray-lea/Argus) 的分支，自 2026 年 12 月起修改。分叉点为上游 2026 年 12 月 11 日的提交 [`acddf326`](https://github.com/Ray-lea/Argus/commit/acddf326)，包含 0.8.0 发布之后的 122 个提交，因此已有部分尚未随正式版发布的改动；程序显示的版本号仍为 0.8.0。上游发布正式版后，再将其合并到本仓库。
 
 - Windows 版请前往[上游仓库](https://github.com/Ray-lea/Argus)或[官网](https://argustask.com/)下载，其介绍见[上游的 README](../README.md)。
 - Mac 版的问题与上游无关，请勿提交到上游仓库。
@@ -127,6 +127,6 @@ open target/release/bundle/Argus.app
 
 ## English
 
-Argus for Mac is a community port of [Argus](https://github.com/Ray-lea/Argus), a task manager written in Rust, to macOS 13 or later on Apple silicon. It lists the processes of every account grouped by application, with CPU, memory, disk, GPU, network and power in watts, and covers sensors, drive health, connections, launchd services and login items, with a history to look back on. It runs without root and has no telemetry. The interface comes in 14 languages, English included.
+Argus for Mac is a community port of [Argus](https://github.com/Ray-lea/Argus), a task manager written in Rust, to macOS 13 or later on Apple silicon. It is based on the development version after 0.8.0 (upstream commit `acddf326`). It lists the processes of every account grouped by application, with CPU, memory, disk, GPU, network and power in watts, and covers sensors, drive health, connections, launchd services and login items, with a history to look back on. It runs without root and has no telemetry. The interface comes in 14 languages, English included.
 
 There is no notarized download yet. With the Xcode command line tools, Rust 1.100 and Node.js 24 or 26 installed, run `node scripts/bundle-macos.mjs` and open `target/release/bundle/Argus.app`. This is not an official release: please do not report problems of the Mac version to the upstream project.
