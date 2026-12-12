@@ -569,11 +569,11 @@ pub fn set_efficiency_mode(
         },
         done,
         || {
-            #[cfg(windows)]
+            #[cfg(any(windows, target_os = "macos"))]
             {
                 actions::set_efficiency_mode(pid, create_time, on)
             }
-            #[cfg(not(windows))]
+            #[cfg(not(any(windows, target_os = "macos")))]
             {
                 let _ = (pid, create_time, on);
                 unsupported()

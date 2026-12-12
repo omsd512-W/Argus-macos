@@ -6,7 +6,7 @@ use std::collections::{HashMap, HashSet};
 
 use serde::{Deserialize, Serialize};
 
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "macos"))]
 use crate::actions;
 use crate::actions::{ActionError, Priority};
 use crate::identity::ProcessBirthMs;
@@ -166,7 +166,7 @@ impl RuleEngine {
     }
 }
 
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "macos"))]
 pub fn apply_rule(
     rule: &ProcessRule,
     pid: u32,

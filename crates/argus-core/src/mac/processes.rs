@@ -30,7 +30,10 @@ use crate::{
     system::CycleUsage,
 };
 
-const PROC_PIDTASKINFO: c_int = 4;
+const PROC_PIDTASKALLINFO: c_int = 2;
+/// In `ProcBsdInfo::flags`: another program put the process in the background
+/// (`PRIO_DARWIN_BG`), which is what efficiency mode does here.
+const PUT_IN_BACKGROUND: u32 = 0x1_0000;
 const RUSAGE_INFO_V4: c_int = 4;
 
 /// macOS gives the accounts people log on to ids from 500 up. Those below are
@@ -63,6 +66,22 @@ struct ProcTaskInfo {
     /// instead, so this only keeps the struct's layout.
     #[allow(dead_code)]
     priority: i32,
+}
+
+/// `proc_bsdinfo`, as far as it is read.
+#[repr(C)]
+#[derive(Clone, Copy, Default)]
+struct ProcBsdInfo {
+    flags: u32,
+    rest: [[u32; 11]; 3],
+}
+
+/// `proc_taskallinfo`.
+#[repr(C)]
+#[derive(Clone, Copy, Default)]
+struct ProcTaskAllInfo {
+    bsd: ProcBsdInfo,
+    task: ProcTaskInfo,
 }
 
 /// `rusage_info_v4`.
@@ -100,23 +119,23 @@ unsafe extern "C" {
         pid: c_int,
         flavor: c_int,
         arg: u64,
-        buffer: *mut ProcTaskInfo,
+        buffer: *mut ProcTaskAllInfo,
         buffersize: c_int,
     ) -> c_int;
 }
 
 /// `libproc`'s counters of one of the caller's own processes; none for
 /// another account's, and for one that just ended.
-fn own_counters(pid: u32) -> Option<(RusageInfoV4, ProcTaskInfo)> {
+fn own_counters(pid: u32) -> Option<(RusageInfoV4, ProcTaskAllInfo)> {
     let pid = c_int::try_from(pid).ok().filter(|pid| *pid > 0)?;
     let mut usage = RusageInfoV4::default();
     if unsafe { proc_pid_rusage(pid, RUSAGE_INFO_V4, &mut usage) } != 0 {
         return None;
     }
-    let mut task = ProcTaskInfo::default();
-    let size = std::mem::size_of::<ProcTaskInfo>() as c_int;
-    let read = unsafe { proc_pidinfo(pid, PROC_PIDTASKINFO, 0, &mut task, size) };
-    (read == size).then_some((usage, task))
+    let mut info = ProcTaskAllInfo::default();
+    let size = std::mem::size_of::<ProcTaskAllInfo>() as c_int;
+    let read = unsafe { proc_pidinfo(pid, PROC_PIDTASKALLINFO, 0, &mut info, size) };
+    (read == size).then_some((usage, info))
 }
 
 /// The session a process belongs to: its account's, or the system's. Users
@@ -168,10 +187,12 @@ struct OwnReading {
     pageins: u64,
     switches: u64,
     peak_footprint: u64,
+    in_background: bool,
 }
 
 impl Reading {
-    fn own(timebase: Timebase, usage: &RusageInfoV4, task: &ProcTaskInfo) -> Self {
+    fn own(timebase: Timebase, usage: &RusageInfoV4, info: &ProcTaskAllInfo) -> Self {
+        let task = &info.task;
         let count = |value: i32| u64::try_from(value).unwrap_or(0);
         Self {
             at: Instant::now(),
@@ -188,6 +209,7 @@ impl Reading {
                 pageins: count(task.pageins),
                 switches: count(task.csw),
                 peak_footprint: usage.lifetime_max_phys_footprint,
+                in_background: info.bsd.flags & PUT_IN_BACKGROUND != 0,
             }),
         }
     }
@@ -390,6 +412,7 @@ impl MacProcesses {
         row.disk_read = rates.disk_read;
         row.disk_write = rates.disk_write;
         row.threads = reading.threads;
+        row.efficiency = reading.own.is_some_and(|own| own.in_background);
         if measured.is_some() && extra_covers(&self.extra, process.pid) {
             row.extra = Some(Box::new(extra(process, &reading, &rates)));
         }
@@ -523,7 +546,7 @@ impl ProcessSource for MacProcesses {
             .iter()
             .map(|process| {
                 own_counters(process.pid)
-                    .map(|(usage, task)| Reading::own(self.timebase, &usage, &task))
+                    .map(|(usage, info)| Reading::own(self.timebase, &usage, &info))
             })
             .collect();
         // Read after the table, `ps` knows every process of it still running.
@@ -601,6 +624,7 @@ mod tests {
     #[test]
     fn ffi_structs_match_the_sdk_layouts() {
         assert_eq!(std::mem::size_of::<ProcTaskInfo>(), 96);
+        assert_eq!(std::mem::size_of::<ProcTaskAllInfo>(), 232);
         assert_eq!(std::mem::size_of::<RusageInfoV4>(), 296);
         assert_eq!(std::mem::offset_of!(RusageInfoV4, user_time), 16);
         assert_eq!(std::mem::offset_of!(RusageInfoV4, phys_footprint), 72);

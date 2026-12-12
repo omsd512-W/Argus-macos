@@ -1184,25 +1184,8 @@ pub type Assets = (&'static [u8], &'static [u8]);
 
 // ---- Client stubs the sampler and host mention ----------------------------
 
-pub struct RuleRunner;
-
-impl RuleRunner {
-    pub fn spawn(_elevated: bool) -> Self {
-        Self
-    }
-
-    pub fn inactive() -> Self {
-        Self
-    }
-
-    pub fn set_rules(&self, _rules: Vec<argus_core::rules::ProcessRule>) {}
-
-    pub fn stats(&self) -> std::collections::HashMap<String, argus_core::rules::RuleStats> {
-        std::collections::HashMap::new()
-    }
-
-    pub fn observe(&self, _processes: &[argus_core::process::ProcessRow]) {}
-}
+mod rules;
+pub use rules::RuleRunner;
 
 pub mod driver {
     use std::borrow::Cow;

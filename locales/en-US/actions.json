@@ -113,6 +113,7 @@
     },
     "error": {
       "accessDenied": "Access denied. Turn on the privileged service in Settings, or run Argus as administrator. Protected processes may still prevent changes to their Efficiency mode.",
+      "accessDenied@mac": "Access denied. Argus can only change the Efficiency mode of the current user’s processes.",
       "accessDeniedPrivileged": "Windows denied the change, even with administrator rights. Windows or security software may protect this process.",
       "refused": "Argus doesn't allow this change for this process.",
       "serviceOutdated": "Access denied. The privileged service version is incompatible; update the service and try again."

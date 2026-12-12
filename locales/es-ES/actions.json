@@ -123,6 +123,7 @@
     },
     "error": {
       "accessDenied": "Acceso denegado. Active el servicio privilegiado en Configuración o ejecute Argus como administrador. Es posible que aun así no se pueda cambiar el modo de eficiencia de los procesos protegidos.",
+      "accessDenied@mac": "Acceso denegado. Argus solo puede cambiar el modo de eficiencia de los procesos del usuario actual.",
       "accessDeniedPrivileged": "Windows rechazó el cambio, incluso con permisos de administrador. Es posible que Windows o un programa de seguridad protejan este proceso.",
       "refused": "Argus no permite este cambio en este proceso.",
       "serviceOutdated": "Acceso denegado. La versión del servicio privilegiado no es compatible; actualice el servicio y vuelva a intentarlo."

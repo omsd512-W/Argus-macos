@@ -113,6 +113,7 @@
     },
     "error": {
       "accessDenied": "Zugriff verweigert. Aktivieren Sie den privilegierten Dienst in den Einstellungen oder führen Sie Argus als Administrator aus. Der Effizienzmodus geschützter Prozesse lässt sich möglicherweise weiterhin nicht ändern.",
+      "accessDenied@mac": "Zugriff verweigert. Argus kann den Effizienzmodus nur für Prozesse des aktuellen Benutzers ändern.",
       "accessDeniedPrivileged": "Windows hat die Änderung auch mit Administratorrechten abgelehnt. Möglicherweise schützt Windows oder eine Sicherheitssoftware diesen Prozess.",
       "refused": "Argus lässt diese Änderung für diesen Prozess nicht zu.",
       "serviceOutdated": "Zugriff verweigert. Die Version des privilegierten Dienstes ist nicht kompatibel; aktualisieren Sie den Dienst und versuchen Sie es erneut."

@@ -123,6 +123,7 @@
     },
     "error": {
       "accessDenied": "Accès refusé. Activez le service privilégié dans les paramètres ou exécutez Argus en tant qu’administrateur. Le mode d’efficacité des processus protégés peut rester impossible à modifier.",
+      "accessDenied@mac": "Accès refusé. Argus ne peut modifier le mode efficacité que pour les processus de l’utilisateur actuel.",
       "accessDeniedPrivileged": "Windows a refusé la modification, même avec les droits d’administrateur. Ce processus est peut-être protégé par Windows ou par un logiciel de sécurité.",
       "refused": "Argus n’autorise pas cette modification pour ce processus.",
       "serviceOutdated": "Accès refusé. La version du service privilégié est incompatible ; mettez le service à jour et réessayez."

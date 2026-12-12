@@ -83,6 +83,7 @@
     },
     "error": {
       "accessDenied": "沒有權限。請在設定中啟用特殊權限服務，或以系統管理員身分執行 Argus；受保護的處理程序仍可能無法變更效率模式。",
+      "accessDenied@mac": "沒有權限。Argus 只能變更目前使用者處理程序的效率模式。",
       "accessDeniedPrivileged": "即使以系統管理員權限執行，Windows 仍拒絕了這項變更。該處理程序可能受到系統或安全性軟體保護。",
       "refused": "Argus 不允許對此處理程序執行這項變更。",
       "serviceOutdated": "沒有權限。特殊權限服務版本不相容，請更新服務後重試。"

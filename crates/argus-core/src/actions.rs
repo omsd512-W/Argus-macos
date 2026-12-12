@@ -549,6 +549,8 @@ mod signals {
     const SIGSTOP: c_int = 17;
     const SIGCONT: c_int = 19;
     const PRIO_PROCESS: c_int = 0;
+    const PRIO_DARWIN_PROCESS: c_int = 4;
+    const PRIO_DARWIN_BG: c_int = 0x1000;
 
     const EPERM: i32 = 1;
     const ESRCH: i32 = 3;
@@ -634,6 +636,19 @@ mod signals {
             .unwrap_or(priority))
     }
 
+    pub(super) fn set_efficiency(
+        pid: u32,
+        create_time: ProcessBirthMs,
+        on: bool,
+    ) -> Result<(), ActionError> {
+        verified(pid, create_time)?;
+        let policy = if on { PRIO_DARWIN_BG } else { 0 };
+        if unsafe { setpriority(PRIO_DARWIN_PROCESS, pid, policy) } != 0 {
+            return Err(failure("process action background"));
+        }
+        Ok(())
+    }
+
     pub(super) fn set_suspended(
         pid: u32,
         create_time: ProcessBirthMs,
@@ -697,6 +712,18 @@ pub fn set_priority(
     priority: Priority,
 ) -> Result<Priority, ActionError> {
     signals::set_priority(pid, create_time, priority)
+}
+
+/// Turns efficiency mode on or off: the kernel's background policy, under
+/// which a process runs on the slower cores at low clocks and its disk and
+/// network access gives way to others'. Its priority stays as it is.
+#[cfg(target_os = "macos")]
+pub fn set_efficiency_mode(
+    pid: u32,
+    create_time: ProcessBirthMs,
+    on: bool,
+) -> Result<(), ActionError> {
+    signals::set_efficiency(pid, create_time, on)
 }
 
 /// Suspends or resumes a process instance. A process is stopped and

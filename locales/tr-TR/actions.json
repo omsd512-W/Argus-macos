@@ -113,6 +113,7 @@
     },
     "error": {
       "accessDenied": "Erişim reddedildi. Ayarlar'dan ayrıcalıklı hizmeti açın ya da Argus'u yönetici olarak çalıştırın. Korumalı işlemler Verimlilik modlarının değiştirilmesini yine de engelleyebilir.",
+      "accessDenied@mac": "Erişim reddedildi. Argus, verimlilik modunu yalnızca geçerli kullanıcının işlemleri için değiştirebilir.",
       "accessDeniedPrivileged": "Windows, yönetici haklarıyla bile değişikliği reddetti. Bu işlem Windows veya güvenlik yazılımı tarafından korunuyor olabilir.",
       "refused": "Argus bu işlem için bu değişikliğe izin vermiyor.",
       "serviceOutdated": "Erişim reddedildi. Ayrıcalıklı hizmet sürümü uyumsuz; hizmeti güncelleyip tekrar deneyin."

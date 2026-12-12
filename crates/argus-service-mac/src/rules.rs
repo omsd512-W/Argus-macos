@@ -1,0 +1,212 @@
+//! Applies the rules for processes as they start, on a thread of its own: the
+//! counterpart of the Windows client's runner without the privileged service,
+//! so that they reach the user's own processes.
+use std::{
+    collections::HashMap,
+    sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError},
+    thread::JoinHandle,
+};
+
+use argus_core::{
+    ProcessBirthMs, ProcessRow,
+    rules::{self, ProcessRule, RuleEngine, RuleStats},
+};
+
+struct Target {
+    pid: u32,
+    created: ProcessBirthMs,
+    name: Arc<str>,
+}
+
+#[derive(Default)]
+struct Control {
+    /// Rules not taken over yet.
+    rules: Option<Vec<ProcessRule>>,
+    /// Whether any rule does something: nothing is compared otherwise.
+    active: bool,
+    /// The last sample; a newer one replaces one not looked at yet.
+    targets: Option<Vec<Target>>,
+    stats: HashMap<String, RuleStats>,
+    stop: bool,
+}
+
+#[derive(Default)]
+struct Shared {
+    control: Mutex<Control>,
+    changed: Condvar,
+}
+
+impl Shared {
+    fn control(&self) -> MutexGuard<'_, Control> {
+        self.control.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+}
+
+pub struct RuleRunner {
+    shared: Arc<Shared>,
+    thread: Option<JoinHandle<()>>,
+}
+
+impl RuleRunner {
+    pub fn spawn(_elevated: bool) -> Self {
+        let shared = Arc::<Shared>::default();
+        let worker = shared.clone();
+        let thread = std::thread::Builder::new()
+            .name("argus-rules".into())
+            .spawn(move || run(&worker))
+            .ok();
+        Self { shared, thread }
+    }
+
+    pub fn inactive() -> Self {
+        Self {
+            shared: Arc::default(),
+            thread: None,
+        }
+    }
+
+    pub fn set_rules(&self, rules: Vec<ProcessRule>) {
+        let mut control = self.shared.control();
+        control.active = rules
+            .iter()
+            .any(|rule| rule.enabled && (rule.priority.is_some() || rule.efficiency.is_some()));
+        control.rules = Some(rules);
+        control.stats.clear();
+        self.shared.changed.notify_one();
+    }
+
+    pub fn stats(&self) -> HashMap<String, RuleStats> {
+        self.shared.control().stats.clone()
+    }
+
+    pub fn observe(&self, processes: &[ProcessRow]) {
+        if self.thread.is_none() || !self.shared.control().active {
+            return;
+        }
+        let targets = processes
+            .iter()
+            .filter(|process| process.create_time.is_known())
+            .map(|process| Target {
+                pid: process.pid,
+                created: process.create_time,
+                name: process.name.clone(),
+            })
+            .collect();
+        self.shared.control().targets = Some(targets);
+        self.shared.changed.notify_one();
+    }
+}
+
+impl Drop for RuleRunner {
+    fn drop(&mut self) {
+        self.shared.control().stop = true;
+        self.shared.changed.notify_one();
+        if let Some(thread) = self.thread.take() {
+            let _ = thread.join();
+        }
+    }
+}
+
+fn run(shared: &Shared) {
+    let mut engine = RuleEngine::default();
+    let mut targets = Vec::new();
+    loop {
+        {
+            let mut control = shared.control();
+            while !control.stop && control.rules.is_none() && control.targets.is_none() {
+                control = shared
+                    .changed
+                    .wait(control)
+                    .unwrap_or_else(PoisonError::into_inner);
+            }
+            if control.stop {
+                return;
+            }
+            if let Some(rules) = control.rules.take() {
+                engine.set_rules(rules);
+                engine.reset_executor();
+            }
+            if let Some(sample) = control.targets.take() {
+                targets = sample;
+            }
+        }
+        engine.apply_with(
+            targets
+                .iter()
+                .map(|target| (target.pid, target.created, target.name.as_ref())),
+            rules::apply_rule,
+        );
+        let mut control = shared.control();
+        // Counts of rules replaced meanwhile are of no use.
+        if control.rules.is_none() {
+            control.stats = engine.stats();
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::{
+        process::{Child, Command},
+        time::{Duration, Instant},
+    };
+
+    use super::*;
+
+    struct Asleep(Child);
+
+    impl Drop for Asleep {
+        fn drop(&mut self) {
+            let _ = self.0.kill();
+            let _ = self.0.wait();
+        }
+    }
+
+    fn rule(efficiency: Option<bool>) -> ProcessRule {
+        ProcessRule {
+            id: "test".into(),
+            name: "SLEEP".into(),
+            enabled: true,
+            priority: None,
+            efficiency,
+        }
+    }
+
+    fn applied(runner: &RuleRunner) -> u64 {
+        let deadline = Instant::now() + Duration::from_secs(5);
+        loop {
+            let applied = runner.stats().get("test").map_or(0, |stats| stats.applied);
+            if applied > 0 || Instant::now() > deadline {
+                return applied.into();
+            }
+            std::thread::sleep(Duration::from_millis(10));
+        }
+    }
+
+    #[test]
+    fn a_rule_reaches_a_process_of_its_name_once() {
+        let child = Asleep(Command::new("/bin/sleep").arg("30").spawn().unwrap());
+        let identity = argus_core::mac_proc::process_identity(child.0.id()).unwrap();
+        let row = ProcessRow {
+            pid: child.0.id(),
+            create_time: identity.birth_ms.into(),
+            name: "sleep".into(),
+            ..ProcessRow::default()
+        };
+        let runner = RuleRunner::spawn(false);
+        runner.set_rules(vec![rule(Some(true))]);
+        runner.observe(std::slice::from_ref(&row));
+        assert_eq!(applied(&runner), 1);
+        runner.observe(std::slice::from_ref(&row));
+        std::thread::sleep(Duration::from_millis(50));
+        assert_eq!(applied(&runner), 1, "each process is changed once");
+    }
+
+    #[test]
+    fn rules_that_do_nothing_compare_nothing() {
+        let runner = RuleRunner::spawn(false);
+        runner.set_rules(vec![rule(None)]);
+        runner.observe(&[ProcessRow::default()]);
+        assert!(runner.shared.control().targets.is_none());
+    }
+}
