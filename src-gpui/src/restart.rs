@@ -106,7 +106,43 @@ pub fn wait_for_pid_exit(pid: u32, timeout: Duration) {
         }
     }
     #[cfg(not(windows))]
-    let _ = timeout;
+    {
+        unsafe extern "C" {
+            fn kill(pid: i32, signal: i32) -> i32;
+        }
+        let Ok(pid) = i32::try_from(pid) else {
+            return;
+        };
+        let until = std::time::Instant::now() + timeout;
+        // SAFETY: signal 0 sends nothing, it only tells whether the process
+        // is there.
+        while unsafe { kill(pid, 0) } == 0 && std::time::Instant::now() < until {
+            std::thread::sleep(Duration::from_millis(20));
+        }
+    }
+}
+
+/// What starts `exe` again with `args`.
+fn command(exe: &std::path::Path, args: &[String], hidden: bool) -> std::process::Command {
+    // On macOS a program another one starts stays behind the windows of the
+    // others. Opened by the system, the application comes to the front.
+    #[cfg(target_os = "macos")]
+    if let Some(app) = exe
+        .ancestors()
+        .nth(3)
+        .filter(|app| app.extension().is_some_and(|extension| extension == "app"))
+    {
+        let mut open = std::process::Command::new("/usr/bin/open");
+        open.arg(if hidden { "-gn" } else { "-n" })
+            .arg(app)
+            .arg("--args")
+            .args(args);
+        return open;
+    }
+    let _ = hidden;
+    let mut command = std::process::Command::new(exe);
+    command.args(args);
+    command
 }
 
 /// Spawns the replacement Argus process with the current privilege level and
@@ -132,8 +168,7 @@ pub fn relaunch(app: &Host) -> std::io::Result<()> {
         hidden,
         std::process::id(),
     );
-    std::process::Command::new(exe)
-        .args(&args)
+    command(&exe, &args, hidden)
         .stdin(std::process::Stdio::null())
         .stdout(std::process::Stdio::null())
         .stderr(std::process::Stdio::null())
@@ -232,5 +267,52 @@ mod tests {
         wait_for_pid_exit(std::process::id(), Duration::from_secs(5));
         wait_for_pid_exit(u32::MAX, Duration::from_secs(5));
         assert!(start.elapsed() < Duration::from_secs(1));
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn an_application_is_opened_and_a_plain_executable_started() {
+        let args = ["--after-exit".to_owned(), "42".to_owned()];
+        let told = |exe: &str, hidden| {
+            let command = super::command(std::path::Path::new(exe), &args, hidden);
+            std::iter::once(command.get_program())
+                .chain(command.get_args())
+                .map(|part| part.to_string_lossy().into_owned())
+                .collect::<Vec<_>>()
+                .join(" ")
+        };
+        let app = "/Applications/Argus.app/Contents/MacOS/argus";
+        assert_eq!(
+            told(app, false),
+            "/usr/bin/open -n /Applications/Argus.app --args --after-exit 42"
+        );
+        assert_eq!(
+            told(app, true),
+            "/usr/bin/open -gn /Applications/Argus.app --args --after-exit 42"
+        );
+        assert_eq!(
+            told("/src/argus/target/release/argus", false),
+            "/src/argus/target/release/argus --after-exit 42"
+        );
+    }
+
+    #[cfg(not(windows))]
+    #[test]
+    fn a_running_predecessor_is_waited_for_until_it_ends_or_time_is_up() {
+        let mut child = std::process::Command::new("/bin/sleep")
+            .arg("0.5")
+            .spawn()
+            .unwrap();
+        let pid = child.id();
+        let start = Instant::now();
+        wait_for_pid_exit(pid, Duration::from_millis(100));
+        let given_up = start.elapsed();
+        // A process that ended stays listed until its parent has asked.
+        let parent = std::thread::spawn(move || child.wait().unwrap());
+        wait_for_pid_exit(pid, Duration::from_secs(20));
+        let ended = start.elapsed();
+        assert!(parent.join().unwrap().success());
+        assert!((100..400).contains(&given_up.as_millis()), "{given_up:?}");
+        assert!((450..5000).contains(&ended.as_millis()), "{ended:?}");
     }
 }
