@@ -112,7 +112,8 @@ pub struct ProcessRow {
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub windows_core: bool,
     /// The packaged app the process runs as (`Family!AppId`), when the shell
-    /// knows that app; its helpers that inherit the identity carry it too.
+    /// knows that app; its helpers that inherit the identity carry it too. On
+    /// macOS, the running application it works for (`pid:start`).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub app_id: Option<Arc<str>>,
     /// The package's full name, for a packaged process the shell knows no
@@ -123,7 +124,8 @@ pub struct ProcessRow {
     pub package: Option<Arc<str>>,
     /// The packaged app's own executable, of an app Start lists
     /// (`AppListEntry` is not `none`): Windows' suspending it does not take
-    /// it off "Apps" (`in_apps`).
+    /// it off "Apps" (`in_apps`). On macOS, the application itself rather than
+    /// what works for it.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub listed_app: bool,
     /// The counters only optional columns and the details pane show, for

@@ -6,6 +6,7 @@
 //! zero: per-process network traffic, kernel sensors, handle counts and the
 //! Windows compression store have no macOS source here.
 
+mod applications;
 mod clpc;
 mod cpu;
 mod foreign;

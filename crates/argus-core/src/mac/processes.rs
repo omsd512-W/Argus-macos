@@ -14,7 +14,9 @@ use std::{
 };
 
 use super::{
-    Timebase, bytes_per_second,
+    Timebase,
+    applications::{Application, application_of},
+    bytes_per_second,
     foreign::{Footprint, Ps, Times, TimesTable, Top},
     lock, now_ms,
     traffic::Traffic,
@@ -84,7 +86,7 @@ struct ProcTaskAllInfo {
     task: ProcTaskInfo,
 }
 
-/// `rusage_info_v4`.
+/// `rusage_info_v6`.
 #[repr(C)]
 #[derive(Clone, Copy, Default)]
 struct RusageInfoV4 {
@@ -302,6 +304,8 @@ pub struct MacProcesses {
     app_windows: HashSet<u32>,
     last_window_scan: Option<Instant>,
     ps: Ps,
+    /// The application it works for.
+    application: Option<Application>,
     top: Top,
     traffic: Traffic,
     /// Whether the last rows have their traffic.
@@ -364,7 +368,9 @@ impl MacProcesses {
             pid,
             ppid: process.ppid,
             create_time: birth_ms.into(),
-            windows_process: pid == 0 || path.as_deref().is_some_and(system_program),
+            windows_process: pid == 0 || program.is_some_and(system_program),
+            app_id: application.map(|application| application.id.clone()),
+            listed_app: application.is_some_and(|application| application.main),
             name,
             path,
             description: meta.and_then(|meta| meta.description.clone()),
@@ -373,6 +379,13 @@ impl MacProcesses {
             icon: meta.and_then(|meta| meta.icon),
             facts: Facts {
                 elevated: Some(process.uid == 0),
+        let application = self
+            .named
+            .get(&pid)
+            .and_then(|named| named.application.as_ref());
+        // What the system runs for an application goes with it: hiding one
+        // leaves no half of the other.
+        let program = application.map_or(path.as_deref(), |application| Some(&*application.path));
                 ..Facts::default()
             },
             session_id: session_id(process.uid),
@@ -486,6 +499,9 @@ impl MacProcesses {
     }
 }
 
+                application: path
+                    .as_deref()
+                    .and_then(|path| application_of(process.pid, process.birth_ms, path)),
 fn extra(process: &ProcessInfo, reading: &Reading, rates: &Rates) -> ProcessExtra {
     let runtime = (process.birth_ms > 0).then(|| (now_ms() - process.birth_ms).max(0) as u64);
     let mut extra = ProcessExtra {

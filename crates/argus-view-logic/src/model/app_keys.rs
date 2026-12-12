@@ -5,7 +5,8 @@
 //! program's WebView2 by its runtime instance; any other process with its
 //! live parent when that parent has the same executable name. A program's
 //! own tree is one row (a browser and its renderers), while instances started
-//! apart are rows of their own, and so is a child of another name.
+//! apart are rows of their own, and so is a child of another name. On macOS,
+//! what works for a running application goes by that application.
 
 use std::collections::HashMap;
 

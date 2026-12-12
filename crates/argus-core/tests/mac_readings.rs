@@ -294,3 +294,27 @@ fn applications_come_with_their_icon_and_publisher() {
     let icon = meta.icon_png(finder.icon.unwrap()).unwrap();
     assert!(icon.starts_with(b"\x89PNG"));
 }
+
+#[test]
+fn an_applications_helpers_name_the_application_they_work_for() {
+    let mut collector = Collector::new(MetaStore::new());
+    let rows = collector.sample().processes.clone();
+    let mains: HashMap<&str, &ProcessRow> = rows
+        .iter()
+        .filter(|row| row.listed_app)
+        .filter_map(|row| Some((row.app_id.as_deref()?, row)))
+        .collect();
+    let finder = rows.iter().find(|row| &*row.name == "Finder").unwrap();
+    assert!(finder.listed_app && finder.app_id.is_some());
+    let mut helpers = 0;
+    for row in rows.iter().filter(|row| !row.listed_app) {
+        let Some(main) = row.app_id.as_deref().and_then(|id| mains.get(id)) else {
+            continue;
+        };
+        helpers += 1;
+        eprintln!("{} works for {}", row.name, main.name);
+        // Hidden together or not at all.
+        assert_eq!(row.windows_process, main.windows_process);
+    }
+    eprintln!("{} applications, {helpers} helpers", mains.len());
+}
