@@ -42,4 +42,4 @@ jobs:
       # bounded_worker is used on Windows only; its tests expect answers within
       # 20 ms, which this runner is too slow for.
       - name: Tests
-        run: cargo test -p argus -p argus-app -p argus-core -p argus-view-logic -p argus-service-mac --lib --locked -- --skip bounded_worker::
+        run: cargo test -p argus -p argus-app -p argus-core -p argus-view-logic -p argus-service-mac --lib --locked -- --skip bounded_worker
