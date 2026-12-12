@@ -1,21 +1,16 @@
 //! Keep optional rendering allocations inside the memory the system has left.
 //!
-//! macOS reports free pages through `sysconf`, and `malloc_zone_pressure_relief`
-//! hands unused pages back to the system the way the Windows host compacts its
-//! heaps. Everything here does the same job as the Windows module's functions;
-//! the numbers come from this platform's own sources.
+//! The collector tells what is left and whether the system calls memory short,
+//! and `malloc_zone_pressure_relief` hands unused pages back to the system the
+//! way the Windows host compacts its heaps. Everything here does the same job
+//! as the Windows module's functions; the numbers come from this platform's own
+//! sources.
 
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::{Duration, Instant};
 
-#[cfg(target_os = "macos")]
-const SC_PAGESIZE: i32 = 29;
-#[cfg(target_os = "macos")]
-const SC_AVPHYS_PAGES: i32 = 55;
-
 unsafe extern "C" {
-    fn sysconf(name: i32) -> i64;
     fn malloc_zone_pressure_relief(zone: *mut core::ffi::c_void, goal: usize) -> usize;
 }
 
@@ -32,14 +27,11 @@ pub(crate) fn available_memory() -> usize {
             due
         })
         .unwrap_or(false);
-    if due {
-        let (pages, size) = unsafe { (sysconf(SC_AVPHYS_PAGES), sysconf(SC_PAGESIZE)) };
-        if pages > 0 && size > 0 {
-            AVAILABLE.store(
-                (pages as usize).saturating_mul(size as usize),
-                Ordering::Relaxed,
-            );
-        }
+    if due && let Some(bytes) = argus_core::mac::available_memory() {
+        AVAILABLE.store(
+            usize::try_from(bytes).unwrap_or(usize::MAX),
+            Ordering::Relaxed,
+        );
     }
     AVAILABLE.load(Ordering::Relaxed)
 }
@@ -60,7 +52,13 @@ pub(crate) fn reduced(headroom: usize, was_reduced: bool) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::reduced;
+    use super::{available_memory, reduced};
+
+    #[test]
+    fn what_is_left_is_read_from_the_system() {
+        // Without an answer it would stay at its first value, without limit.
+        assert!(available_memory() < 1 << 50);
+    }
 
     #[test]
     fn recovery_keeps_a_margin_to_avoid_rebuilding_under_pressure() {

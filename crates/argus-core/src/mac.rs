@@ -23,7 +23,7 @@ mod traffic;
 use std::{
     collections::{HashMap, HashSet},
     ffi::{CStr, CString, c_char, c_int, c_void},
-    sync::{Arc, Mutex, MutexGuard},
+    sync::{Arc, LazyLock, Mutex, MutexGuard},
     time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
 
@@ -450,7 +450,7 @@ impl MacSystem {
         cpu_usage(&previous, &current)
     }
 
-    fn vm_sample(&mut self) -> Option<VmStatistics64> {
+    fn memory(&self) -> Option<Memory> {
         let mut stats = VmStatistics64::default();
         let mut count = (std::mem::size_of::<VmStatistics64>() / 4) as u32;
         let kr = unsafe {
@@ -461,7 +461,30 @@ impl MacSystem {
                 &mut count,
             )
         };
-        (kr == 0).then_some(stats)
+        (kr == 0).then(|| Memory::of(&stats, self.page_size, self.total_memory))
+    }
+}
+
+/// The memory programs can still have, in bytes, or `None` without an answer.
+pub fn available_memory() -> Option<u64> {
+    static SYSTEM: LazyLock<MacSystem> = LazyLock::new(MacSystem::new);
+    let memory = SYSTEM.memory()?;
+    Some(headroom(
+        sysctl_u64("kern.memorystatus_vm_pressure_level"),
+        SYSTEM.total_memory - memory.used,
+    ))
+}
+
+/// What is neither used nor needed by anyone, unless the system calls memory
+/// critically short: it compresses, swaps and ends programs to keep some
+/// pages free, so these never run out.
+fn headroom(pressure: Option<u64>, unused: u64) -> u64 {
+    /// `DISPATCH_MEMORYPRESSURE_CRITICAL`; a warning is 2, and 1 is normal.
+    const CRITICAL: u64 = 4;
+    if pressure.is_some_and(|level| level >= CRITICAL) {
+        0
+    } else {
+        unused
     }
 }
 
@@ -549,8 +572,7 @@ impl SystemSource for MacSystem {
             uptime_ms: (now_ms() - self.boot_ms).max(0) as u64,
             ..SystemStats::default()
         };
-        if let Some(vm) = self.vm_sample() {
-            let memory = Memory::of(&vm, self.page_size, self.total_memory);
+        if let Some(memory) = self.memory() {
             stats.mem_used = memory.used;
             stats.mem_available = self.total_memory - stats.mem_used;
             stats.cached = memory.cached;
@@ -1569,6 +1591,20 @@ mod tests {
         };
         let memory = Memory::of(&vm, 4096, 100 * 4096);
         assert_eq!((memory.used, memory.cached), (40 * 4096, 40 * 4096));
+    }
+
+    #[test]
+    fn nothing_is_available_while_the_system_calls_memory_critically_short() {
+        assert_eq!(headroom(Some(1), 5 << 30), 5 << 30);
+        assert_eq!(headroom(Some(2), 5 << 30), 5 << 30);
+        assert_eq!(headroom(Some(4), 5 << 30), 0);
+        assert_eq!(headroom(None, 5 << 30), 5 << 30);
+        // The level is there to be read, and the rest is of this machine.
+        assert!(matches!(
+            sysctl_u64("kern.memorystatus_vm_pressure_level"),
+            Some(1 | 2 | 4)
+        ));
+        assert!(available_memory().unwrap() < sysctl_u64("hw.memsize").unwrap());
     }
 
     #[test]
