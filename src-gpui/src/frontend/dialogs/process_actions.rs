@@ -717,10 +717,7 @@ fn recover_shell(this: &mut Desktop, window: &mut Window, cx: &mut Context<Deskt
 
 #[cfg(target_os = "macos")]
 fn recover_shell(_this: &mut Desktop, _window: &mut Window, _cx: &mut Context<Desktop>) {
-    if let Err(error) = std::process::Command::new("/usr/bin/open")
-        .args(["-a", "Finder"])
-        .spawn()
-    {
+    if let Err(error) = crate::shell::open(&["-a", "Finder"]) {
         argus_core::diagnostics::warn(
             "open Finder after restart",
             format_args!("error={:?}", error.kind()),

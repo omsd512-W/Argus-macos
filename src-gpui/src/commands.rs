@@ -291,11 +291,7 @@ fn open_folder(dir: &std::path::Path) -> Result<(), String> {
     std::fs::create_dir_all(dir).map_err(|e| os_message::io_error(&e))?;
     #[cfg(target_os = "macos")]
     {
-        std::process::Command::new("/usr/bin/open")
-            .arg(dir)
-            .spawn()
-            .map(|_| ())
-            .map_err(|e| os_message::io_error(&e))
+        crate::shell::open(&[dir]).map_err(|e| os_message::io_error(&e))
     }
     #[cfg(not(target_os = "macos"))]
     {

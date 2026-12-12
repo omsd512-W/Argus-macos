@@ -116,15 +116,22 @@ pub(crate) fn window_scale(_window: &gpui_kit::gpui::Window) -> f32 {
 
 // ---- Foreground and visibility -------------------------------------------
 
-pub fn open_url(url: &str) -> Result<(), String> {
-    std::process::Command::new("open")
-        .arg(url)
+/// Has the system open an address, a folder or a program, as the `open`
+/// command does, without waiting for it. A thread does: an ended process
+/// stays in the list, as a zombie of Argus, until it is asked how it went.
+pub(crate) fn open<S: AsRef<std::ffi::OsStr>>(arguments: &[S]) -> std::io::Result<()> {
+    let mut opening = std::process::Command::new("/usr/bin/open")
+        .args(arguments)
         .stdin(std::process::Stdio::null())
         .stdout(std::process::Stdio::null())
         .stderr(std::process::Stdio::null())
-        .spawn()
-        .map(|_| ())
-        .map_err(|e| e.to_string())
+        .spawn()?;
+    std::thread::spawn(move || opening.wait());
+    Ok(())
+}
+
+pub fn open_url(url: &str) -> Result<(), String> {
+    open(&[url]).map_err(|e| e.to_string())
 }
 
 pub fn show_main(app: &Host) {
@@ -719,5 +726,34 @@ mod tests {
     fn no_taskbar_monitor_is_reported() {
         assert_eq!(taskbar_monitor_rect(), None);
         assert_eq!(taskbar_cut(), Vec::<String>::new());
+    }
+
+    /// This program's children that have ended and nobody has asked about.
+    fn zombies() -> usize {
+        let listed = std::process::Command::new("/bin/ps")
+            .args(["-axo", "ppid=,stat="])
+            .output()
+            .unwrap();
+        let own = std::process::id().to_string();
+        String::from_utf8_lossy(&listed.stdout)
+            .lines()
+            .filter(|line| {
+                let mut fields = line.split_whitespace();
+                fields.next() == Some(&own)
+                    && fields.next().is_some_and(|state| state.starts_with('Z'))
+            })
+            .count()
+    }
+
+    #[test]
+    fn what_opens_something_leaves_no_zombie() {
+        // Nothing there: `open` says so and ends, and nothing comes up.
+        open(&["/nowhere/argus"]).unwrap();
+        let begun = std::time::Instant::now();
+        std::thread::sleep(Duration::from_millis(500));
+        while zombies() > 0 {
+            assert!(begun.elapsed() < Duration::from_secs(5));
+            std::thread::sleep(Duration::from_millis(50));
+        }
     }
 }
