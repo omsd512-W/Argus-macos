@@ -79,4 +79,4 @@ macOS 构建的第三方许可声明为 `THIRD-PARTY-NOTICES-macOS.txt`，依赖
 
 语言文件中的 `<键>@mac` 在 macOS 上代替 `<键>`，在其他平台忽略；含义相同只是称呼不同的文案用它，不在代码中按平台选键。
 
-界面沿用同一套布局，控件改用 macOS 的样式：系统字体、系统蓝、6 px 圆角，开关与分段控件按 macOS 的尺寸绘制。主题底色取自 `resources/theme.json`，控件与强调色在 `theme.rs` 中按平台替换，Windows 构建保持 Fluent 外观。标题栏左侧是系统交通灯，右侧只保留置顶按钮。主题选择跟随系统时取主窗口的 AppKit 外观，系统切换浅色与深色后界面随之切换。
+界面沿用同一套布局，控件改用 macOS 的样式：系统字体、系统蓝、6 px 圆角，开关与分段控件按 macOS 的尺寸绘制。主题底色取自 `resources/theme.json`，控件与强调色在 `theme.rs` 中按平台替换，Windows 构建保持 Fluent 外观。标题栏左侧是系统交通灯，右侧只保留置顶按钮。标题栏由 Argus 绘制，AppKit 不负责拖动：`caption::window_mover` 在登记为 `WindowControlArea::Drag` 的区域内按下并移动指针时，请求系统移动窗口；双击执行系统设置中选定的操作。主题选择跟随系统时取主窗口的 AppKit 外观，系统切换浅色与深色后界面随之切换。

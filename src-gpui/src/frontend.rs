@@ -966,6 +966,7 @@ pub fn run(host: Host, options: Options) -> anyhow::Result<()> {
                 charts,
                 hundred,
                 scrim,
+                grabbed: Default::default(),
             })
         }) {
             argus_core::diagnostics::warn(
@@ -1019,6 +1020,8 @@ struct DesktopRoot {
     charts: Entity<charts::ChartLayer>,
     hundred: Entity<hundred::HundredLayer>,
     scrim: Entity<dialogs::Scrim>,
+    /// Where a press that may move the window landed (`caption::window_mover`).
+    grabbed: caption::Grab,
 }
 
 impl Render for DesktopRoot {
@@ -1034,6 +1037,9 @@ impl Render for DesktopRoot {
             .child(self.charts.clone())
             .child(self.hundred.clone())
             .child(self.scrim.clone())
+            .when(theme::mac(), |root| {
+                root.child(caption::window_mover(self.grabbed.clone()))
+            })
     }
 }
 

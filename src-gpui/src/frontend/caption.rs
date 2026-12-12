@@ -33,6 +33,63 @@ pub(super) fn compact(window: &Window) -> bool {
     f32::from(window.viewport_size().width) < BUTTON_WIDTH * buttons + MIN_TITLE_WIDTH + reserved
 }
 
+/// Where the left button went down on a drag area, until it moves the window
+/// or is released.
+pub(super) type Grab = Rc<Cell<Option<Point<Pixels>>>>;
+
+/// How far the pointer goes before a press moves the window: a double click
+/// with an unsteady hand stays one.
+const GRAB_SLOP: f64 = 2.;
+
+/// Moves the window by its drag areas (`WindowControlArea::Drag`) and answers
+/// a double click there with the action chosen in System Settings. Windows
+/// does both from its own hit test; AppKit leaves them to the application,
+/// which draws the title row itself (`app_owns_titlebar_drag`). Controls in
+/// or above a drag area keep their presses, as they do on Windows.
+pub(super) fn window_mover(grab: Grab) -> impl IntoElement {
+    canvas(
+        |_, _, _| {},
+        move |_, _, window, _| {
+            let pressed = grab.clone();
+            window.on_mouse_event(move |event: &MouseDownEvent, phase, window, _| {
+                if phase == DispatchPhase::Capture {
+                    let grabs = event.button == MouseButton::Left
+                        && !window.is_fullscreen()
+                        && window.window_control_area_at(event.position)
+                            == Some(WindowControlArea::Drag);
+                    pressed.set(grabs.then_some(event.position));
+                }
+            });
+            let moved = grab.clone();
+            window.on_mouse_event(move |event: &MouseMoveEvent, phase, window, cx| {
+                if phase != DispatchPhase::Capture {
+                    return;
+                }
+                let Some(from) = moved.get() else { return };
+                if event.pressed_button != Some(MouseButton::Left) {
+                    moved.set(None);
+                } else if (event.position - from).magnitude() > GRAB_SLOP {
+                    moved.set(None);
+                    gpui_kit::base::TextSelection::end(window, cx);
+                    cx.stop_active_drag(window);
+                    window.start_window_move();
+                }
+            });
+            window.on_mouse_event(move |event: &MouseUpEvent, phase, window, _| {
+                if phase == DispatchPhase::Capture
+                    && event.button == MouseButton::Left
+                    && grab.take().is_some()
+                    && event.click_count == 2
+                {
+                    window.titlebar_double_click();
+                }
+            });
+        },
+    )
+    .absolute()
+    .size_0()
+}
+
 impl Desktop {
     /// Whether the main window stays above other windows.
     pub(super) fn keeps_on_top(&self) -> bool {
@@ -215,5 +272,62 @@ impl Desktop {
                 IconName::WindowClose,
                 close,
             ))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Grab, window_mover};
+    use gpui_test::{
+        Context, InteractiveElement, IntoElement, Modifiers, MouseButton, ParentElement, Render,
+        Styled, TestAppContext, VisualTestContext, Window, WindowControlArea, div, point, px,
+    };
+
+    /// A 40 px title row that drags the window, with a button at its start.
+    struct TitleRow(Grab);
+
+    impl Render for TitleRow {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            div()
+                .relative()
+                .size_full()
+                .child(
+                    div()
+                        .w_full()
+                        .h(px(40.))
+                        .window_control_area(WindowControlArea::Drag)
+                        .child(div().size(px(40.)).occlude()),
+                )
+                .child(window_mover(self.0.clone()))
+        }
+    }
+
+    /// Presses at `(x, y)` and moves the pointer by `distance` before letting
+    /// go. The test platform's `start_window_move` is `unimplemented!()`: a
+    /// press that moves the window panics.
+    fn drag(x: f32, y: f32, distance: f32) {
+        let mut cx = TestAppContext::single();
+        let grab = Grab::default();
+        let window = cx.add_window(|_, _| TitleRow(grab.clone()));
+        let mut cx = VisualTestContext::from_window(window.into(), &cx);
+        cx.run_until_parked();
+        let (from, to) = (point(px(x), px(y)), point(px(x + distance), px(y)));
+        cx.simulate_mouse_down(from, MouseButton::Left, Modifiers::default());
+        cx.simulate_mouse_move(to, MouseButton::Left, Modifiers::default());
+        cx.simulate_mouse_up(to, MouseButton::Left, Modifiers::default());
+        assert_eq!(grab.get(), None);
+    }
+
+    #[test]
+    #[should_panic(expected = "not implemented")]
+    fn a_drag_area_moves_the_window() {
+        drag(200., 20., 30.);
+    }
+
+    #[test]
+    fn a_control_the_page_and_an_unsteady_click_do_not_move_the_window() {
+        drag(20., 20., 30.);
+        drag(200., 60., 30.);
+        drag(200., 20., 1.);
     }
 }
