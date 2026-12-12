@@ -67,8 +67,8 @@ Argus 以当前用户的权限运行，不安装以 root 运行的组件，不�
 - Node.js 24.22.3 及以上的 24.x 版本，或 26.13.1 及以上的 26.x 版本
 
 ```sh
-git clone https://github.com/omsd512-W/argus-mac.git
-cd argus-mac
+git clone https://github.com/omsd512-W/Argus-macos.git
+cd Argus-macos
 node scripts/bundle-macos.mjs
 open target/release/bundle/Argus.app
 ```
