@@ -698,6 +698,12 @@ pub fn set_desktop_monitor_shown(shown: bool) {
     }
 }
 
+/// How many pixels, as the shell takes and gives places, a logical pixel of
+/// `window` is.
+pub(crate) fn window_scale(window: &gpui_kit::gpui::Window) -> f32 {
+    window.scale_factor()
+}
+
 /// The window's state as the sampler paces itself by it.
 pub fn sampling_state(hwnd: HWND) -> WindowState {
     if RUNTIME.flyout.load(Ordering::Relaxed)

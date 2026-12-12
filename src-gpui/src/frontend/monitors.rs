@@ -477,7 +477,7 @@ impl DeskMonitor {
     /// edge when it sits on the right half of its display; always inside
     /// that display's work area.
     fn place(&mut self, width: f32, height: f32, window: &mut Window, cx: &mut Context<Self>) {
-        let scale = window.scale_factor();
+        let scale = crate::shell::window_scale(window);
         let (wide, tall) = (
             (width * scale).round() as i32,
             (height * scale).round() as i32,
@@ -511,7 +511,7 @@ impl DeskMonitor {
         if width <= 0. || height <= 0. {
             return;
         }
-        let scale = window.scale_factor();
+        let scale = crate::shell::window_scale(window);
         if self.placed.is_none_or(|(placed_width, placed_height, at)| {
             state::measurement_changed(px(placed_width), px(width), scale)
                 || state::measurement_changed(px(placed_height), px(height), scale)
@@ -537,7 +537,7 @@ impl Render for DeskMonitor {
         let p = Palette::current(cx);
         let measured = self.measured.clone();
         let owner = cx.entity().downgrade();
-        let scale = window.scale_factor();
+        let scale = crate::shell::window_scale(window);
         let placed = self.placed;
         let settings = &self.settings;
         // What a strip takes; a panel takes its width and its content's height.
@@ -592,7 +592,7 @@ impl Render for DeskMonitor {
                     .child(
                         canvas(
                             move |bounds, window, cx| {
-                                let scale = window.scale_factor();
+                                let scale = crate::shell::window_scale(window);
                                 // Reached after the groups: where they are is known.
                                 let physical =
                                     |value: Pixels| (f32::from(value) * scale).round() as i32;
@@ -860,9 +860,10 @@ impl Desktop {
                             &view.settings,
                             AWAY,
                             AWAY,
-                            (desk::panel_width(view.settings.style) * window.scale_factor()).round()
-                                as i32,
-                            (120. * window.scale_factor()).round() as i32,
+                            (desk::panel_width(view.settings.style)
+                                * crate::shell::window_scale(window))
+                            .round() as i32,
+                            (120. * crate::shell::window_scale(window)).round() as i32,
                         );
                         window.bounds_changed(cx);
                         window.refresh();

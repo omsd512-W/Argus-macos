@@ -1,6 +1,6 @@
-// The macOS port reuses the Windows host modules while parts of the shell
-// (tray, hotkey, desk monitor, autostart) still have stubs that nothing calls.
-// Unreferenced helpers are expected until those are wired.
+// The macOS port reuses the Windows host modules, and parts of the shell
+// (the tray's flyouts, the taskbar monitor) are stubs there: helpers without
+// a caller are expected.
 #![cfg_attr(target_os = "macos", allow(dead_code))]
 #[cfg(target_os = "windows")]
 mod activation;

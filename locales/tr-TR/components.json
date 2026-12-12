@@ -475,6 +475,7 @@
   "thresholds": {
     "title": "Yüksek ve kritik",
     "desc": "Değerler, hem masaüstü hem görev çubuğu izleyicisinde Yüksek'te kehribar, Kritik'te kırmızı olur; sistem tepsisi simgesi CPU kullanımı satırını izler. Bekleme: bir değer ancak bir eşiği bu süre boyunca aştıktan sonra renk değiştirir ve yeniden biraz altına indiğinde eski rengine döner.",
+    "desc@mac": "Masaüstü izleyicisindeki değerler Yüksek’te kehribar, Kritik’te kırmızı olur. Bekleme: bir değer ancak bir eşiği bu süre boyunca aştıktan sonra renk değiştirir ve yeniden biraz altına indiğinde eski rengine döner.",
     "reading": "Değer",
     "now": "Şimdi",
     "high": "Yüksek",

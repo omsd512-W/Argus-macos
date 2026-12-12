@@ -327,12 +327,12 @@
     "minimized": {
       "title": "Taxa de atualização quando minimizado",
       "desc": "Intervalos mais longos reduzem o consumo em segundo plano, mas as regras podem levar até um intervalo para entrar em vigor em programas recém-iniciados; acima de 5 segundos, o histórico também fica mais esparso. Enquanto o monitor da área de trabalho ou o monitor da barra de tarefas estiver visível, a amostragem segue a taxa de atualização.",
-      "desc@mac": "Intervalos mais longos reduzem o consumo em segundo plano, mas as regras podem levar até um intervalo para entrar em vigor em programas recém-iniciados; acima de 5 segundos, o histórico também fica mais esparso."
+      "desc@mac": "Intervalos mais longos reduzem o consumo em segundo plano, mas as regras podem levar até um intervalo para entrar em vigor em programas recém-iniciados; acima de 5 segundos, o histórico também fica mais esparso. Enquanto o monitor da área de trabalho estiver visível, a amostragem segue a taxa de atualização."
     },
     "tray": {
       "title": "Taxa de atualização na bandeja do sistema",
       "desc": "Intervalos mais longos reduzem o consumo em segundo plano, mas as regras podem levar até um intervalo para entrar em vigor em programas recém-iniciados; acima de 5 segundos, o histórico também fica mais esparso. Enquanto o monitor da área de trabalho ou o monitor da barra de tarefas estiver visível, a amostragem segue a taxa de atualização.",
-      "desc@mac": "Intervalos mais longos reduzem o consumo em segundo plano, mas as regras podem levar até um intervalo para entrar em vigor em programas recém-iniciados; acima de 5 segundos, o histórico também fica mais esparso."
+      "desc@mac": "Intervalos mais longos reduzem o consumo em segundo plano, mas as regras podem levar até um intervalo para entrar em vigor em programas recém-iniciados; acima de 5 segundos, o histórico também fica mais esparso. Enquanto o monitor da área de trabalho estiver visível, a amostragem segue a taxa de atualização."
     },
     "background": {
       "error": "Não foi possível salvar a taxa de atualização: {error}"

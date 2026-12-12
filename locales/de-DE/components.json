@@ -475,6 +475,7 @@
   "thresholds": {
     "title": "Hoch und kritisch",
     "desc": "Werte werden bei „Hoch“ bernsteinfarben und bei „Kritisch“ rot, in der Desktopanzeige wie in der Taskleistenanzeige; das Infobereichssymbol folgt der Zeile CPU-Auslastung. Dauer: Ein Wert wechselt die Farbe erst, nachdem er einen Schwellenwert so lange überschritten hat, und wechselt zurück, sobald er etwas darunter liegt.",
+    "desc@mac": "Werte in der Desktopanzeige werden bei „Hoch“ bernsteinfarben und bei „Kritisch“ rot. Dauer: Ein Wert wechselt die Farbe erst, nachdem er einen Schwellenwert so lange überschritten hat, und wechselt zurück, sobald er etwas darunter liegt.",
     "reading": "Messwert",
     "now": "Aktuell",
     "high": "Hoch",

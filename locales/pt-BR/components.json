@@ -479,6 +479,7 @@
   "thresholds": {
     "title": "Alto e crítico",
     "desc": "Os valores ficam âmbar em Alto e vermelhos em Crítico, tanto no monitor da área de trabalho quanto no da barra de tarefas; o ícone da bandeja segue a linha de utilização da CPU. Duração: o valor só muda de cor após permanecer acima do limite por esse tempo, e volta ao normal depois de recuar um pouco.",
+    "desc@mac": "No monitor da área de trabalho, os valores ficam âmbar em Alto e vermelhos em Crítico. Duração: o valor só muda de cor após permanecer acima do limite por esse tempo, e volta ao normal depois de recuar um pouco.",
     "reading": "Leitura",
     "now": "Atual",
     "high": "Alto",

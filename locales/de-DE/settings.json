@@ -327,12 +327,12 @@
     "minimized": {
       "title": "Intervall bei minimiertem Fenster",
       "desc": "Längere Intervalle verringern den Hintergrundaufwand, verzögern die Anwendung von Regeln auf neue Programme aber um bis zu ein Intervall. Über 5 Sekunden wird auch der Verlauf seltener aufgezeichnet. Solange die Desktop- oder Taskleistenanzeige zu sehen ist, gilt das Aktualisierungsintervall.",
-      "desc@mac": "Längere Intervalle verringern den Hintergrundaufwand, verzögern die Anwendung von Regeln auf neue Programme aber um bis zu ein Intervall. Über 5 Sekunden wird auch der Verlauf seltener aufgezeichnet."
+      "desc@mac": "Längere Intervalle verringern den Hintergrundaufwand, verzögern die Anwendung von Regeln auf neue Programme aber um bis zu ein Intervall. Über 5 Sekunden wird auch der Verlauf seltener aufgezeichnet. Solange die Desktopanzeige zu sehen ist, gilt das Aktualisierungsintervall."
     },
     "tray": {
       "title": "Intervall im Infobereich",
       "desc": "Längere Intervalle verringern den Hintergrundaufwand, verzögern die Anwendung von Regeln auf neue Programme aber um bis zu ein Intervall. Über 5 Sekunden wird auch der Verlauf seltener aufgezeichnet. Solange die Desktop- oder Taskleistenanzeige zu sehen ist, gilt das Aktualisierungsintervall.",
-      "desc@mac": "Längere Intervalle verringern den Hintergrundaufwand, verzögern die Anwendung von Regeln auf neue Programme aber um bis zu ein Intervall. Über 5 Sekunden wird auch der Verlauf seltener aufgezeichnet."
+      "desc@mac": "Längere Intervalle verringern den Hintergrundaufwand, verzögern die Anwendung von Regeln auf neue Programme aber um bis zu ein Intervall. Über 5 Sekunden wird auch der Verlauf seltener aufgezeichnet. Solange die Desktopanzeige zu sehen ist, gilt das Aktualisierungsintervall."
     },
     "background": {
       "error": "Das Aktualisierungsintervall konnte nicht gespeichert werden: {error}"

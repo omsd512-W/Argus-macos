@@ -1,12 +1,13 @@
 //! The shell surface the interface uses on macOS.
 //!
 //! The menu bar item stands in for the Windows tray: it shows the processor
-//! load, brings the main window forward and hides it again. The desktop and
-//! taskbar monitors, the flyouts and the global hotkey have no macOS
-//! implementation in this build; the functions the interface shares with the
-//! Windows host exist so the interface compiles and runs, and those that
-//! would change something outside the main window do nothing rather than
-//! pretending to have worked.
+//! load, brings the main window forward and hides it again, as the hotkey
+//! does (`hotkey`). The desktop monitor (`desk`) and the cards beside it
+//! (`flyout`) are windows of their own (`panel`). There is no taskbar to show
+//! readings on, and the menu bar item has no flyouts: the functions the
+//! interface shares with the Windows host exist so the interface compiles and
+//! runs, and those that would change something outside the main window do
+//! nothing rather than pretending to have worked.
 use std::sync::{
     Mutex, OnceLock,
     atomic::{AtomicBool, AtomicU8, Ordering},
@@ -88,109 +89,29 @@ pub mod displays {
     }
 }
 
-pub mod desk {
-    //! The desktop monitor's window. Not implemented on macOS yet.
+#[path = "shell_macos/desk.rs"]
+pub mod desk;
+#[path = "shell_macos/flyout.rs"]
+pub mod flyout;
+#[path = "shell_macos/panel.rs"]
+mod panel;
 
-    use super::WindowHandle;
+/// What the handlers of the system's events act on; none before the main
+/// window is there.
+static HOST: OnceLock<Host> = OnceLock::new();
 
-    #[derive(Clone, Debug, PartialEq)]
-    pub struct Spot {
-        pub reading: String,
-        pub rect: [i32; 4],
-    }
-
-    pub(crate) fn install(_window: &gpui_kit::gpui::Window) -> WindowHandle {
-        WindowHandle(0)
-    }
-
-    pub(crate) fn on_screen(_window: WindowHandle) -> bool {
-        false
-    }
-
-    pub(crate) fn show(
-        _window: WindowHandle,
-        _monitor: &crate::settings::DesktopMonitor,
-        _x: i32,
-        _y: i32,
-        _width: i32,
-        _height: i32,
-    ) {
-    }
-
-    pub(crate) fn position(_window: WindowHandle) -> (i32, i32) {
-        (0, 0)
-    }
-
-    pub(crate) fn visible(_window: WindowHandle) -> bool {
-        false
-    }
-
-    pub fn origin(position: Option<[i32; 2]>, width: i32, height: i32, margin: i32) -> (i32, i32) {
-        if let Some([x, y]) = position {
-            return (x, y);
-        }
-        // The primary display is not readable without AppKit; place the
-        // monitor at the top right of a 1920×1080 work area.
-        (1920 - width.max(1) - margin, margin + height.min(0))
-    }
-
-    pub fn work_width(_at: Option<(i32, i32)>) -> i32 {
-        1920
-    }
-
-    pub fn resized(_x: i32, _y: i32, _old_width: i32, _width: i32, _height: i32) -> (i32, i32) {
-        (0, 0)
-    }
-
-    pub(crate) fn set_spots(_spots: Vec<Spot>) {}
-
-    pub(crate) fn spot_count() -> usize {
-        0
-    }
-
-    pub(crate) fn spot(_reading: &str) -> Option<Spot> {
-        None
-    }
-
-    pub(crate) fn hovered() -> Option<Spot> {
-        None
-    }
-
-    pub(crate) fn shown_rect() -> Option<[i32; 4]> {
-        None
-    }
+pub(crate) fn attach(host: &Host) {
+    let _ = HOST.set(host.clone());
 }
 
-pub mod flyout {
-    //! The tray flyouts' windows. There is no tray on macOS yet.
+fn host() -> Option<&'static Host> {
+    HOST.get()
+}
 
-    use super::WindowHandle;
-
-    pub(crate) fn install(_window: &gpui_kit::gpui::Window) -> WindowHandle {
-        WindowHandle(0)
-    }
-
-    pub(crate) fn set_passive(_passive: bool) {}
-
-    pub(crate) fn set_alpha(_window: WindowHandle, _alpha: Option<u8>) {}
-
-    pub(crate) fn place(_window: WindowHandle, _x: i32, _y: i32, _width: i32, _height: i32) {}
-
-    pub(crate) fn move_to(_window: WindowHandle, _x: i32, _y: i32) {}
-
-    pub(crate) fn activate(_window: WindowHandle) {}
-
-    pub(crate) fn dismiss_on_foreground(_pair: Option<(WindowHandle, isize)>) {}
-
-    pub(crate) fn hide(_window: WindowHandle) {}
-
-    pub(crate) fn visible(_window: WindowHandle) -> bool {
-        false
-    }
-
-    pub(crate) fn rect(_window: WindowHandle) -> [i32; 4] {
-        [0, 0, 0, 0]
-    }
+/// How many pixels, as the functions here take and give places, a logical
+/// pixel of `window` is: AppKit places windows in logical pixels.
+pub(crate) fn window_scale(_window: &gpui_kit::gpui::Window) -> f32 {
+    1.
 }
 
 // ---- Foreground and visibility -------------------------------------------
@@ -417,15 +338,28 @@ pub(crate) fn sample_anchor() -> Option<Anchor> {
 }
 
 pub fn set_desktop_monitor_shown(shown: bool) {
-    DESK_SHOWN.store(shown, Ordering::Release);
+    let before = DESK_SHOWN.swap(shown, Ordering::AcqRel);
+    // Shown while the window is away: a fresh sample at the faster pace.
+    if shown
+        && !before
+        && let Some(app) = host()
+    {
+        app.app().sampler.send(crate::sampler::Control::Refresh);
+    }
 }
 
+/// The window's state as the sampler paces itself by it.
 pub fn sampling_state(hwnd: HWND) -> WindowState {
-    window_state(hwnd)
+    if FLYOUT_OPEN.load(Ordering::Acquire) || DESK_SHOWN.load(Ordering::Acquire) {
+        WindowState::Shown
+    } else {
+        window_state(hwnd)
+    }
 }
 
+/// Where the pointer is on screen.
 pub fn cursor() -> [i32; 2] {
-    [0, 0]
+    panel::pointer()
 }
 
 /// The window's title, by which tests tell windows apart.
@@ -539,16 +473,35 @@ pub(crate) fn taskbar_default_family() -> &'static str {
     ".AppleSystemUIFont"
 }
 
+/// What the pointer rests on in the desktop monitor, and where the card for
+/// it opens.
 pub fn desk_hovered() -> Option<(String, Anchor)> {
-    None
+    let hovered = desk::hovered()?;
+    Some((hovered.reading.clone(), anchor_beside_desk(&hovered)?))
 }
 
-pub fn desk_spot(_reading: &str) -> Option<Anchor> {
-    None
+/// Where the card of the desktop monitor's group whose first reading is
+/// `reading` opens while the monitor shows it: for tests.
+pub fn desk_spot(reading: &str) -> Option<Anchor> {
+    anchor_beside_desk(&desk::spot(reading)?)
 }
 
+/// The desktop monitor's window on screen, while it shows.
 pub fn desk_monitor_rect() -> Option<[i32; 4]> {
-    None
+    desk::shown_rect()
+}
+
+fn anchor_beside_desk(placed: &desk::Placed) -> Option<Anchor> {
+    let [left, top, right, bottom] = placed.part;
+    let screen = panel::nearest(&panel::screens(), (left + right) / 2, (top + bottom) / 2)?;
+    Some(Anchor {
+        icon: placed.part,
+        work: screen.work,
+        monitor: screen.frame,
+        scale: screen.scale,
+        overflow: None,
+        aside: Some(placed.window),
+    })
 }
 
 pub mod hotkey {
@@ -556,7 +509,6 @@ pub mod hotkey {
     //! Everything here runs on the main thread, which Carbon's events belong
     //! to; synchronous commands run there.
 
-    use std::sync::Mutex;
     use std::time::Duration;
 
     use crate::hotkey::{Accelerator, HotkeyError, RegisterError, Registrar, Staged, mac, parse};
@@ -572,7 +524,9 @@ pub mod hotkey {
             mac::register(a)
         }
 
-        fn unregister(&mut self, _a: &Accelerator) {}
+        fn unregister(&mut self, a: &Accelerator) {
+            mac::unregister(a);
+        }
     }
 
     /// A hotkey change checked and staged; completing it after the save is

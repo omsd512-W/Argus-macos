@@ -2,8 +2,8 @@
 //!
 //! The window itself is GPUI's; this module binds it to the host, installs
 //! the application menu and applies the settings that need the platform.
-//! The menu bar item lives in `shell`; taskbar monitor, flyouts and the
-//! global hotkey do not exist on macOS in this build.
+//! The menu bar item, the hotkey and the desktop monitor live in `shell`;
+//! there is no taskbar monitor on macOS.
 use std::cell::RefCell;
 use std::sync::atomic::{AtomicBool, Ordering};
 
@@ -58,6 +58,7 @@ pub(crate) fn attach_window(host: &Host, options: &Options, window: &mut Window,
     // The host's `NativeWindow` only needs a non-zero identity to report that
     // the main window exists. Nothing on macOS drives it through a handle.
     host.bind_window(HWND(1));
+    crate::shell::attach(host);
     crate::macos_native::remember_main_window(window);
     install_app_integration(host, cx);
     crate::shell::note_system_dark(follows_dark(cx.window_appearance()));

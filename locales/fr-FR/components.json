@@ -479,6 +479,7 @@
   "thresholds": {
     "title": "Élevé et critique",
     "desc": "Les valeurs passent à l’ambre au seuil Élevé et au rouge au seuil Critique, sur le moniteur de bureau comme sur celui de la barre des tâches ; l’icône de la zone de notification suit la ligne Utilisation du CPU. Durée : une valeur ne change de couleur qu’après avoir dépassé un seuil pendant ce temps, et reprend sa couleur une fois un peu en deçà.",
+    "desc@mac": "Sur le moniteur de bureau, les valeurs passent à l’ambre au seuil Élevé et au rouge au seuil Critique. Durée : une valeur ne change de couleur qu’après avoir dépassé un seuil pendant ce temps, et reprend sa couleur une fois un peu en deçà.",
     "reading": "Mesure",
     "now": "Actuel",
     "high": "Élevé",

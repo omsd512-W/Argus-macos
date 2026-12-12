@@ -511,7 +511,7 @@ impl Flyout {
     /// (on its way there still, or not yet settled).
     fn setting_out(&self, window: &Window) -> Glide {
         let [x, y, right, bottom] = crate::shell::flyout::rect(self.hwnd);
-        let gap = (GAP * window.scale_factor()).round() as i32;
+        let gap = (GAP * crate::shell::window_scale(window)).round() as i32;
         let (rest_x, rest_y) = self.anchor.place(right - x, bottom - y, gap);
         Glide {
             from: self.anchor,
@@ -539,7 +539,7 @@ impl Flyout {
     /// Gives the window `height` logical pixels beside the icon, or where
     /// it has glided to on its way there, and shows it.
     fn place(&mut self, height: f32, window: &mut Window, cx: &mut Context<Self>) {
-        let scale = window.scale_factor();
+        let scale = crate::shell::window_scale(window);
         let width = (self.kind.width() * scale).round() as i32;
         let tall = (height * scale).round() as i32;
         let (x, y) = if self.priming {
@@ -559,7 +559,7 @@ impl Flyout {
         if self.glide.is_none() {
             return false;
         }
-        let scale = window.scale_factor();
+        let scale = crate::shell::window_scale(window);
         let width = (self.kind.width() * scale).round() as i32;
         let tall = (self.placed * scale).round() as i32;
         let ((x, y), there) = self.position(width, tall, (GAP * scale).round() as i32);
@@ -586,7 +586,11 @@ impl Flyout {
             return;
         }
         self.heights[self.kind.index()] = Some(measured);
-        if state::measurement_changed(px(self.placed), px(measured), window.scale_factor()) {
+        if state::measurement_changed(
+            px(self.placed),
+            px(measured),
+            crate::shell::window_scale(window),
+        ) {
             // Laid out again at the new size before it shows.
             self.place(measured, window, cx);
             return;
@@ -1030,7 +1034,7 @@ impl Flyout {
     /// the work area has room for (`Anchor::tallest`): a longer list
     /// scrolls between the title and the hint.
     fn cut_card(&self, p: Palette, window: &Window) -> Div {
-        let scale = window.scale_factor();
+        let scale = crate::shell::window_scale(window);
         let tallest = self.anchor.tallest((GAP * scale).round() as i32) as f32 / scale;
         let cut = &self.readings.cut;
         let rows = cut.iter().map(|row| {
@@ -1473,7 +1477,7 @@ impl Render for Flyout {
                             let changed = state::measurement_changed(
                                 px(before),
                                 px(height),
-                                window.scale_factor(),
+                                crate::shell::window_scale(window),
                             );
                             if changed {
                                 measured.set(height);
@@ -1733,6 +1737,7 @@ impl Desktop {
         let settings = &self.held.settings;
         (settings.tray_visible && (settings.tray_card || settings.tray_menu == TrayMenu::Panel))
             || settings.taskbar_monitor.enabled
+            || (theme::mac() && settings.desktop_monitor.enabled)
     }
 
     /// Makes the flyout window, hidden, unless it exists: a flyout then only

@@ -1627,9 +1627,11 @@ pub fn pair_level(gauge: &Gauge, index: usize) -> Level {
 
 // ---- Desktop monitor grouping & text pieces -------------------------------------
 
-/// The panel's width in each style, logical pixels.
+/// The panel's width in each style, logical pixels. macOS's font sets the
+/// marks and figures of a pair of rates wider, which would cut their name.
 pub fn panel_width(style: DeskStyle) -> f32 {
     match style {
+        DeskStyle::List if cfg!(target_os = "macos") => 276.,
         DeskStyle::List => 264.,
         DeskStyle::Curves => 280.,
         DeskStyle::Gauges => 320.,

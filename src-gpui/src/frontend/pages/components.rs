@@ -93,9 +93,9 @@ struct OptionRow {
 #[cfg(not(target_os = "macos"))]
 pub(in crate::frontend) const SECTIONS: [&str; 5] =
     ["tray", "desktop", "taskbar", "thresholds", "planned"];
-/// The monitors have no macOS implementation; the tray is the menu bar there.
+/// macOS has no taskbar; the tray is the menu bar there.
 #[cfg(target_os = "macos")]
-pub(in crate::frontend) const SECTIONS: [&str; 1] = ["tray"];
+pub(in crate::frontend) const SECTIONS: [&str; 3] = ["tray", "desktop", "thresholds"];
 /// The icon of the thresholds' section, which is no component.
 const THRESHOLDS_GLYPH: &str = "WarningIcon";
 

@@ -475,6 +475,7 @@
   "thresholds": {
     "title": "High and critical",
     "desc": "Values turn amber at High and red at Critical, on the desktop and taskbar monitors alike; the tray icon follows the CPU usage row. Hold: a value changes color only after staying past a threshold this long, and changes back once a little inside it again.",
+    "desc@mac": "Values on the desktop monitor turn amber at High and red at Critical. Hold: a value changes color only after staying past a threshold this long, and changes back once a little inside it again.",
     "reading": "Reading",
     "now": "Now",
     "high": "High",

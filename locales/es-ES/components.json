@@ -479,6 +479,7 @@
   "thresholds": {
     "title": "Alto y crítico",
     "desc": "Los valores se vuelven ámbar en Alto y rojos en Crítico, igual en el monitor de escritorio y en el de la barra de tareas; el icono de la bandeja sigue la fila de uso de CPU. Duración: un valor cambia de color solo tras superar un umbral durante ese tiempo, y vuelve a su color al bajar un poco de él.",
+    "desc@mac": "Los valores del monitor de escritorio se vuelven ámbar en Alto y rojos en Crítico. Duración: un valor cambia de color solo tras superar un umbral durante ese tiempo, y vuelve a su color al bajar un poco de él.",
     "reading": "Lectura",
     "now": "Actual",
     "high": "Alto",
