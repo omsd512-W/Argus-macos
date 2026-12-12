@@ -36,21 +36,29 @@ Argus 是 Windows（x64 与 ARM64）原生应用。`argus-core` 读取系统数�
 | 不可用的能力 | 原因 |
 | --- | --- |
 | 句柄查询、连接列表、断开连接 | macOS 没有对等的系统接口 |
-| 每进程网络、CPU 电压 | 尚未接入 macOS |
+| CPU 电压 | 尚未接入 macOS |
 | 更改系统服务、删除服务 | 需要 root；Argus 不附带以 root 运行的组件 |
 | 桌面与任务栏监控、全局快捷键、替换系统任务管理器、安装更新 | 尚未接入 macOS |
 
+设置、组件与首次引导不列出在 macOS 上不起作用的项目：两个页面的分区由各自的 `SECTIONS` 决定，卡片由 `section_rail.rs` 的 `NOT_ON_MACOS` 决定，首次引导的步骤由 `onboarding.rs` 的 `MACOS_STEPS` 决定。上游发布的安装包只适用于 Windows，macOS 构建不检查更新。
+
 进程操作按同一用户的权限执行：结束、挂起、恢复与优先级经 `kill` 和 `setpriority`，修改前核对 PID 与启动时间；没有权限时返回“拒绝访问”。结束访达（Finder）由 launchd 重新启动，与资源管理器的“重新启动”走同一条流程。菜单栏图标显示 CPU 占用，单击显示或隐藏主窗口；关闭窗口按设置隐藏到菜单栏或退出。再次启动经 Unix 域套接字转交给已运行的实例。登录时启动写入用户的 LaunchAgent。窗口位置与大小保存在 `preferences.json`，按 AppKit 的屏幕坐标恢复。
 
-进程名单取自 `KERN_PROC` sysctl，包含全部账户的进程与 `kernel_task`。内核只向本账户开放 libproc 的计数器，其他账户的进程（约占三分之一）改由系统自带的 setuid 工具读取（`mac/foreign.rs`），Argus 自身不需要更高权限：每次采样运行一次 `ps` 取 CPU 时间，常驻一个 `top` 每 5 秒取一次内存与线程数，`top` 在 Argus 退出后随管道关闭而结束。这些进程的磁盘读写没有来源，显示为未知。`crates/argus-core/tests/mac_readings.rs` 在本机上逐个进程核对名单、内存与 CPU 时间是否与这两个工具一致。
+进程名单取自 `KERN_PROC` sysctl，包含全部账户的进程与 `kernel_task`。内核只向本账户开放 libproc 的计数器，其他账户的进程（约占三分之一）改由系统自带的 setuid 工具读取（`mac/foreign.rs`），Argus 自身不需要更高权限：每次采样运行一次 `ps` 取 CPU 时间，常驻一个 `top` 每 5 秒取一次内存与线程数，`top` 在 Argus 退出后随管道关闭而结束。这些进程的磁盘读写没有来源，显示为未知。
+
+每个进程的网络流量取自系统自带的 `nettop`（`mac/traffic.rs`），每秒一次，含已关闭的连接与本机回环，与 Windows 的口径一致。内核的连接计数对没有苹果授权的程序只给出本账户的进程，因此不直接读取。`nettop` 运行在单独的伪终端中：输出不会滞留，Argus 无论以何种方式退出，系统都会挂断该终端并使其结束。
+
+程序的名称、版本、发布者与图标由 `mac_programs.rs` 读取，经 `MetaStore` 在后台线程解析并按路径缓存。图标与名称来自程序所在的应用包；辅助进程自身没有图标，取外层第一个带图标的应用。不在应用包内的程序没有图标。名称按系统语言显示，要求应用包的 `Info.plist` 设置 `CFBundleAllowMixedLocalizations`，否则显示英文。`crates/argus-core/tests/mac_readings.rs` 在本机上逐个进程核对名单、内存与 CPU 时间是否与这两个工具一致。
 
 采集口径与 Windows 不同，以活动监视器为准。进程的“内存”与“提交大小”都是物理占用（physical footprint），含已压缩的部分，不含与其他进程共享的页；macOS 的虚拟地址空间不计入提交。系统的“使用中”为总量减去空闲页与缓存，缓存为文件页加可清除页，因此固件预留的内存也计入使用中。CPU 沿用 Windows 任务管理器的口径，以全部处理器为 100%，活动监视器以单个处理器为 100%。用户编号 500 以下的系统账户归入系统会话，其余账户各为一个登录会话，编号由用户编号推出；“隐藏系统进程”按程序所在的受保护目录判断。网络适配器只列 `en*` 与 `utun*`；磁盘只列物理卷，不列磁盘映像。GPU 利用率取自 IOAccelerator 的 `PerformanceStatistics`，渲染（Renderer）与分块（Tiler）两个阶段各为一个引擎；每个进程的占用由 IOAccelerator 下各客户端累计的 GPU 时间求差（`mac/gpu.rs`）。GPU 使用整机内存，共享内存的总量即内存容量，不显示专用内存、驱动与 DirectX。
 
-温度与风扇取自系统管理控制器（`mac/smc.rs`），功耗取自 IOReport 的能量计数（`mac/ioreport.rs`），macOS 27 上 `Energy Model` 的计数常常不动，改用 AppleCLPC 驱动的计数（`mac/clpc.rs`）；这些都不需要更高权限。`mac/sensors.rs` 在 `BoundedWorker` 的后台线程读取，较慢的读数不拖延采样。核心的类型按 `hw.perflevel*` 与设备树的 `cluster-type` 判断，不假定编号靠前的是性能核；M5 一代有“超级核”与“性能核”，没有能效核。各核心的频率由 IOReport 中该核心在各档位停留的时间加权得出，档位对应的频率取自设备树 `pmgr` 的 `voltage-states`（`mac/cpu.rs`）。传感器的键、CLPC 计数的编号与 IOReport 的用法参考 macmon（MIT，许可全文在 `mac/clpc.rs`）。
+温度与风扇取自系统管理控制器（`mac/smc.rs`），功耗取自 IOReport 的能量计数（`mac/ioreport.rs`），macOS 27 上 `Energy Model` 的计数常常不动，改用 AppleCLPC 驱动的计数（`mac/clpc.rs`）；这些都不需要更高权限。`mac/sensors.rs` 在 `BoundedWorker` 的后台线程读取，较慢的读数不拖延采样。核心的类型按 `hw.perflevel*` 与设备树的 `cluster-type` 判断，不假定编号靠前的是性能核；M5 一代有“超级核”与“性能核”，没有能效核。各核心的频率由 IOReport 中该核心在各档位停留的时间加权得出，档位对应的频率取自设备树 `pmgr` 的 `voltage-states`（`mac/cpu.rs`）。传感器的键、CLPC 计数的编号与 IOReport 的用法参考 macmon（MIT，许可见 `crates/argus-core/vendor/macmon`）。
 
 服务即 launchd 的任务（`mac_launchd.rs`、`services/launchd.rs`），经 `launchctl print` 列出系统域与当前用户的两个域，名称为完整目标，如 `system/com.openssh.sshd`。启动类型中“自动”为随域启动，“按需”为等待触发；用户在 launchd 中的选择优先于定义文件的 `Disabled`，没有定义文件的任务不显示启动类型。当前用户的任务可直接更改；系统域的更改由 launchd 拒绝，Argus 报告“拒绝访问”。停止会从 launchd 卸载任务，否则设为保持运行的任务会立即重启；再次启动时由定义文件重新载入。没有定义文件的任务卸载后无法再载入，只向其进程发送 SIGTERM。
 
 启动项（`startup/launchd.rs`）有三个来源：“系统设置”中登录时打开的应用，`LaunchAgents` 与 `LaunchDaemons` 文件夹中的定义，以及应用自行注册、没有定义文件的任务。登录时打开的应用只能在“系统设置”中更改，Argus 给出入口。发布者取自程序签名的证书，不验证签名。登录项数据库（`mac_background_items.rs`）只有获得“完全磁盘访问”的程序才能读取，可读时补充发布者与用户在“系统设置”中关闭的项目，不可读时不影响列表。删除把定义文件移到废纸篓。
+
+macOS 构建的第三方许可声明为 `THIRD-PARTY-NOTICES-macOS.txt`，依赖变化后由 `node scripts/notices.mjs --macos` 重新生成，随应用一起分发。
 
 语言文件中的 `<键>@mac` 在 macOS 上代替 `<键>`，在其他平台忽略；含义相同只是称呼不同的文案用它，不在代码中按平台选键。
 
