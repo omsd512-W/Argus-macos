@@ -35,8 +35,17 @@ use super::{
 };
 use crate::process::ProcessRow;
 
+/// `struct sigaction`.
+#[repr(C)]
+struct SignalAction {
+    handler: usize,
+    mask: u32,
+    flags: c_int,
+}
+
 unsafe extern "C" {
     fn signal(number: c_int, handler: usize) -> usize;
+    fn sigaction(number: c_int, new: *const SignalAction, old: *mut SignalAction) -> c_int;
 }
 
 /// The reports a new `nettop` takes to tell of every process there is. What
@@ -277,15 +286,16 @@ fn let_hang_up() {
     const HANG_UP: c_int = 1;
     const IGNORE: usize = 1;
     extern "C" fn nothing(_: c_int) {}
-    // SAFETY: the handler touches nothing.
+    let mut now = std::mem::MaybeUninit::<SignalAction>::zeroed();
+    // SAFETY: the structure is the system's, and the handler touches nothing.
     unsafe {
-        let before = signal(HANG_UP, IGNORE);
-        let handler = if before == IGNORE {
-            nothing as extern "C" fn(c_int) as usize
-        } else {
-            before
-        };
-        signal(HANG_UP, handler);
+        // Only asked: ignoring it even for a moment would be passed on to
+        // what another thread starts in that moment.
+        if sigaction(HANG_UP, std::ptr::null(), now.as_mut_ptr()) == 0
+            && now.assume_init().handler == IGNORE
+        {
+            signal(HANG_UP, nothing as extern "C" fn(c_int) as usize);
+        }
     }
 }
 
@@ -331,6 +341,15 @@ mod tests {
             .collect()
     }
 
+    /// Whether no other is left soon: what has been hung up on takes a moment
+    /// to end.
+    fn all_end(before: &[u32]) -> bool {
+        (0..60).any(|_| {
+            std::thread::sleep(Duration::from_millis(50));
+            abandoned().iter().all(|pid| before.contains(pid))
+        })
+    }
+
     #[test]
     fn none_is_left_running_however_early_its_terminal_goes() {
         let before = abandoned();
@@ -340,12 +359,24 @@ mod tests {
             child.kill().unwrap();
             child.wait().unwrap();
         }
-        // What has been hung up on takes a moment to end.
-        let ended = (0..40).any(|_| {
-            std::thread::sleep(Duration::from_millis(50));
-            abandoned().iter().all(|pid| before.contains(pid))
-        });
-        assert!(ended, "{:?}, before {before:?}", abandoned());
+        assert!(all_end(&before), "{:?}, before {before:?}", abandoned());
+    }
+
+    #[test]
+    fn none_is_left_running_where_several_start_at_once() {
+        let before = abandoned();
+        for _ in 0..12 {
+            std::thread::scope(|scope| {
+                for _ in 0..8 {
+                    scope.spawn(|| {
+                        let traffic = Traffic::start();
+                        std::thread::sleep(Duration::from_millis(40));
+                        drop(traffic);
+                    });
+                }
+            });
+        }
+        assert!(all_end(&before), "{:?}, before {before:?}", abandoned());
     }
 
     #[test]
