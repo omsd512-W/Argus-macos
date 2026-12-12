@@ -937,9 +937,10 @@ impl Desktop {
                     .min(right - left);
                 // The shortcut rests at the end of an empty, idle box that
                 // has room for it beside the whole placeholder.
-                let hint_width = theme::text_width(SEARCH_HINT, theme::font(11.), window, cx)
-                    .ceil()
-                    + px(10. + 2. + 8.);
+                let hint_width =
+                    theme::text_width(chords::written(SEARCH_HINT), theme::font(11.), window, cx)
+                        .ceil()
+                        + px(10. + 2. + 8.);
                 let hint = empty && !focused && width >= fit + hint_width;
                 // A Fluent text box (`.process.search input`): the control face with a
                 // stronger bottom edge; focused, a 2 px accent bottom on the raised
@@ -1017,7 +1018,7 @@ impl Desktop {
                                         .rounded(px(3.))
                                         .text_size(theme::font(11.))
                                         .text_color(p.faint)
-                                        .child(SEARCH_HINT),
+                                        .child(chords::written(SEARCH_HINT)),
                                 ),
                         )
                     });

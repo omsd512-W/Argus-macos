@@ -5,6 +5,7 @@ mod assets;
 mod backend;
 mod caption;
 mod charts;
+mod chords;
 mod collation;
 mod columns;
 mod command_backend;

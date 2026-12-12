@@ -1403,7 +1403,7 @@ impl MenuItem {
         self
     }
     pub(super) fn hint(mut self, hint: &'static str) -> Self {
-        self.hint = Some(hint);
+        self.hint = Some(chords::written(hint));
         self
     }
     pub(super) fn submenu(mut self, children: Vec<MenuItem>) -> Self {

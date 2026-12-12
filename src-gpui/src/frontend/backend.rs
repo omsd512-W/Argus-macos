@@ -1660,7 +1660,7 @@ impl Desktop {
             cx.stop_propagation();
             return;
         }
-        if m.control && !m.alt && !m.shift && !m.platform {
+        if chords::held(&m) && !m.alt && !m.shift && !chords::foreign(&m) {
             if let Ok(index) = key.parse::<usize>()
                 && index > 0
                 && index <= PAGES.len()
@@ -1738,7 +1738,7 @@ impl Desktop {
                 // list, with Ctrl too besides those picked.
                 self.process.last_select = None;
                 let action = if m.shift && self.nav.page == Page::Processes {
-                    FrontendAction::Pick(picks::Pick::Range(key.clone(), m.control))
+                    FrontendAction::Pick(picks::Pick::Range(key.clone(), chords::held(&m)))
                 } else {
                     FrontendAction::Select(key.clone())
                 };
@@ -1804,10 +1804,10 @@ impl Desktop {
         // selected, as Ctrl+C below leaves that to the window.
         if self.nav.page == Page::Processes
             && key == "a"
-            && m.control
+            && chords::held(&m)
             && !m.shift
             && !m.alt
-            && !m.platform
+            && !chords::foreign(&m)
             && !gpui_kit::base::TextSelection::has_selection(window, cx)
         {
             self.act(FrontendAction::Pick(picks::Pick::All), window, cx);
@@ -1820,9 +1820,9 @@ impl Desktop {
         // columns it shows (`list_copy`).
         if self.nav.page.is_list()
             && key == "c"
-            && m.control
+            && chords::held(&m)
             && !m.alt
-            && !m.platform
+            && !chords::foreign(&m)
             && !gpui_kit::base::TextSelection::has_selection(window, cx)
         {
             // Rows picked together copy a line each.
@@ -2059,7 +2059,7 @@ impl Desktop {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let paused = event.modifiers.control
+        let paused = chords::held(&event.modifiers)
             && matches!(self.nav.page, Page::Processes | Page::Performance)
             && self.overlay.modal.is_none()
             && !self

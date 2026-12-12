@@ -1099,7 +1099,7 @@ impl Desktop {
                         .flex()
                         .items_center()
                         .gap(px(4.))
-                        .child(self.keycaps(&["Ctrl".into(), "1".into()], false, 0.))
+                        .child(self.keycaps(&[chords::keys("Ctrl"), "1".into()], false, 0.))
                         .child("–")
                         .child(self.keycaps(&[Page::ALL.len().to_string()], false, 0.)),
                 )
@@ -1118,7 +1118,7 @@ impl Desktop {
                             vec![
                                 ('\u{1}', ctrl_digits),
                                 ('\u{2}', keys(["Ctrl", "Tab"])),
-                                ('\u{3}', keys(["Ctrl", "F"])),
+                                ('\u{3}', keys([&chords::keys("Ctrl"), "F"])),
                             ],
                         ),
                         label("onboarding.tips.menu").into_any_element(),
