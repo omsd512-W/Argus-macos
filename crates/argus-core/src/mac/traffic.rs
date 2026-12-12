@@ -8,19 +8,17 @@
 //! since closed included, for about 0.7 % of one processor. Traffic on the
 //! loopback interface counts too, as it does on Windows.
 //!
-//! It runs in a terminal of its own. Writing to anything else it holds its
-//! output back; and as the terminal goes with Argus however that ends, the
-//! kernel then hangs up on `nettop`, which without any input left would spin.
+//! It runs in a terminal of its own, which `/usr/bin/script` opens for it.
+//! Writing to anything else it holds its output back; and without any input
+//! left it would spin. `script` ends when Argus does, however that happens,
+//! and the kernel then hangs up on `nettop`. Argus does not open the terminal
+//! itself: handing it over takes a `fork`, and a copy of a program with this
+//! many threads sometimes crashes before it becomes the other program.
 
 use std::{
     collections::HashMap,
-    ffi::{c_char, c_int, c_ulong, c_void},
-    fs::File,
-    io::{BufRead, BufReader, Error},
-    os::{
-        fd::{AsRawFd, FromRawFd, OwnedFd},
-        unix::process::CommandExt,
-    },
+    ffi::c_int,
+    io::{BufRead, BufReader},
     process::{Child, Stdio},
     sync::{
         Arc, Mutex,
@@ -36,16 +34,6 @@ use super::{
 use crate::process::ProcessRow;
 
 unsafe extern "C" {
-    fn openpty(
-        master: *mut c_int,
-        slave: *mut c_int,
-        name: *mut c_char,
-        settings: *const c_void,
-        size: *const c_void,
-    ) -> c_int;
-    fn fcntl(fd: c_int, command: c_int, ...) -> c_int;
-    fn ioctl(fd: c_int, request: c_ulong, ...) -> c_int;
-    fn setsid() -> c_int;
     fn signal(number: c_int, handler: usize) -> usize;
 }
 
@@ -160,6 +148,7 @@ impl Traffic {
         let _ = std::thread::Builder::new()
             .name("argus-nettop".into())
             .spawn(move || {
+                let_hang_up();
                 keep_running("process traffic", &reader.stopped, || {
                     let ended = run(&reader);
                     // A new one counts from the start.
@@ -236,21 +225,19 @@ fn rate(before: Bytes, after: Bytes, from: Instant, to: Instant) -> Bytes {
 
 /// One `nettop`, from its start to its end.
 fn run(state: &State) -> std::io::Result<()> {
-    let (master, slave) = terminal()?;
-    let mut command = tool("/usr/bin/nettop");
-    command
+    let mut child = tool("/usr/bin/script")
+        .args(["-q", "/dev/null", "/usr/bin/nettop"])
         .args(["-P", "-x", "-n", "-L", "0", "-s", "1"])
         .args(["-J", "bytes_in,bytes_out"])
-        .stdin(Stdio::from(slave.try_clone()?))
-        .stdout(Stdio::from(slave));
-    // SAFETY: only system calls that are safe between `fork` and `exec`.
-    unsafe { command.pre_exec(attach) };
-    let child = command.spawn()?;
-    // It holds the last other end of the terminal, whose end is then its own.
-    drop(command);
+        // Held open: the end of its input is passed on to `nettop`.
+        .stdin(Stdio::piped())
+        .spawn()?;
+    let Some(output) = child.stdout.take() else {
+        return Ok(());
+    };
     *lock(&state.child) = Some(child);
     let mut read = Ok(());
-    for line in BufReader::new(File::from(master)).lines() {
+    for line in BufReader::new(output).lines() {
         if state.stopped.load(Ordering::Acquire) {
             break;
         }
@@ -270,39 +257,24 @@ fn run(state: &State) -> std::io::Result<()> {
     read
 }
 
-/// The two ends of a new terminal: Argus's, and the one for `nettop`.
-fn terminal() -> std::io::Result<(OwnedFd, OwnedFd)> {
-    const SET_FLAGS: c_int = 2;
-    const CLOSE_ON_EXEC: c_int = 1;
-    let (mut master, mut slave) = (-1, -1);
-    let (name, default) = (std::ptr::null_mut(), std::ptr::null());
-    if unsafe { openpty(&mut master, &mut slave, name, default, default) } != 0 {
-        return Err(Error::last_os_error());
-    }
-    let ends = unsafe { (OwnedFd::from_raw_fd(master), OwnedFd::from_raw_fd(slave)) };
-    for end in [&ends.0, &ends.1] {
-        // Another program that kept Argus's end would keep the terminal.
-        if unsafe { fcntl(end.as_raw_fd(), SET_FLAGS, CLOSE_ON_EXEC) } != 0 {
-            return Err(Error::last_os_error());
-        }
-    }
-    Ok(ends)
-}
-
-/// In the new process: makes the terminal at its input the one it is
-/// controlled by, so that it is told when that hangs up.
-fn attach() -> std::io::Result<()> {
+/// Argus may have been started with the hang-up signal ignored (`nohup`),
+/// which the programs it starts would inherit, and `nettop` would not end
+/// with its terminal. A signal that is handled is at its default in them, so
+/// Argus goes on ignoring it by a handler that does nothing.
+fn let_hang_up() {
     const HANG_UP: c_int = 1;
-    const DEFAULT: usize = 0;
-    const CONTROL_TERMINAL: c_ulong = 0x2000_7461;
+    const IGNORE: usize = 1;
+    extern "C" fn nothing(_: c_int) {}
+    // SAFETY: the handler touches nothing.
     unsafe {
-        // Argus may have been started with it ignored (`nohup`).
-        signal(HANG_UP, DEFAULT);
-        if setsid() < 0 || ioctl(0, CONTROL_TERMINAL, 0) != 0 {
-            return Err(Error::last_os_error());
-        }
+        let before = signal(HANG_UP, IGNORE);
+        let handler = if before == IGNORE {
+            nothing as extern "C" fn(c_int) as usize
+        } else {
+            before
+        };
+        signal(HANG_UP, handler);
     }
-    Ok(())
 }
 
 #[cfg(test)]
