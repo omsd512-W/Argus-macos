@@ -319,8 +319,13 @@ impl Sources for HostSources {
     }
 
     fn services(&self) -> Result<Vec<ServiceInfo>, String> {
-        argus_app::commands::list_services(&self.host.app().services)
-            .map_err(|_| "The list of services could not be read.".to_owned())
+        argus_app::commands::list_services(&self.host.app().services).map_err(|_| {
+            if cfg!(windows) {
+                "The list of Windows services could not be read.".to_owned()
+            } else {
+                "The list of services could not be read.".to_owned()
+            }
+        })
     }
 
     fn startup(&self) -> Vec<StartupItem> {

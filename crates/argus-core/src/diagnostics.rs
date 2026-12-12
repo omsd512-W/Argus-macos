@@ -208,7 +208,10 @@ pub fn without_account<'a>(value: &'a Path, own: Option<&Path>) -> Cow<'a, Path>
 fn profile_index(parts: &[std::path::Component<'_>]) -> Option<usize> {
     use std::path::Component;
     // Shared folders and the system profile name no account.
-    const SHARED: [&str; 5] = ["Public", "Default", "Default User", "All Users", "Shared"];
+    #[cfg(windows)]
+    const SHARED: [&str; 4] = ["Public", "Default", "Default User", "All Users"];
+    #[cfg(not(windows))]
+    const SHARED: [&str; 1] = ["Shared"];
     let is_profile = |users: &std::ffi::OsStr, name: &std::ffi::OsStr| {
         users.eq_ignore_ascii_case("Users")
             && !SHARED

@@ -851,8 +851,9 @@ impl Desktop {
             .as_deref()
             .into_iter()
             .flatten()
-            // One that is not running has no process: 0, which is the kernel's.
-            .filter(|s| s.pid != 0 && pids.contains(&s.pid))
+            // launchd's jobs that do not run have no process: 0, which is the
+            // kernel's here.
+            .filter(|s| pids.contains(&s.pid) && !(theme::mac() && s.pid == 0))
             .map(|s| s.as_ref())
             .collect()
     }
