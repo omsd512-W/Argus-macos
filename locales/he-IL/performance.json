@@ -122,7 +122,9 @@
     "thermalSource": "מקור הטמפרטורה",
     "thermalNone": "לא זמין",
     "driverSource": "חיישני מעבד (PawnIO)",
+    "driverSource@mac": "System Management Controller (SMC)",
     "driverStatus": "חיישני ליבת המערכת",
+    "driverStatus@mac": "חיישנים",
     "controlTemperature": "טמפרטורת בקרה (Tctl)",
     "coreVoltage": "מתח אספקת הליבה",
     "coreVid": "VID ליבה",
@@ -154,7 +156,9 @@
     },
     "coreName": "ליבה {index}",
     "fan": "מאוורר לוח אם {index}",
+    "fan@mac": "מאוורר {index}",
     "boardSensor": "חיישן לוח אם",
+    "boardSensor@mac": "מאווררים",
     "fanCount": {
       "one": "{count} מאוורר",
       "two": "{count} מאווררים",
@@ -549,6 +553,7 @@
     "utilizationHint": "הניצול הכולל מבוסס על המנוע העמוס ביותר, בתוספת קריאות של התהליכים ושל מנהל ההתקן. ייתכן שהמקורות מכסים פעילות ומרווחי זמן שונים.",
     "utilSource": {
       "windows": "מנועי Windows",
+      "windows@mac": "macOS",
       "process": "מנועי תהליכים",
       "nvml": "ליבת GPU של NVIDIA"
     },

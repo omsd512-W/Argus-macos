@@ -120,7 +120,9 @@
     "thermalSource": "Temperature source",
     "thermalNone": "Not available",
     "driverSource": "Processor sensors (PawnIO)",
+    "driverSource@mac": "System Management Controller (SMC)",
     "driverStatus": "Kernel sensors",
+    "driverStatus@mac": "Sensors",
     "controlTemperature": "Control temperature (Tctl)",
     "coreVoltage": "Core supply voltage",
     "coreVid": "Core VID",
@@ -151,7 +153,9 @@
     },
     "coreName": "Core {index}",
     "fan": "Motherboard fan {index}",
+    "fan@mac": "Fan {index}",
     "boardSensor": "Motherboard sensor",
+    "boardSensor@mac": "Fans",
     "fanCount": {
       "one": "{count} fan",
       "other": "{count} fans"
@@ -545,6 +549,7 @@
     "utilizationHint": "Overall usage is based on the busiest engine, supplemented by process and driver readings. Sources may cover different activity and intervals.",
     "utilSource": {
       "windows": "Windows engines",
+      "windows@mac": "macOS",
       "process": "Process engines",
       "nvml": "NVIDIA GPU core"
     },

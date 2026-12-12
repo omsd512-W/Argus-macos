@@ -252,6 +252,10 @@ impl Desktop {
         let mut rows = Vec::new();
         if !cpu.vendor.is_empty() {
             rows.push((label("performance.cpu.vendor"), plain(cpu.vendor.clone())));
+        }
+        // An Apple chip has no such numbers.
+        let apple = cpu.vendor == "Apple";
+        if !cpu.vendor.is_empty() && !apple {
             rows.push((
                 label("performance.cpu.identity"),
                 plain(format!(
@@ -421,13 +425,16 @@ impl Desktop {
         }
 
         if let Some(sensors) = sensors {
-            cards.push(self.card(
-                label("performance.cpu.telemetryTitle"),
-                None,
-                Some(self.sensor_summary(sensors, package)).filter(|s| !s.is_empty()),
-                false,
-                self.sensor_groups(sensors, self.detail_width(window), cx),
-            ));
+            // What is read of an Apple chip is all in the charts and the table.
+            if !apple {
+                cards.push(self.card(
+                    label("performance.cpu.telemetryTitle"),
+                    None,
+                    Some(self.sensor_summary(sensors, package)).filter(|s| !s.is_empty()),
+                    false,
+                    self.sensor_groups(sensors, self.detail_width(window), cx),
+                ));
+            }
             let cores = &sensors.cores;
             if !cores.is_empty()
                 && !columns_of(&CORE_COLUMNS, cores, &self.charts.sensor_layout).is_empty()

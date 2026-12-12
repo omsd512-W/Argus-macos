@@ -750,10 +750,18 @@ impl MacHardware {
                 .and_then(number)
                 .map(|value| value.clamp(0, 100) as f32)
                 .unwrap_or(0.);
-            let allocated = performance
-                .and_then(|performance| dictionary(performance, "Alloc system memory"))
-                .and_then(number)
-                .unwrap_or(0) as u64;
+            // The two stages of drawing the driver reports apart.
+            let (engines, loads): (Vec<String>, Vec<f32>) = ["Renderer", "Tiler"]
+                .into_iter()
+                .filter_map(|stage| {
+                    let load = performance
+                        .and_then(|performance| {
+                            dictionary(performance, &format!("{stage} Utilization %"))
+                        })
+                        .and_then(number)?;
+                    Some((stage.to_owned(), load.clamp(0, 100) as f32))
+                })
+                .unzip();
             let in_use = performance
                 .and_then(|performance| dictionary(performance, "In use system memory"))
                 .and_then(number)
@@ -767,16 +775,17 @@ impl MacHardware {
                 history_id: Some(format!("mac-gpu-{index}")),
                 name: model,
                 dedicated_total: 0,
-                shared_total: allocated,
-                engines: Vec::new(),
+                // All of the machine's memory is the graphics cores' too.
+                shared_total: self.memory.installed,
+                engines,
                 ..GpuInfo::default()
             });
             stats.push(GpuStats {
                 info,
                 util: utilization,
-                engines: Vec::new(),
+                engines: loads,
                 dedicated_used: 0,
-                shared_used: in_use.min(allocated),
+                shared_used: in_use,
                 ..GpuStats::default()
             });
         }

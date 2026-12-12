@@ -120,7 +120,9 @@
     "thermalSource": "Sıcaklık kaynağı",
     "thermalNone": "Kullanılamıyor",
     "driverSource": "İşlemci sensörleri (PawnIO)",
+    "driverSource@mac": "System Management Controller (SMC)",
     "driverStatus": "Çekirdek sensörleri",
+    "driverStatus@mac": "Sensörler",
     "controlTemperature": "Denetim sıcaklığı (Tctl)",
     "coreVoltage": "Çekirdek besleme voltajı",
     "coreVid": "Çekirdek VID",
@@ -151,7 +153,9 @@
     },
     "coreName": "Çekirdek {index}",
     "fan": "Anakart fanı {index}",
+    "fan@mac": "Fan {index}",
     "boardSensor": "Anakart sensörü",
+    "boardSensor@mac": "Fanlar",
     "fanCount": {
       "one": "{count} fan",
       "other": "{count} fan"
@@ -545,6 +549,7 @@
     "utilizationHint": "Genel kullanım, en yoğun altyapıya dayanır ve işlem ile sürücü değerleriyle tamamlanır. Kaynaklar farklı etkinlikleri ve aralıkları kapsayabilir.",
     "utilSource": {
       "windows": "Windows altyapıları",
+      "windows@mac": "macOS",
       "process": "İşlem altyapıları",
       "nvml": "NVIDIA GPU çekirdeği"
     },

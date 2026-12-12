@@ -124,7 +124,9 @@
     "thermalSource": "Джерело температури",
     "thermalNone": "Недоступно",
     "driverSource": "Датчики процесора (PawnIO)",
+    "driverSource@mac": "System Management Controller (SMC)",
     "driverStatus": "Датчики ядра",
+    "driverStatus@mac": "Датчики",
     "controlTemperature": "Контрольна температура (Tctl)",
     "coreVoltage": "Напруга живлення ядра",
     "coreVid": "VID ядра",
@@ -157,7 +159,9 @@
     },
     "coreName": "Ядро {index}",
     "fan": "Вентилятор материнської плати {index}",
+    "fan@mac": "Вентилятор {index}",
     "boardSensor": "Датчик материнської плати",
+    "boardSensor@mac": "Вентилятори",
     "fanCount": {
       "one": "{count} вентилятор",
       "few": "{count} вентилятори",
@@ -553,6 +557,7 @@
     "utilizationHint": "Загальне завантаження визначається за найактивнішим рушієм із додатковим урахуванням даних процесів і драйвера. Джерела можуть охоплювати різні типи навантаження й інтервали.",
     "utilSource": {
       "windows": "Рушії Windows",
+      "windows@mac": "macOS",
       "process": "Рушії процесів",
       "nvml": "Графічне ядро NVIDIA"
     },

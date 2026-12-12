@@ -118,7 +118,9 @@
     "thermalSource": "温度源",
     "thermalNone": "利用不可",
     "driverSource": "プロセッサーセンサー（PawnIO）",
+    "driverSource@mac": "System Management Controller (SMC)",
     "driverStatus": "カーネル センサー",
+    "driverStatus@mac": "センサー",
     "controlTemperature": "制御温度（Tctl）",
     "coreVoltage": "コア電源電圧",
     "coreVid": "コア VID",
@@ -148,7 +150,9 @@
     },
     "coreName": "コア{index}",
     "fan": "マザーボードファン {index}",
+    "fan@mac": "ファン {index}",
     "boardSensor": "マザーボードセンサー",
+    "boardSensor@mac": "ファン",
     "fanCount": {
       "other": "{count} ファン"
     },
@@ -543,6 +547,7 @@
     "utilizationHint": "全体の使用率は最も使用率の高いエンジンを基に、プロセスとドライバーの値で補います。測定対象や期間は取得元によって異なります。",
     "utilSource": {
       "windows": "Windowsエンジン",
+      "windows@mac": "macOS",
       "process": "プロセスエンジン",
       "nvml": "NVIDIA GPUコア"
     },

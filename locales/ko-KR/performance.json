@@ -114,7 +114,9 @@
     "thermalSource": "온도 측정 소스",
     "thermalNone": "읽을 수 없음",
     "driverSource": "프로세서 내부 센서(PawnIO)",
+    "driverSource@mac": "System Management Controller (SMC)",
     "driverStatus": "커널 센서",
+    "driverStatus@mac": "센서",
     "controlTemperature": "제어 온도(Tctl)",
     "coreVoltage": "코어 공급 전압",
     "coreVid": "코어 VID",
@@ -142,7 +144,9 @@
     "coreCount": "코어 {count}개",
     "coreName": "코어 {index}",
     "fan": "메인보드 팬 {index}",
+    "fan@mac": "팬 {index}",
     "boardSensor": "메인보드 센서",
+    "boardSensor@mac": "팬",
     "fanCount": "팬 {count}개",
     "thermalThrottle": "온도 스로틀링",
     "throttleActive": "작동 중",
@@ -533,6 +537,7 @@
     "utilizationHint": "전체 사용률은 가장 바쁜 엔진을 기준으로 하며, 프로세스와 드라이버의 측정값도 참고합니다. 측정 범위와 기간은 출처마다 다를 수 있습니다.",
     "utilSource": {
       "windows": "Windows 엔진",
+      "windows@mac": "macOS",
       "process": "프로세스별 엔진 카운터",
       "nvml": "NVIDIA GPU 코어"
     },

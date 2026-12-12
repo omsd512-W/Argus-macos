@@ -114,7 +114,9 @@
     "thermalSource": "溫度來源",
     "thermalNone": "無法使用",
     "driverSource": "處理器內部感測器（PawnIO）",
+    "driverSource@mac": "系統管理控制器（SMC）",
     "driverStatus": "核心感測器",
+    "driverStatus@mac": "感測器",
     "controlTemperature": "控制溫度（Tctl）",
     "coreVoltage": "核心供電電壓",
     "coreVid": "核心 VID",
@@ -142,7 +144,9 @@
     "coreCount": "{count} 個核心",
     "coreName": "核心 {index}",
     "fan": "主機板風扇 {index}",
+    "fan@mac": "風扇 {index}",
     "boardSensor": "主機板感測器",
+    "boardSensor@mac": "風扇",
     "fanCount": "{count} 個風扇",
     "thermalThrottle": "溫度節流",
     "throttleActive": "正在節流",
@@ -533,6 +537,7 @@
     "utilizationHint": "整體使用率取最忙碌的引擎，並參考處理程序與驅動程式的讀數。各來源的範圍和時段可能不同。",
     "utilSource": {
       "windows": "Windows 引擎",
+      "windows@mac": "macOS",
       "process": "處理程序引擎計數",
       "nvml": "NVIDIA 核心"
     },

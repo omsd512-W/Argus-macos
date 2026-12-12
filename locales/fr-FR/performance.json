@@ -122,7 +122,9 @@
     "thermalSource": "Source de température",
     "thermalNone": "Non disponible",
     "driverSource": "Capteurs de processeur (PawnIO)",
+    "driverSource@mac": "System Management Controller (SMC)",
     "driverStatus": "Capteurs du noyau",
+    "driverStatus@mac": "Capteurs",
     "controlTemperature": "Température de contrôle (Tctl)",
     "coreVoltage": "Tension d’alimentation des cœurs",
     "coreVid": "VID des cœurs",
@@ -154,7 +156,9 @@
     },
     "coreName": "Cœur {index}",
     "fan": "Ventilateur de carte mère {index}",
+    "fan@mac": "Ventilateur {index}",
     "boardSensor": "Capteur de la carte mère",
+    "boardSensor@mac": "Ventilateurs",
     "fanCount": {
       "one": "{count} ventilateur",
       "many": "{count} ventilateurs",
@@ -553,6 +557,7 @@
     "utilizationHint": "L’utilisation globale se base sur le moteur le plus sollicité, complété par les mesures des processus et du pilote. Les sources peuvent couvrir des activités et des périodes différentes.",
     "utilSource": {
       "windows": "Moteurs Windows",
+      "windows@mac": "macOS",
       "process": "Moteurs de processus",
       "nvml": "Cœur GPU NVIDIA"
     },

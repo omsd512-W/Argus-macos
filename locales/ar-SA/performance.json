@@ -128,7 +128,9 @@
     "thermalSource": "مصدر درجة الحرارة",
     "thermalNone": "غير متاح",
     "driverSource": "مستشعرات المعالج (PawnIO)",
+    "driverSource@mac": "System Management Controller (SMC)",
     "driverStatus": "مستشعرات النواة",
+    "driverStatus@mac": "المستشعرات",
     "controlTemperature": "درجة حرارة التحكم (Tctl)",
     "coreVoltage": "جهد تغذية النواة",
     "coreVid": "VID النواة",
@@ -163,7 +165,9 @@
     },
     "coreName": "النواة {index}",
     "fan": "مروحة اللوحة الأم {index}",
+    "fan@mac": "المروحة {index}",
     "boardSensor": "مستشعر اللوحة الأم",
+    "boardSensor@mac": "المراوح",
     "fanCount": {
       "zero": "لا مراوح",
       "one": "مروحة واحدة",
@@ -561,6 +565,7 @@
     "utilizationHint": "يستند الاستخدام الإجمالي إلى أكثر المحركات نشاطًا، ويُستكمل بقراءات العمليات وبرنامج التشغيل. قد تغطي المصادر أنشطة وفواصل مختلفة.",
     "utilSource": {
       "windows": "محركات Windows",
+      "windows@mac": "macOS",
       "process": "محركات العمليات",
       "nvml": "نواة NVIDIA GPU"
     },

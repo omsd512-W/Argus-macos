@@ -817,19 +817,24 @@ impl Desktop {
                 cx,
             )
         };
+        // The graphics cores of a Mac use the machine's memory, and their
+        // driver comes with the system.
+        let mac = cfg!(target_os = "macos");
         let pair = div()
             .grid()
-            .grid_cols(2)
+            .grid_cols(if mac { 1 } else { 2 })
             .gap(px(16.))
             .flex_grow(1. - share)
             .flex_shrink(1.)
             .flex_basis(px(0.))
-            .child(div().flex().flex_col().child(memory_chart(
-                "gpu-memory-dedicated",
-                "dedicatedUsed",
-                "performance.gpu.dedicatedMemory",
-                info.dedicated_total as f64,
-            )))
+            .when(!mac, |pair| {
+                pair.child(div().flex().flex_col().child(memory_chart(
+                    "gpu-memory-dedicated",
+                    "dedicatedUsed",
+                    "performance.gpu.dedicatedMemory",
+                    info.dedicated_total as f64,
+                )))
+            })
             .child(div().flex().flex_col().child(memory_chart(
                 "gpu-memory-shared",
                 "sharedUsed",
@@ -901,6 +906,9 @@ impl Desktop {
                 None,
             ),
         ];
+        if mac {
+            stats.remove(1);
+        }
         if let Some(celsius) = gpu.temperature.map(f64::from) {
             stats.push(self.stat(
                 label("performance.gpu.temperature"),
@@ -1057,7 +1065,10 @@ impl Desktop {
                 "performance.gpu.driverVersion",
             ),
             (info.driver_date.as_deref(), "performance.gpu.driverDate"),
-        ] {
+        ]
+        .into_iter()
+        .filter(|_| !mac)
+        {
             rows.push((
                 label(title),
                 plain(
@@ -1079,7 +1090,9 @@ impl Desktop {
                 )
             })
             .unwrap_or_else(missing);
-        rows.push((label("performance.gpu.directXVersion"), plain(direct_x)));
+        if !mac {
+            rows.push((label("performance.gpu.directXVersion"), plain(direct_x)));
+        }
         if let Some(limit) = gpu.board_power_limit.map(f64::from).filter(|v| *v != 0.) {
             rows.push((
                 label("performance.gpu.powerLimit"),
