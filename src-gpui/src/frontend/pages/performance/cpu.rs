@@ -331,6 +331,10 @@ impl Desktop {
             (sys.thread_count, "performance.cpu.threads"),
             (sys.handle_count, "performance.cpu.handles"),
         ] {
+            // macOS has no handles to count.
+            if theme::mac() && title == "performance.cpu.handles" {
+                continue;
+            }
             stats.push(self.stat(label(title), theme::count(f64::from(value)), None, None));
         }
         stats.push(self.stat_element(

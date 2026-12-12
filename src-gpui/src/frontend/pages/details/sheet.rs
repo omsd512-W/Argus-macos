@@ -820,7 +820,8 @@ impl Desktop {
             .as_deref()
             .into_iter()
             .flatten()
-            .filter(|s| pids.contains(&s.pid))
+            // One that is not running has no process: 0, which is the kernel's.
+            .filter(|s| s.pid != 0 && pids.contains(&s.pid))
             .map(|s| s.as_ref())
             .collect()
     }
