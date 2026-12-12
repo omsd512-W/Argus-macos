@@ -35,7 +35,7 @@ macOS 版使用同一套界面、采样调度与历史记录，只支持 Apple �
 
 | 不可用的能力 | 原因 |
 | --- | --- |
-| 句柄查询、连接列表、断开连接 | macOS 没有对等的系统接口 |
+| 句柄查询、断开连接 | macOS 没有对等的系统接口 |
 | CPU 电压 | 尚未接入 macOS |
 | 更改系统服务、删除服务 | 需要 root；Argus 不附带以 root 运行的组件 |
 | 桌面与任务栏监控、全局快捷键、替换系统任务管理器、安装更新、AI 访问 | 尚未接入 macOS |
@@ -53,11 +53,21 @@ macOS 版使用同一套界面、采样调度与历史记录，只支持 Apple �
 
 每个进程的网络流量取自系统自带的 `nettop`（`mac/traffic.rs`），每秒一次，含已关闭的连接与本机回环，与 Windows 的口径一致。内核的连接计数对没有苹果授权的程序只给出本账户的进程，因此不直接读取。`nettop` 运行在由系统自带的 `script` 打开的伪终端中：输出不会滞留，Argus 无论以何种方式退出，系统都会挂断该终端并使其结束。启动子进程不使用 `pre_exec`：它需要 `fork`，多线程程序的副本在执行新程序前可能崩溃。
 
+连接列表同样取自 `nettop`（`connections/nettop.rs`），打开连接页时逐次运行，列出全部账户的套接字，不含只等待端口释放的 `TIME_WAIT`。不使用 `netstat`：由临时签名的程序启动时，系统只给它一张空表。
+
+一个应用的辅助进程、系统代它运行的 XPC 服务与扩展，大多是 launchd 的子进程，从进程树看不出归属。`mac/applications.rs` 查询系统记录的责任进程（`responsibility_get_pid_responsible_for_pid`，没有公开文档，按名称查找，找不到时不归组），写入 `app_id`，按应用视图据此归为一行。值为应用主进程的 PID 与启动时间，同一应用打开两次各为一行。应用启动的其他程序（如终端中的命令）不归入该应用；其他账户的进程查不到责任进程。“隐藏系统进程”按所属应用判断，Safari 的网页进程因此不会单独隐藏。
+
+每个进程的功耗以瓦显示：处理器部分由内核按进程计量（`rusage_info_v6` 的 `ri_energy_nj`），GPU 只有总功率，按各进程占用 GPU 的时间分摊（`power.rs` 的 `apply_measured`）。内核只提供当前用户进程的读数，其余显示为未知，不以零代替。
+
 程序的名称、版本、发布者与图标由 `mac_programs.rs` 读取，经 `MetaStore` 在后台线程解析并按路径缓存。图标与名称来自程序所在的应用包；辅助进程自身没有图标，取外层第一个带图标的应用。不在应用包内的程序没有图标。名称按系统语言显示，要求应用包的 `Info.plist` 设置 `CFBundleAllowMixedLocalizations`，否则显示英文。`crates/argus-core/tests/mac_readings.rs` 在本机上逐个进程核对名单、内存与 CPU 时间是否与这两个工具一致。
 
 采集口径与 Windows 不同，以活动监视器为准。进程的“内存”与“提交大小”都是物理占用（physical footprint），含已压缩的部分，不含与其他进程共享的页；macOS 的虚拟地址空间不计入提交。系统的“使用中”为总量减去空闲页与缓存，缓存为文件页加可清除页，因此固件预留的内存也计入使用中。CPU 沿用 Windows 任务管理器的口径，以全部处理器为 100%，活动监视器以单个处理器为 100%。用户编号 500 以下的系统账户归入系统会话，其余账户各为一个登录会话，编号由用户编号推出；“隐藏系统进程”按程序所在的受保护目录判断。网络适配器只列 `en*` 与 `utun*`；磁盘只列物理卷，不列磁盘映像。GPU 利用率取自 IOAccelerator 的 `PerformanceStatistics`，渲染（Renderer）与分块（Tiler）两个阶段各为一个引擎；每个进程的占用由 IOAccelerator 下各客户端累计的 GPU 时间求差（`mac/gpu.rs`）。GPU 使用整机内存，共享内存的总量即内存容量，不显示专用内存、驱动与 DirectX。
 
 温度与风扇取自系统管理控制器（`mac/smc.rs`），功耗取自 IOReport 的能量计数（`mac/ioreport.rs`），macOS 27 上 `Energy Model` 的计数常常不动，改用 AppleCLPC 驱动的计数（`mac/clpc.rs`）；这些都不需要更高权限。`mac/sensors.rs` 在 `BoundedWorker` 的后台线程读取，较慢的读数不拖延采样。核心的类型按 `hw.perflevel*` 与设备树的 `cluster-type` 判断，不假定编号靠前的是性能核；M5 一代有“超级核”与“性能核”，没有能效核。各核心的频率由 IOReport 中该核心在各档位停留的时间加权得出，档位对应的频率取自设备树 `pmgr` 的 `voltage-states`（`mac/cpu.rs`）。传感器的键、CLPC 计数的编号与 IOReport 的用法参考 macmon（MIT，许可见 `crates/argus-core/vendor/macmon`）。
+
+硬盘的温度与健康信息经 IOKit 的 NVMe SMART 插件读取（`mac/disk_health.rs`），不需要更高权限；采样时每 10 秒读一次温度，详情页每次打开时读取完整的健康日志与控制器信息，由 `disk_details/nvme.rs` 与 Windows 共用解析。系统没有为 USB 硬盘提供对应的插件。
+
+责任进程、SMART 插件等接口的选取参考了 Stats（MIT），未使用其代码。
 
 服务即 launchd 的任务（`mac_launchd.rs`、`services/launchd.rs`），经 `launchctl print` 列出系统域与当前用户的两个域，名称为完整目标，如 `system/com.openssh.sshd`。启动类型中“自动”为随域启动，“按需”为等待触发；用户在 launchd 中的选择优先于定义文件的 `Disabled`，没有定义文件的任务不显示启动类型。当前用户的任务可直接更改；系统域的更改由 launchd 拒绝，Argus 报告“拒绝访问”。停止会从 launchd 卸载任务，否则设为保持运行的任务会立即重启；再次启动时由定义文件重新载入。没有定义文件的任务卸载后无法再载入，只向其进程发送 SIGTERM。
 
