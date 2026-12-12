@@ -7,6 +7,7 @@
     "failed": "{name} sonlandırılamadı. {error}",
     "error": {
       "accessDenied": "Erişim reddedildi. Ayarlar'dan ayrıcalıklı hizmeti açın ya da Argus'u yönetici olarak çalıştırın. Korumalı işlemler yine de sonlanmayabilir.",
+      "accessDenied@mac": "Erişim reddedildi. macOS, Argus'un yalnızca geçerli kullanıcının işlemleri üzerinde işlem yapmasına izin verir.",
       "accessDeniedPrivileged": "Windows, yönetici haklarıyla bile işlemi reddetti. Bu işlem Windows veya güvenlik yazılımı tarafından korunuyor olabilir.",
       "notFound": "İşlem zaten sonlanmış.",
       "critical": "Bu, kritik bir sistem işlemi. Sonlandırılması Windows'un çökmesine yol açacağından eylem engellendi.",
@@ -57,6 +58,7 @@
     "done": "{name} işleminin önceliği “{priority}” olarak ayarlandı.",
     "error": {
       "accessDenied": "Erişim reddedildi. Ayarlar'dan ayrıcalıklı hizmeti açın ya da Argus'u yönetici olarak çalıştırın. Korumalı işlemler önceliklerinin değiştirilmesini yine de engelleyebilir.",
+      "accessDenied@mac": "Erişim reddedildi. macOS üzerinde Argus yalnızca geçerli kullanıcının işlemlerinin önceliğini düşürebilir; yeniden yükseltmek için root gerekir.",
       "accessDeniedPrivileged": "Windows, yönetici haklarıyla bile değişikliği reddetti. Bu işlem Windows veya güvenlik yazılımı tarafından korunuyor olabilir.",
       "refused": "Argus bu işlem için bu değişikliğe izin vermiyor.",
       "serviceOutdated": "Erişim reddedildi. Ayrıcalıklı hizmet sürümü uyumsuz; hizmeti güncelleyip tekrar deneyin."
@@ -126,6 +128,7 @@
     "confirm": "Askıya al",
     "error": {
       "accessDenied": "Erişim reddedildi. Ayarlar'dan ayrıcalıklı hizmeti açın ya da Argus'u yönetici olarak çalıştırın; korumalı işlemlere yine de erişilemeyebilir.",
+      "accessDenied@mac": "Erişim reddedildi. macOS, Argus'un yalnızca geçerli kullanıcının işlemleri üzerinde işlem yapmasına izin verir.",
       "accessDeniedPrivileged": "Windows, yönetici haklarıyla bile işlemi reddetti. Bu işlem Windows veya güvenlik yazılımı tarafından korunuyor olabilir.",
       "refused": "Bu bir sistem işlemi, Windows tarafından dondurulmuş bir işlem ya da askıya alınması ekranın veya Argus'un yanıt vermemesine yol açacak bir işlem.",
       "serviceOutdated": "Erişim reddedildi. Ayrıcalıklı hizmet sürümü uyumsuz; hizmeti güncelleyip tekrar deneyin.",

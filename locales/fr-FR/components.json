@@ -1,6 +1,7 @@
 {
   "sections": {
     "tray": "Zone de notification",
+    "tray@mac": "Barre des menus",
     "desktop": "Moniteur de bureau",
     "taskbar": "Moniteur de barre des tâches",
     "thresholds": "Seuils",
@@ -28,7 +29,9 @@
     },
     "moved": {
       "title": "Zone de notification et composants",
+      "title@mac": "Barre des menus",
       "desc": "L’icône, le panneau rapide, le comportement à la fermeture de la fenêtre et l’actualisation dans la zone de notification.",
+      "desc@mac": "Le comportement à la fermeture de la fenêtre et l’actualisation en arrière-plan.",
       "open": "Ouvrir Composants"
     },
     "show": {

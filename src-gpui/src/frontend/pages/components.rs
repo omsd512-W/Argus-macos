@@ -90,8 +90,12 @@ struct OptionRow {
 
 /// The page's sections, in order: one per available component, the limits
 /// their readings share, then the planned ones.
+#[cfg(not(target_os = "macos"))]
 pub(in crate::frontend) const SECTIONS: [&str; 5] =
     ["tray", "desktop", "taskbar", "thresholds", "planned"];
+/// The monitors have no macOS implementation; the tray is the menu bar there.
+#[cfg(target_os = "macos")]
+pub(in crate::frontend) const SECTIONS: [&str; 1] = ["tray"];
 /// The icon of the thresholds' section, which is no component.
 const THRESHOLDS_GLYPH: &str = "WarningIcon";
 
@@ -225,7 +229,10 @@ impl Desktop {
             section("taskbar", taskbar, taskbar_overlays),
             section("thresholds", thresholds, Vec::new()),
             section("planned", planned, Vec::new()),
-        ];
+        ]
+        .into_iter()
+        .filter(|section| SECTIONS.contains(&section.entry.key))
+        .collect();
         self.section_page(
             "components",
             |this| &mut this.nav.components_rail,
@@ -388,7 +395,8 @@ impl Desktop {
                 vec![shown],
             ),
             [shown_title, shown_desc],
-        );
+        )
+        .named("trayVisible");
         // The icon's look, its hover card and its right click fold away
         // with it.
         vec![
@@ -2114,7 +2122,9 @@ fn arranged_order(lift: &Lift, card: &str, saved: &[Metric], keys: &[String]) ->
 
 #[cfg(test)]
 mod tests {
-    use super::{COMPONENTS, SECTIONS, metrics_named};
+    #[cfg(not(target_os = "macos"))]
+    use super::SECTIONS;
+    use super::{COMPONENTS, metrics_named};
     use crate::frontend::monitors::{KINDS, metric_key};
     use crate::settings::Metric;
 
@@ -2147,6 +2157,7 @@ mod tests {
         );
     }
 
+    #[cfg(not(target_os = "macos"))]
     #[test]
     fn each_available_component_has_a_section_before_the_planned_ones() {
         // The thresholds the components share come after them.

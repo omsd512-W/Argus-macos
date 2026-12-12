@@ -7,6 +7,7 @@
   "welcome": {
     "title": "Bienvenido a Argus",
     "body": "Argus es un administrador de tareas moderno para Windows. Muestra procesos, rendimiento, servicios, aplicaciones de inicio y conexiones de red, y conserva el historial de uso de recursos. Los siguientes pasos permiten configurar las opciones principales. Todos pueden omitirse y modificarse después en Configuración.",
+    "body@mac": "Argus es un administrador de tareas moderno para macOS. Muestra procesos, rendimiento, servicios, aplicaciones de inicio y conexiones de red, y conserva el historial de uso de recursos. Los siguientes pasos permiten configurar las opciones principales. Todos pueden omitirse y modificarse después en Configuración.",
     "language": "Idioma de la interfaz"
   },
   "portable": {
@@ -33,9 +34,13 @@
   "background": {
     "title": "Funcionamiento en segundo plano",
     "body": "Argus puede permanecer en la bandeja del sistema, registrar el historial y aplicar las reglas mientras está disponible para abrirlo.",
+    "body@mac": "Argus puede permanecer en la barra de menús, registrar el historial y aplicar las reglas mientras está disponible para abrirlo.",
     "autostart": "Iniciar al iniciar sesión en Windows",
+    "autostart@mac": "Abrir al iniciar sesión",
     "autostartHint": "Se inicia en la bandeja del sistema sin abrir una ventana.",
+    "autostartHint@mac": "Se inicia en la barra de menús sin abrir una ventana.",
     "closeToTray": "Mantener en la bandeja al cerrar",
+    "closeToTray@mac": "Mantener en la barra de menús al cerrar",
     "closeToTrayHint": "Si está desactivado, cerrar la ventana también cierra Argus.",
     "hotkey": "Pulse {hotkey} para mostrar u ocultar Argus. Puede cambiar el atajo en Configuración.",
     "hotkeyOff": "El atajo para mostrar u ocultar Argus está desactivado. Puede volver a activarlo en Configuración.",
@@ -109,6 +114,7 @@
     "body": "Algunas formas de trabajar con mayor rapidez:",
     "pages": "{keys} o {cycle} cambia de página; {search} busca en la página actual",
     "menu": "Haga clic derecho en un proceso para finalizarlo, cambiar su prioridad, activar el modo de eficiencia o añadir una regla; con Ctrl + clic o Mayús + clic se seleccionan varios para actuar sobre todos a la vez",
+    "menu@mac": "Haga clic derecho en un proceso para finalizarlo, cambiar su prioridad, activar el modo de eficiencia o añadir una regla; con ⌘ + clic o ⇧ + clic se seleccionan varios para actuar sobre todos a la vez",
     "pick": "Arrastre el botón de la mira, arriba a la derecha, hasta cualquier ventana para encontrar su proceso",
     "drop": "Arrastre un archivo o una carpeta a la ventana para encontrar los procesos que lo utilizan",
     "history": "Historial conserva el uso de recursos y los procesos más activos en cada momento; Observar proceso, en el menú contextual de un proceso, registra de forma continua las lecturas de ese programa",

@@ -12,6 +12,10 @@ use argus_service::taskmgr::TaskmgrState;
 use gpui_kit::component::dialog::Dialog;
 use widgets::{ButtonExt, ToastKind, Tone};
 
+/// The steps that set up something this build has on macOS: no monitors, no
+/// updates, and no rights beyond the user's.
+const MACOS_STEPS: [&str; 4] = ["welcome", "display", "background", "tips"];
+
 impl Desktop {
     pub(super) fn onboarding_steps(&self) -> Vec<&'static str> {
         let sensors = self.kernel_sensors_supported();
@@ -19,6 +23,7 @@ impl Desktop {
             .iter()
             .filter_map(Value::as_str)
             .filter(|step| sensors || *step != "sensors")
+            .filter(|step| !theme::mac() || MACOS_STEPS.contains(step))
             .collect()
     }
 
@@ -661,20 +666,22 @@ impl Desktop {
                             cx,
                         ),
                     ))
-                    .child(match problem {
-                        Some(problem) => self.onboarding_note(problem, true),
-                        None if settings.hotkey_enabled && !keys.is_empty() => div()
-                            .text_size(theme::font(12.))
-                            .text_color(p.muted)
-                            .child(self.rich(
-                                tr!("onboarding.background.hotkey", hotkey = "\u{1}"),
-                                vec![('\u{1}', self.keycaps(&keys, false, 0.))],
-                            ))
-                            .into_any_element(),
-                        None => {
-                            self.onboarding_note(label("onboarding.background.hotkeyOff"), false)
+                    // There is no global hotkey on macOS.
+                    .children((!theme::mac()).then(|| {
+                        match problem {
+                            Some(problem) => self.onboarding_note(problem, true),
+                            None if settings.hotkey_enabled && !keys.is_empty() => div()
+                                .text_size(theme::font(12.))
+                                .text_color(p.muted)
+                                .child(self.rich(
+                                    tr!("onboarding.background.hotkey", hotkey = "\u{1}"),
+                                    vec![('\u{1}', self.keycaps(&keys, false, 0.))],
+                                ))
+                                .into_any_element(),
+                            None => self
+                                .onboarding_note(label("onboarding.background.hotkeyOff"), false),
                         }
-                    });
+                    }));
             }
             "components" => {
                 let looks = [
@@ -1105,28 +1112,32 @@ impl Desktop {
                 )
                 .into_any_element();
                 let keys = |keys: [&str; 2]| self.keycaps(&keys.map(String::from), false, 0.);
+                let mut tips = vec![
+                    self.rich(
+                        tr!(
+                            "onboarding.tips.pages",
+                            keys = "\u{1}",
+                            cycle = "\u{2}",
+                            search = "\u{3}"
+                        ),
+                        vec![
+                            ('\u{1}', ctrl_digits),
+                            ('\u{2}', keys(["Ctrl", "Tab"])),
+                            ('\u{3}', keys([&chords::keys("Ctrl"), "F"])),
+                        ],
+                    ),
+                    label("onboarding.tips.menu").into_any_element(),
+                ];
+                // macOS tells neither whose a window is nor who uses a file.
+                if !theme::mac() {
+                    tips.push(label("onboarding.tips.pick").into_any_element());
+                    tips.push(label("onboarding.tips.drop").into_any_element());
+                }
+                tips.push(label("onboarding.tips.history").into_any_element());
+                tips.push(label("onboarding.tips.ai").into_any_element());
                 body = body
                     .child(self.onboarding_heading("SparkleIcon", "tips"))
-                    .child(self.onboarding_list(vec![
-                        self.rich(
-                            tr!(
-                                "onboarding.tips.pages",
-                                keys = "\u{1}",
-                                cycle = "\u{2}",
-                                search = "\u{3}"
-                            ),
-                            vec![
-                                ('\u{1}', ctrl_digits),
-                                ('\u{2}', keys(["Ctrl", "Tab"])),
-                                ('\u{3}', keys([&chords::keys("Ctrl"), "F"])),
-                            ],
-                        ),
-                        label("onboarding.tips.menu").into_any_element(),
-                        label("onboarding.tips.pick").into_any_element(),
-                        label("onboarding.tips.drop").into_any_element(),
-                        label("onboarding.tips.history").into_any_element(),
-                        label("onboarding.tips.ai").into_any_element(),
-                    ]))
+                    .child(self.onboarding_list(tips))
                     .child(self.onboarding_note(label("onboarding.tips.reopen"), false));
             }
         }

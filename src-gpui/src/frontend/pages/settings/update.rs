@@ -303,28 +303,31 @@ impl Desktop {
         let notify = self.superseded("setting-updateNotify", notify, tray_hidden);
         let notify_title = label("settings.update.notify.title");
         let notify_desc = label("settings.update.notify.desc");
-        cards.push(SectionCard::new(
-            self.setting(
-                "updateNotify",
-                self.glyph("BellIcon"),
-                notify_title.clone(),
-                Some(
-                    div()
-                        .child(notify_desc.clone())
-                        .when(tray_hidden, |d| {
-                            d.child(self.setting_note(
-                                "InfoIcon",
-                                self.nav.palette.accent,
-                                label("settings.update.notify.trayHidden"),
-                            ))
-                        })
-                        .into_any_element(),
+        cards.push(
+            SectionCard::new(
+                self.setting(
+                    "updateNotify",
+                    self.glyph("BellIcon"),
+                    notify_title.clone(),
+                    Some(
+                        div()
+                            .child(notify_desc.clone())
+                            .when(tray_hidden, |d| {
+                                d.child(self.setting_note(
+                                    "InfoIcon",
+                                    self.nav.palette.accent,
+                                    label("settings.update.notify.trayHidden"),
+                                ))
+                            })
+                            .into_any_element(),
+                    ),
+                    None,
+                    vec![notify],
                 ),
-                None,
-                vec![notify],
-            ),
-            [notify_title, notify_desc],
-        ));
+                [notify_title, notify_desc],
+            )
+            .named("updateNotify"),
+        );
         let view = self
             .btn(
                 "whats-new-view",

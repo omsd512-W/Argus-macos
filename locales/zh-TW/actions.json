@@ -7,6 +7,7 @@
     "failed": "無法結束 {name}。{error}",
     "error": {
       "accessDenied": "沒有權限。請在設定中啟用特殊權限服務，或以系統管理員身分執行 Argus；受保護的處理程序仍可能無法結束。",
+      "accessDenied@mac": "沒有權限。macOS 只允許 Argus 操作目前使用者的處理程序。",
       "accessDeniedPrivileged": "即使以系統管理員權限執行，Windows 仍拒絕了此操作。該處理程序可能受到系統或安全性軟體保護。",
       "notFound": "該處理程序已經結束。",
       "critical": "該處理程序是系統關鍵處理程序，結束它會導致系統當機，操作已封鎖。",
@@ -39,6 +40,7 @@
     "done": "{name} 的優先順序已設為「{priority}」。",
     "error": {
       "accessDenied": "沒有權限。請在設定中啟用特殊權限服務，或以系統管理員身分執行 Argus；受保護的處理程序仍可能無法變更優先順序。",
+      "accessDenied@mac": "沒有權限。在 macOS 上，Argus 只能降低目前使用者處理程序的優先順序；重新提高需要 root。",
       "accessDeniedPrivileged": "即使以系統管理員權限執行，Windows 仍拒絕了這項變更。該處理程序可能受到系統或安全性軟體保護。",
       "refused": "Argus 不允許對此處理程序執行這項變更。",
       "serviceOutdated": "沒有權限。特殊權限服務版本不相容，請更新服務後重試。"
@@ -93,6 +95,7 @@
     "confirm": "暫停",
     "error": {
       "accessDenied": "沒有權限。請在設定中啟用特殊權限服務，或以系統管理員身分執行 Argus；受保護的處理程序仍可能無法暫停或繼續。",
+      "accessDenied@mac": "沒有權限。macOS 只允許 Argus 操作目前使用者的處理程序。",
       "accessDeniedPrivileged": "即使以系統管理員權限執行，Windows 仍拒絕了此操作。該處理程序可能受到系統或安全性軟體保護。",
       "refused": "此處理程序為系統處理程序、已由 Windows 凍結，或暫停後畫面或 Argus 會停止回應。",
       "serviceOutdated": "沒有權限。特殊權限服務版本不相容，請更新服務後重試。",

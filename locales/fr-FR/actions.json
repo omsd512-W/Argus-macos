@@ -7,6 +7,7 @@
     "failed": "Impossible de terminer {name}. {error}",
     "error": {
       "accessDenied": "Accès refusé. Activez le service privilégié dans les paramètres ou exécutez Argus en tant qu’administrateur. Les processus protégés peuvent rester impossibles à terminer.",
+      "accessDenied@mac": "Accès refusé. macOS n’autorise Argus à agir que sur les processus de l’utilisateur actuel.",
       "accessDeniedPrivileged": "Windows a refusé l’opération, même avec les droits d’administrateur. Ce processus est peut-être protégé par Windows ou par un logiciel de sécurité.",
       "notFound": "Le processus est déjà terminé.",
       "critical": "Il s’agit d’un processus système critique. Son arrêt ferait planter Windows ; l’opération a été bloquée.",
@@ -63,6 +64,7 @@
     "done": "La priorité de {name} a été définie sur {priority}.",
     "error": {
       "accessDenied": "Accès refusé. Activez le service privilégié dans les paramètres ou exécutez Argus en tant qu’administrateur. La priorité des processus protégés peut rester impossible à modifier.",
+      "accessDenied@mac": "Accès refusé. Sous macOS, Argus peut seulement abaisser la priorité des processus de l’utilisateur actuel ; la relever exige les droits root.",
       "accessDeniedPrivileged": "Windows a refusé la modification, même avec les droits d’administrateur. Ce processus est peut-être protégé par Windows ou par un logiciel de sécurité.",
       "refused": "Argus n’autorise pas cette modification pour ce processus.",
       "serviceOutdated": "Accès refusé. La version du service privilégié est incompatible ; mettez le service à jour et réessayez."
@@ -137,6 +139,7 @@
     "confirm": "Suspendre",
     "error": {
       "accessDenied": "Accès refusé. Activez le service privilégié dans les paramètres ou exécutez Argus en tant qu’administrateur ; les processus protégés peuvent rester inaccessibles.",
+      "accessDenied@mac": "Accès refusé. macOS n’autorise Argus à agir que sur les processus de l’utilisateur actuel.",
       "accessDeniedPrivileged": "Windows a refusé l’opération, même avec les droits d’administrateur. Ce processus est peut-être protégé par Windows ou par un logiciel de sécurité.",
       "refused": "Il s’agit d’un processus système, d’un processus gelé par Windows, ou d’un processus dont la suspension empêcherait l’écran ou Argus de répondre.",
       "serviceOutdated": "Accès refusé. La version du service privilégié est incompatible ; mettez le service à jour et réessayez.",

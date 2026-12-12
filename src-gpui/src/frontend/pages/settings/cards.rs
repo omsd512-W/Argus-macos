@@ -286,7 +286,7 @@ impl Desktop {
             None,
             controls,
         );
-        SectionCard::new(element, [title, desc])
+        SectionCard::new(element, [title, desc]).named(id)
     }
 
     /// A note under a setting's description, with its icon in `color`: why

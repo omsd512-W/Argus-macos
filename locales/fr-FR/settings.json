@@ -59,7 +59,9 @@
   "startup": {
     "autostart": {
       "title": "Lancer à l’ouverture de session Windows",
+      "title@mac": "Lancer à l’ouverture de session",
       "desc": "Démarre dans la zone de notification.",
+      "desc@mac": "Démarre dans la barre des menus.",
       "error": "Impossible de modifier le paramètre de démarrage : {error}"
     },
     "startPage": {
@@ -68,12 +70,15 @@
     },
     "trayPage": {
       "title": "Réouverture depuis la zone de notification",
+      "title@mac": "Réouverture depuis la barre des menus",
       "desc": "S’applique à la réouverture depuis la zone de notification ou avec un raccourci clavier.",
+      "desc@mac": "S’applique à la réouverture depuis la barre des menus.",
       "current": "Conserver la page actuelle",
       "default": "Ouvrir la page par défaut"
     },
     "closeToTray": {
       "title": "Conserver dans la zone de notification à la fermeture",
+      "title@mac": "Conserver dans la barre des menus à la fermeture",
       "desc": "Lorsqu’il est masqué, Argus continue d’enregistrer l’historique et d’appliquer les règles.",
       "error": "Impossible d’enregistrer le paramètre : {error}"
     }
@@ -283,7 +288,8 @@
     },
     "ui": {
       "title": "Animations de l’interface",
-      "desc": "Transitions de page et de boîte de dialogue, marqueur de sélection coulissant et animation des icônes. Suit le paramètre d’effets d’animation Windows par défaut."
+      "desc": "Transitions de page et de boîte de dialogue, marqueur de sélection coulissant et animation des icônes. Suit le paramètre d’effets d’animation Windows par défaut.",
+      "desc@mac": "Transitions de page et de boîte de dialogue, marqueur de sélection coulissant et animation des icônes. Suit le réglage « Réduire les animations » de macOS par défaut."
     },
     "chart": {
       "title": "Animations des graphiques",
@@ -323,6 +329,7 @@
     "releaseHidden": {
       "title": "Libérer la mémoire lorsque la fenêtre est masquée",
       "desc": "Lorsque la fenêtre reste réduite ou masquée dans la zone de notification pendant cette durée, Argus libère la mémoire des graphiques. La réouverture peut alors prendre un instant.",
+      "desc@mac": "Lorsque la fenêtre reste réduite ou masquée dans la barre des menus pendant cette durée, Argus libère la mémoire des graphiques. La réouverture peut alors prendre un instant.",
       "option": "Après {minutes} min",
       "never": "Jamais"
     },
@@ -462,6 +469,7 @@
     "title": "Définir automatiquement la priorité ou le mode d’efficacité au démarrage d’un programme",
     "desc": "Les règles enregistrées s’appliquent immédiatement aux processus en cours d’exécution. Des règles peuvent également être ajoutées en cliquant avec le bouton droit sur un processus dans la liste et en sélectionnant Ajouter une règle.",
     "placeholder": "Nom du programme, par ex. chrome.exe",
+    "placeholder@mac": "Nom du programme, par ex. Safari",
     "add": "Ajouter",
     "exists": "Une règle pour {name} existe déjà.",
     "error": "Impossible d’enregistrer les règles : {error}",
@@ -576,6 +584,7 @@
   },
   "about": {
     "tagline": "Un gestionnaire de tâches rapide, moderne et riche en informations pour Windows.",
+    "tagline@mac": "Un gestionnaire de tâches rapide, moderne et riche en informations pour macOS.",
     "admin": "Exécuté en tant qu’administrateur.",
     "service": "Exécution en tant qu’utilisateur standard. Le service privilégié est connecté et effectue des actions nécessitant des droits d’administrateur.",
     "standard": "Exécution en tant qu’utilisateur standard. Les informations et les actions pour certains processus système sont limitées.",
@@ -638,6 +647,7 @@
       "unknown": "Inconnu",
       "version": "Version complète d’Argus",
       "windows": "Version de Windows",
+      "windows@mac": "Version de macOS",
       "build": "Type de compilation",
       "installation": "Installation",
       "installed": "Version installée",

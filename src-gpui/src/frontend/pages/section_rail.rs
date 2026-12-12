@@ -40,7 +40,28 @@ pub(in crate::frontend) struct SectionCard {
     pub element: AnyElement,
     /// A setting of a feature that may be off: shown only while it is on.
     pub fold: Option<Fold>,
+    /// This build has nothing for it to set (`named`).
+    absent: bool,
 }
+
+/// The settings of what this build does not have on macOS, where they would
+/// change nothing: the global hotkey, the window's fades, the choice of what
+/// draws, the updates, and the menu bar item's looks.
+const NOT_ON_MACOS: [&str; 13] = [
+    "hotkey",
+    "windowMotion",
+    "hardwareAcceleration",
+    "graphicsAdapter",
+    "updateCheck",
+    "updateNotify",
+    "updateChannel",
+    "updateRoute",
+    "updateProxy",
+    "trayVisible",
+    "trayIcon",
+    "trayCard",
+    "trayMenu",
+];
 
 /// Whether a card of a feature's settings shows (`SectionCard::folded`).
 pub(in crate::frontend) struct Fold {
@@ -58,7 +79,14 @@ impl SectionCard {
             terms: terms.into_iter().filter(|t| !t.is_empty()).collect(),
             element,
             fold: None,
+            absent: false,
         }
+    }
+
+    /// The setting it is for, which tells whether this build has it.
+    pub(in crate::frontend) fn named(mut self, id: &str) -> Self {
+        self.absent = theme::mac() && NOT_ON_MACOS.contains(&id);
+        self
     }
 
     /// A setting that matters only while its feature is on: the card folds
@@ -692,10 +720,13 @@ impl Desktop {
         &mut self,
         page: &'static str,
         rail: fn(&mut Desktop) -> &mut SectionRail,
-        sections: Vec<RailSection>,
+        mut sections: Vec<RailSection>,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> AnyElement {
+        for section in &mut sections {
+            section.cards.retain(|card| !card.absent);
+        }
         let search_input = self.section_search_input(page, window, cx);
         let query = search_input.read(cx).value().to_string();
         let search_focused = search_input.read(cx).focus_handle(cx).is_focused(window);

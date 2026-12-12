@@ -3,6 +3,7 @@
     "toggle": "Masquer les processus système",
     "show": "Afficher les processus système",
     "processHint": "Masquez les composants et les processus Windows sur la liste de masquage supplémentaire, en conservant la liste toujours affichée. Modifie uniquement la liste affichée.",
+    "processHint@mac": "Masquez les composants et les processus macOS sur la liste de masquage supplémentaire, en conservant la liste toujours affichée. Modifie uniquement la liste affichée.",
     "networkHint": "Masquer les connexions appartenant aux processus système et les entrées sans processus propriétaire (PID 0). Modifie uniquement la liste affichée.",
     "edit": "Modifier les règles de masquage",
     "description": "Les pages Processus et Connexions partagent ces règles. Chacune conserve son propre réglage d’affichage.",

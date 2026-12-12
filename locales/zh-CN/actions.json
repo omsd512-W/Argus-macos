@@ -7,6 +7,7 @@
     "failed": "无法结束 {name}。{error}",
     "error": {
       "accessDenied": "没有权限。请在设置中启用特权服务，或以管理员身份运行 Argus；受保护的进程仍可能无法结束。",
+      "accessDenied@mac": "没有权限。macOS 只允许 Argus 操作当前用户的进程。",
       "accessDeniedPrivileged": "即使以管理员权限执行，Windows 仍拒绝了此操作。该进程可能受系统或安全软件保护。",
       "notFound": "该进程已经退出。",
       "critical": "该进程是系统关键进程，结束它会导致系统崩溃，操作已阻止。",
@@ -39,6 +40,7 @@
     "done": "{name} 的优先级已设为“{priority}”。",
     "error": {
       "accessDenied": "没有权限。请在设置中启用特权服务，或以管理员身份运行 Argus；受保护的进程仍可能无法更改优先级。",
+      "accessDenied@mac": "没有权限。在 macOS 上，Argus 只能降低当前用户进程的优先级；重新提高需要 root。",
       "accessDeniedPrivileged": "即使以管理员权限执行，Windows 仍拒绝了此项更改。该进程可能受系统或安全软件保护。",
       "refused": "Argus 不允许对该进程执行此项更改。",
       "serviceOutdated": "没有权限。特权服务版本不兼容，请更新服务后重试。"
@@ -93,6 +95,7 @@
     "confirm": "暂停",
     "error": {
       "accessDenied": "没有权限。请在设置中启用特权服务，或以管理员身份运行 Argus；受保护的进程仍可能无法暂停或恢复。",
+      "accessDenied@mac": "没有权限。macOS 只允许 Argus 操作当前用户的进程。",
       "accessDeniedPrivileged": "即使以管理员权限执行，Windows 仍拒绝了此操作。该进程可能受系统或安全软件保护。",
       "refused": "该进程为系统进程、已由 Windows 冻结，或暂停后屏幕或 Argus 会停止响应。",
       "serviceOutdated": "没有权限。特权服务版本不兼容，请更新服务后重试。",

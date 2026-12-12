@@ -3,6 +3,7 @@
     "toggle": "Systemprozesse ausblenden",
     "show": "Systemprozesse anzeigen",
     "processHint": "Windows-Komponenten und -Prozesse in der zusätzlichen Ausblendliste ausblenden und die immer angezeigte Liste beibehalten. Ändert nur die angezeigte Liste.",
+    "processHint@mac": "macOS-Komponenten und -Prozesse in der zusätzlichen Ausblendliste ausblenden und die immer angezeigte Liste beibehalten. Ändert nur die angezeigte Liste.",
     "networkHint": "Versteckt Verbindungen, die Systemprozessen gehören, und Einträge ohne besitzenden Prozess (PID 0). Ändert nur die angezeigte Liste.",
     "edit": "Ausblendregeln bearbeiten",
     "description": "Prozesse und Verbindungen verwenden dieselben Regeln. Jede Seite hat einen eigenen Schalter.",

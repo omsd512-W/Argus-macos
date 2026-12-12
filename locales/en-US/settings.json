@@ -59,7 +59,9 @@
   "startup": {
     "autostart": {
       "title": "Start when signing in to Windows",
+      "title@mac": "Start at login",
       "desc": "Starts quietly in the system tray.",
+      "desc@mac": "Starts quietly in the menu bar.",
       "error": "Couldn't change the startup setting: {error}"
     },
     "startPage": {
@@ -68,12 +70,15 @@
     },
     "trayPage": {
       "title": "Reopen from tray",
+      "title@mac": "Reopen from the menu bar",
       "desc": "Applies when reopening through the tray or a shortcut.",
+      "desc@mac": "Applies when reopening through the menu bar.",
       "current": "Keep current page",
       "default": "Open default page"
     },
     "closeToTray": {
       "title": "Keep in the system tray when closed",
+      "title@mac": "Keep in the menu bar when closed",
       "desc": "While hidden, history and rules keep working.",
       "error": "Couldn't save the setting: {error}"
     }
@@ -283,7 +288,8 @@
     },
     "ui": {
       "title": "Interface animations",
-      "desc": "Page and dialog transitions, the sliding selection marker, and icon motion. Follows the Windows Animation effects setting by default."
+      "desc": "Page and dialog transitions, the sliding selection marker, and icon motion. Follows the Windows Animation effects setting by default.",
+      "desc@mac": "Page and dialog transitions, the sliding selection marker, and icon motion. Follows the Reduce motion setting of macOS by default."
     },
     "chart": {
       "title": "Chart animations",
@@ -323,6 +329,7 @@
     "releaseHidden": {
       "title": "Free memory when hidden",
       "desc": "After the window has been minimized or in the tray for this long, Argus frees the memory its charts use. Reopening the window can then take a moment.",
+      "desc@mac": "After the window has been minimized or in the menu bar for this long, Argus frees the memory its charts use. Reopening the window can then take a moment.",
       "option": "After {minutes} min",
       "never": "Never"
     },
@@ -458,6 +465,7 @@
     "title": "Set priority or efficiency mode when a program starts",
     "desc": "Saved rules apply to running processes right away. Rules can also be added by right-clicking a process in the list and selecting Add rule.",
     "placeholder": "Program name, e.g. chrome.exe",
+    "placeholder@mac": "Program name, e.g. Safari",
     "add": "Add",
     "exists": "A rule for {name} already exists.",
     "error": "Couldn't save the rules: {error}",
@@ -569,6 +577,7 @@
   },
   "about": {
     "tagline": "A fast, modern, information-rich Windows task manager.",
+    "tagline@mac": "A fast, modern, information-rich macOS task manager.",
     "admin": "Running as administrator.",
     "service": "Running as a standard user. The privileged service is connected and carries out actions that need administrator rights.",
     "standard": "Running as a standard user. Information and actions for some system processes are limited.",
@@ -631,6 +640,7 @@
       "unknown": "Unknown",
       "version": "Full Argus version",
       "windows": "Windows version",
+      "windows@mac": "macOS version",
       "build": "Build type",
       "installation": "Installation",
       "installed": "Installed version",

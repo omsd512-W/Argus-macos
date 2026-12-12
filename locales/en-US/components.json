@@ -1,6 +1,7 @@
 {
   "sections": {
     "tray": "System tray",
+    "tray@mac": "Menu bar",
     "desktop": "Desktop monitor",
     "taskbar": "Taskbar monitor",
     "thresholds": "Thresholds",
@@ -28,7 +29,9 @@
     },
     "moved": {
       "title": "Tray and components",
+      "title@mac": "Menu bar",
       "desc": "The tray icon, the quick panel, what closing the window does and the refresh rate in the tray.",
+      "desc@mac": "What closing the window does and the refresh rate in the background.",
       "open": "Open Components"
     },
     "show": {

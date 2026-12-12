@@ -1,6 +1,7 @@
 {
   "sections": {
     "tray": "Sistem tepsisi",
+    "tray@mac": "Menü çubuğu",
     "desktop": "Masaüstü izleyicisi",
     "taskbar": "Görev çubuğu izleyicisi",
     "thresholds": "Eşikler",
@@ -28,7 +29,9 @@
     },
     "moved": {
       "title": "Sistem tepsisi ve bileşenler",
+      "title@mac": "Menü çubuğu",
       "desc": "Sistem tepsisi simgesi, hızlı panel, pencereyi kapatmanın ne yaptığı ve sistem tepsisindeki yenileme hızı.",
+      "desc@mac": "Pencereyi kapatmanın ne yaptığı ve arka plandaki yenileme hızı.",
       "open": "Bileşenler'i aç"
     },
     "show": {

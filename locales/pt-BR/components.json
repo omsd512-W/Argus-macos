@@ -1,6 +1,7 @@
 {
   "sections": {
     "tray": "Bandeja do sistema",
+    "tray@mac": "Barra de menus",
     "desktop": "Monitor da área de trabalho",
     "taskbar": "Monitor da barra de tarefas",
     "thresholds": "Limites",
@@ -28,7 +29,9 @@
     },
     "moved": {
       "title": "Bandeja do sistema e componentes",
+      "title@mac": "Barra de menus",
       "desc": "Inclui o ícone da bandeja, o painel rápido, o comportamento ao fechar a janela e a taxa de atualização em segundo plano.",
+      "desc@mac": "Inclui o comportamento ao fechar a janela e a taxa de atualização em segundo plano.",
       "open": "Abrir Componentes"
     },
     "show": {

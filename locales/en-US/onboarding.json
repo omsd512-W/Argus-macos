@@ -7,6 +7,7 @@
   "welcome": {
     "title": "Welcome to Argus",
     "body": "Argus is a modern task manager for Windows. It shows processes, performance, services, startup apps and network connections, and keeps a history of resource usage. The next few steps set up the essentials. Every step can be skipped, and everything can be changed later in Settings.",
+    "body@mac": "Argus is a modern task manager for macOS. It shows processes, performance, services, startup apps and network connections, and keeps a history of resource usage. The next few steps set up the essentials. Every step can be skipped, and everything can be changed later in Settings.",
     "language": "Display language"
   },
   "portable": {
@@ -33,9 +34,13 @@
   "background": {
     "title": "Stay in the background",
     "body": "Argus can stay in the tray, recording history and applying rules, ready when needed.",
+    "body@mac": "Argus can stay in the menu bar, recording history and applying rules, ready when needed.",
     "autostart": "Start when signing in to Windows",
+    "autostart@mac": "Start at login",
     "autostartHint": "Starts silently in the system tray, without a window.",
+    "autostartHint@mac": "Starts silently in the menu bar, without a window.",
     "closeToTray": "Keep in the system tray when closed",
+    "closeToTray@mac": "Keep in the menu bar when closed",
     "closeToTrayHint": "When this is off, closing the window exits Argus.",
     "hotkey": "Press {hotkey} anytime to show or hide Argus; it can be changed in Settings.",
     "hotkeyOff": "The shortcut for showing or hiding Argus is turned off. It can be turned back on in Settings.",
@@ -109,6 +114,7 @@
     "body": "A few ways to get around faster:",
     "pages": "{keys} or {cycle} switches pages, {search} searches the current page",
     "menu": "Right-click a process to end it, change its priority, turn on efficiency mode or add a rule; Ctrl + click or Shift + click selects several to act on them at once",
+    "menu@mac": "Right-click a process to end it, change its priority, turn on efficiency mode or add a rule; ⌘ + click or ⇧ + click selects several to act on them at once",
     "pick": "Drag the crosshair button at the top right onto any window to find its process",
     "drop": "Drop a file or folder onto the window to find the processes using it",
     "history": "The History page records resource usage and the busiest processes at each moment; Watch process in a process's context menu keeps recording that program's readings",

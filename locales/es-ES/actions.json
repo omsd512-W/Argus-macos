@@ -7,6 +7,7 @@
     "failed": "No se pudo finalizar {name}. {error}",
     "error": {
       "accessDenied": "Acceso denegado. Active el servicio privilegiado en Configuración o ejecute Argus como administrador. Es posible que aun así no se puedan finalizar los procesos protegidos.",
+      "accessDenied@mac": "Acceso denegado. macOS solo permite a Argus actuar sobre los procesos del usuario actual.",
       "accessDeniedPrivileged": "Windows rechazó la operación, incluso con permisos de administrador. Es posible que Windows o un programa de seguridad protejan este proceso.",
       "notFound": "El proceso ya ha finalizado.",
       "critical": "Es un proceso crítico del sistema. Finalizarlo provocaría un fallo de Windows, por lo que se ha bloqueado la operación.",
@@ -63,6 +64,7 @@
     "done": "La prioridad de {name} se ha establecido en {priority}.",
     "error": {
       "accessDenied": "Acceso denegado. Active el servicio privilegiado en Configuración o ejecute Argus como administrador. Es posible que aun así no se pueda cambiar la prioridad de los procesos protegidos.",
+      "accessDenied@mac": "Acceso denegado. En macOS, Argus solo puede reducir la prioridad de los procesos del usuario actual; volver a aumentarla requiere root.",
       "accessDeniedPrivileged": "Windows rechazó el cambio, incluso con permisos de administrador. Es posible que Windows o un programa de seguridad protejan este proceso.",
       "refused": "Argus no permite este cambio en este proceso.",
       "serviceOutdated": "Acceso denegado. La versión del servicio privilegiado no es compatible; actualice el servicio y vuelva a intentarlo."
@@ -137,6 +139,7 @@
     "confirm": "Suspender",
     "error": {
       "accessDenied": "Acceso denegado. Active el servicio privilegiado en Configuración o ejecute Argus como administrador; los procesos protegidos pueden seguir sin estar disponibles.",
+      "accessDenied@mac": "Acceso denegado. macOS solo permite a Argus actuar sobre los procesos del usuario actual.",
       "accessDeniedPrivileged": "Windows rechazó la operación, incluso con permisos de administrador. Es posible que Windows o un programa de seguridad protejan este proceso.",
       "refused": "Es un proceso del sistema, está congelado por Windows o, si se suspende, la pantalla o Argus dejarían de responder.",
       "serviceOutdated": "Acceso denegado. La versión del servicio privilegiado no es compatible; actualice el servicio y vuelva a intentarlo.",

@@ -3,6 +3,7 @@
     "toggle": "Sistem işlemlerini gizle",
     "show": "Sistem işlemlerini göster",
     "processHint": "Windows bileşenlerini ve ek gizleme listesindeki işlemleri gizler, her zaman gösterilecekler listesini korur. Yalnızca görüntülenen listeyi değiştirir.",
+    "processHint@mac": "macOS bileşenlerini ve ek gizleme listesindeki işlemleri gizler, her zaman gösterilecekler listesini korur. Yalnızca görüntülenen listeyi değiştirir.",
     "networkHint": "Sistem işlemlerine ait bağlantıları ve sahibi olan işlemi olmayan girdileri (PID 0) gizler. Yalnızca görüntülenen listeyi değiştirir.",
     "edit": "Gizleme kurallarını düzenle",
     "description": "İşlemler ve Bağlantılar bu kuralları paylaşır. Her sayfanın kendi görünürlük anahtarı vardır.",

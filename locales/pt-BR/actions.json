@@ -7,6 +7,7 @@
     "failed": "Não foi possível finalizar {name}. {error}",
     "error": {
       "accessDenied": "Acesso negado. Ative o serviço privilegiado em Configurações ou execute o Argus como administrador. Processos protegidos ainda podem não ser finalizados.",
+      "accessDenied@mac": "Acesso negado. O macOS só permite que o Argus atue nos processos do usuário atual.",
       "accessDeniedPrivileged": "O Windows negou a operação, mesmo com privilégios de administrador. Este processo pode estar protegido pelo Windows ou por um software de segurança.",
       "notFound": "O processo já foi encerrado.",
       "critical": "Este é um processo crítico do sistema. Finalizá-lo causaria uma falha no Windows, portanto a ação foi bloqueada.",
@@ -63,6 +64,7 @@
     "done": "A prioridade de {name} foi definida como “{priority}”.",
     "error": {
       "accessDenied": "Acesso negado. Ative o serviço privilegiado em Configurações ou execute o Argus como administrador. Processos protegidos ainda podem impedir a alteração de prioridade.",
+      "accessDenied@mac": "Acesso negado. No macOS, o Argus só pode reduzir a prioridade dos processos do usuário atual; aumentá-la novamente exige root.",
       "accessDeniedPrivileged": "O Windows negou a alteração, mesmo com privilégios de administrador. Este processo pode estar protegido pelo Windows ou por um software de segurança.",
       "refused": "O Argus não permite esta alteração para este processo.",
       "serviceOutdated": "Acesso negado. A versão do serviço privilegiado é incompatível; atualize o serviço e tente novamente."
@@ -137,6 +139,7 @@
     "confirm": "Suspender",
     "error": {
       "accessDenied": "Acesso negado. Ative o serviço privilegiado em Configurações ou execute o Argus como administrador; processos protegidos ainda podem permanecer inacessíveis.",
+      "accessDenied@mac": "Acesso negado. O macOS só permite que o Argus atue nos processos do usuário atual.",
       "accessDeniedPrivileged": "O Windows negou a operação, mesmo com privilégios de administrador. Este processo pode estar protegido pelo Windows ou por um software de segurança.",
       "refused": "É um processo do sistema, congelado pelo Windows ou cuja suspensão faria a tela ou o Argus parar de responder.",
       "serviceOutdated": "Acesso negado. A versão do serviço privilegiado é incompatível; atualize o serviço e tente novamente.",

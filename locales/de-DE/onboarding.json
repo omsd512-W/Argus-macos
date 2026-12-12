@@ -7,6 +7,7 @@
   "welcome": {
     "title": "Willkommen bei Argus",
     "body": "Argus ist ein moderner Task-Manager für Windows. Er zeigt Prozesse, Leistung, Dienste, Autostart-Apps und Netzwerkverbindungen an und zeichnet die Ressourcennutzung auf. Die folgenden Schritte richten die wichtigsten Optionen ein. Jeder Schritt kann übersprungen und jede Einstellung später geändert werden.",
+    "body@mac": "Argus ist ein moderner Task-Manager für macOS. Er zeigt Prozesse, Leistung, Dienste, Autostart-Apps und Netzwerkverbindungen an und zeichnet die Ressourcennutzung auf. Die folgenden Schritte richten die wichtigsten Optionen ein. Jeder Schritt kann übersprungen und jede Einstellung später geändert werden.",
     "language": "Anzeigesprache"
   },
   "portable": {
@@ -33,9 +34,13 @@
   "background": {
     "title": "Im Hintergrund verfügbar",
     "body": "Argus kann im Infobereich weiterlaufen, den Verlauf aufzeichnen und Regeln anwenden. Das Fenster lässt sich bei Bedarf öffnen.",
+    "body@mac": "Argus kann in der Menüleiste weiterlaufen, den Verlauf aufzeichnen und Regeln anwenden. Das Fenster lässt sich bei Bedarf öffnen.",
     "autostart": "Bei Windows-Anmeldung starten",
+    "autostart@mac": "Bei der Anmeldung starten",
     "autostartHint": "Startet ohne Fenster im Infobereich.",
+    "autostartHint@mac": "Startet ohne Fenster in der Menüleiste.",
     "closeToTray": "Beim Schließen im Infobereich behalten",
+    "closeToTray@mac": "Beim Schließen in der Menüleiste behalten",
     "closeToTrayHint": "Wenn deaktiviert, wird Argus beim Schließen des Fensters beendet.",
     "hotkey": "Mit {hotkey} lässt sich Argus jederzeit ein- oder ausblenden. Die Tastenkombination kann in den Einstellungen geändert werden.",
     "hotkeyOff": "Die Tastenkombination zum Ein- und Ausblenden von Argus ist deaktiviert. Sie kann in den Einstellungen wieder aktiviert werden.",
@@ -109,6 +114,7 @@
     "body": "Einige Möglichkeiten für die schnelle Bedienung:",
     "pages": "{keys} oder {cycle} wechselt die Seite, {search} durchsucht die aktuelle Seite",
     "menu": "Ein Rechtsklick auf einen Prozess bietet Beenden, Priorität, Effizienzmodus und Regeln an; mit Strg + Klick oder Umschalt + Klick lassen sich mehrere Prozesse gemeinsam bearbeiten",
+    "menu@mac": "Ein Rechtsklick auf einen Prozess bietet Beenden, Priorität, Effizienzmodus und Regeln an; mit ⌘ + Klick oder ⇧ + Klick lassen sich mehrere Prozesse gemeinsam bearbeiten",
     "pick": "Das Fadenkreuz oben rechts auf ein beliebiges Fenster ziehen, um dessen Prozess zu finden",
     "drop": "Eine Datei oder einen Ordner auf das Fenster ziehen, um die verwendenden Prozesse zu finden",
     "history": "Der Verlauf enthält die Ressourcennutzung und die jeweils aktivsten Prozesse; „Prozess beobachten“ im Kontextmenü eines Prozesses zeichnet dessen Werte laufend auf",

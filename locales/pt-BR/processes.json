@@ -3,6 +3,7 @@
     "toggle": "Ocultar processos do sistema",
     "show": "Exibir processos do sistema",
     "processHint": "Oculta componentes do Windows e processos da lista de ocultação adicional, preservando a lista de exibição fixa. Afeta apenas a exibição da lista.",
+    "processHint@mac": "Oculta componentes do macOS e processos da lista de ocultação adicional, preservando a lista de exibição fixa. Afeta apenas a exibição da lista.",
     "networkHint": "Oculta conexões pertencentes a processos do sistema e entradas sem processo proprietário (PID 0). Afeta apenas a exibição da lista.",
     "edit": "Editar regras de ocultação",
     "description": "As páginas Processos e Conexões compartilham estas regras, mantendo cada uma seu próprio botão de ocultação.",

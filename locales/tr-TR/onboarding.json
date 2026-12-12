@@ -7,6 +7,7 @@
   "welcome": {
     "title": "Argus'a hoş geldiniz",
     "body": "Argus, Windows için modern bir görev yöneticisidir. İşlemleri, performansı, hizmetleri, başlangıç uygulamalarını ve ağ bağlantılarını gösterir; kaynak kullanımının geçmişini de tutar. Sonraki birkaç adımda temel ayarlar yapılır. Her adım atlanabilir ve her şey daha sonra Ayarlar'dan değiştirilebilir.",
+    "body@mac": "Argus, macOS için modern bir görev yöneticisidir. İşlemleri, performansı, hizmetleri, başlangıç uygulamalarını ve ağ bağlantılarını gösterir; kaynak kullanımının geçmişini de tutar. Sonraki birkaç adımda temel ayarlar yapılır. Her adım atlanabilir ve her şey daha sonra Ayarlar'dan değiştirilebilir.",
     "language": "Görüntüleme dili"
   },
   "portable": {
@@ -33,9 +34,13 @@
   "background": {
     "title": "Arka planda kalın",
     "body": "Argus sistem tepsisinde kalıp geçmişi kaydedebilir ve kuralları uygulayabilir; gerektiğinde hazırdır.",
+    "body@mac": "Argus menü çubuğunda kalıp geçmişi kaydedebilir ve kuralları uygulayabilir; gerektiğinde hazırdır.",
     "autostart": "Windows'ta oturum açılınca başlat",
+    "autostart@mac": "Oturum açılınca başlat",
     "autostartHint": "Pencere açmadan, sistem tepsisinde sessizce başlar.",
+    "autostartHint@mac": "Pencere açmadan, menü çubuğunda sessizce başlar.",
     "closeToTray": "Kapatıldığında sistem tepsisinde tut",
+    "closeToTray@mac": "Kapatıldığında menü çubuğunda tut",
     "closeToTrayHint": "Bu kapalıyken pencereyi kapatmak Argus'tan çıkar.",
     "hotkey": "Argus'u göstermek veya gizlemek için istediğiniz zaman {hotkey} tuşlarına basın; bu, Ayarlar'dan değiştirilebilir.",
     "hotkeyOff": "Argus'u gösterme veya gizleme kısayolu kapalı. Ayarlar'dan yeniden açılabilir.",
@@ -109,6 +114,7 @@
     "body": "Daha hızlı dolaşmanın birkaç yolu:",
     "pages": "{keys} veya {cycle} sayfalar arasında geçiş yapar, {search} geçerli sayfada arar",
     "menu": "Bir işlemi sonlandırmak, önceliğini değiştirmek, verimlilik modunu açmak veya kural eklemek için ona sağ tıklayın; Ctrl + tıklama veya Shift + tıklama, aynı anda işlem yapmak için birkaç tane seçer",
+    "menu@mac": "Bir işlemi sonlandırmak, önceliğini değiştirmek, verimlilik modunu açmak veya kural eklemek için ona sağ tıklayın; ⌘ + tıklama veya ⇧ + tıklama, aynı anda işlem yapmak için birkaç tane seçer",
     "pick": "İşlemini bulmak için sağ üstteki artı imleci düğmesini herhangi bir pencerenin üzerine sürükleyin",
     "drop": "Bir dosyayı veya klasörü kullanan işlemleri bulmak için onu pencereye bırakın",
     "history": "Geçmiş sayfası, kaynak kullanımını ve her andaki en yoğun işlemleri kaydeder; bir işlemin bağlam menüsündeki İşlemi izle, o programın değerlerini kaydetmeye devam eder",

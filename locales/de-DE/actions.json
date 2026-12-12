@@ -7,6 +7,7 @@
     "failed": "{name} konnte nicht beendet werden. {error}",
     "error": {
       "accessDenied": "Zugriff verweigert. Aktivieren Sie den privilegierten Dienst in den Einstellungen oder führen Sie Argus als Administrator aus. Geschützte Prozesse lassen sich möglicherweise weiterhin nicht beenden.",
+      "accessDenied@mac": "Zugriff verweigert. Unter macOS kann Argus nur auf Prozesse des aktuellen Benutzers einwirken.",
       "accessDeniedPrivileged": "Windows hat den Vorgang auch mit Administratorrechten abgelehnt. Möglicherweise schützt Windows oder eine Sicherheitssoftware diesen Prozess.",
       "notFound": "Der Prozess wurde bereits beendet.",
       "critical": "Es handelt sich um einen kritischen Systemprozess. Das Beenden würde Windows zum Absturz bringen; die Aktion wurde blockiert.",
@@ -57,6 +58,7 @@
     "done": "Die Priorität von {name} wurde auf {priority} gesetzt.",
     "error": {
       "accessDenied": "Zugriff verweigert. Aktivieren Sie den privilegierten Dienst in den Einstellungen oder führen Sie Argus als Administrator aus. Die Priorität geschützter Prozesse lässt sich möglicherweise weiterhin nicht ändern.",
+      "accessDenied@mac": "Zugriff verweigert. Unter macOS kann Argus die Priorität nur bei Prozessen des aktuellen Benutzers und nur senken; zum erneuten Anheben sind root-Rechte nötig.",
       "accessDeniedPrivileged": "Windows hat die Änderung auch mit Administratorrechten abgelehnt. Möglicherweise schützt Windows oder eine Sicherheitssoftware diesen Prozess.",
       "refused": "Argus lässt diese Änderung für diesen Prozess nicht zu.",
       "serviceOutdated": "Zugriff verweigert. Die Version des privilegierten Dienstes ist nicht kompatibel; aktualisieren Sie den Dienst und versuchen Sie es erneut."
@@ -126,6 +128,7 @@
     "confirm": "Anhalten",
     "error": {
       "accessDenied": "Zugriff verweigert. Aktivieren Sie den privilegierten Dienst in den Einstellungen oder führen Sie Argus als Administrator aus; geschützte Prozesse bleiben möglicherweise unerreichbar.",
+      "accessDenied@mac": "Zugriff verweigert. Unter macOS kann Argus nur auf Prozesse des aktuellen Benutzers einwirken.",
       "accessDeniedPrivileged": "Windows hat den Vorgang auch mit Administratorrechten abgelehnt. Möglicherweise schützt Windows oder eine Sicherheitssoftware diesen Prozess.",
       "refused": "Es handelt sich um einen Systemprozess, Windows hat ihn eingefroren, oder beim Anhalten würden der Bildschirm oder Argus nicht mehr reagieren.",
       "serviceOutdated": "Zugriff verweigert. Die Version des privilegierten Dienstes ist nicht kompatibel; aktualisieren Sie den Dienst und versuchen Sie es erneut.",

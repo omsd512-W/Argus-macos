@@ -7,6 +7,7 @@
   "welcome": {
     "title": "Bienvenue dans Argus",
     "body": "Argus est un gestionnaire de tâches moderne pour Windows. Il affiche les processus, les performances, les services, les applications au démarrage et les connexions réseau, et conserve l’historique d’utilisation des ressources. Les étapes suivantes configurent les options essentielles. Chaque étape peut être ignorée et chaque réglage modifié ensuite dans les paramètres.",
+    "body@mac": "Argus est un gestionnaire de tâches moderne pour macOS. Il affiche les processus, les performances, les services, les applications au démarrage et les connexions réseau, et conserve l’historique d’utilisation des ressources. Les étapes suivantes configurent les options essentielles. Chaque étape peut être ignorée et chaque réglage modifié ensuite dans les paramètres.",
     "language": "Langue d’affichage"
   },
   "portable": {
@@ -33,9 +34,13 @@
   "background": {
     "title": "Fonctionnement en arrière-plan",
     "body": "Argus peut rester dans la zone de notification, enregistrer l’historique et appliquer les règles, tout en restant disponible.",
+    "body@mac": "Argus peut rester dans la barre des menus, enregistrer l’historique et appliquer les règles, tout en restant disponible.",
     "autostart": "Lancer à l’ouverture de session Windows",
+    "autostart@mac": "Lancer à l’ouverture de session",
     "autostartHint": "Démarre dans la zone de notification sans ouvrir de fenêtre.",
+    "autostartHint@mac": "Démarre dans la barre des menus sans ouvrir de fenêtre.",
     "closeToTray": "Conserver dans la zone de notification à la fermeture",
+    "closeToTray@mac": "Conserver dans la barre des menus à la fermeture",
     "closeToTrayHint": "Si cette option est désactivée, fermer la fenêtre quitte Argus.",
     "hotkey": "Appuyez sur {hotkey} pour afficher ou masquer Argus. Ce raccourci peut être modifié dans les paramètres.",
     "hotkeyOff": "Le raccourci permettant d’afficher ou de masquer Argus est désactivé. Vous pouvez le réactiver dans les paramètres.",
@@ -109,6 +114,7 @@
     "body": "Quelques raccourcis pour gagner du temps :",
     "pages": "{keys} ou {cycle} change de page ; {search} recherche dans la page actuelle",
     "menu": "Faites un clic droit sur un processus pour le terminer, changer sa priorité, activer le mode d’efficacité ou ajouter une règle ; Ctrl + clic ou Maj + clic en sélectionne plusieurs pour agir sur tous à la fois",
+    "menu@mac": "Faites un clic droit sur un processus pour le terminer, changer sa priorité, activer le mode d’efficacité ou ajouter une règle ; ⌘ + clic ou ⇧ + clic en sélectionne plusieurs pour agir sur tous à la fois",
     "pick": "Faites glisser le réticule, en haut à droite, sur une fenêtre pour trouver son processus",
     "drop": "Déposez un fichier ou un dossier sur la fenêtre pour trouver les processus qui l’utilisent",
     "history": "La page Historique conserve l’utilisation des ressources et les processus les plus actifs à chaque instant ; Observer le processus, dans le menu contextuel d’un processus, enregistre en continu les mesures de ce programme",

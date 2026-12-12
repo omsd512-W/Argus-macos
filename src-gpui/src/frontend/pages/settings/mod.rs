@@ -29,6 +29,12 @@ mod update;
 pub(in crate::frontend) use animation::AdapterListing;
 pub(in crate::frontend) use cards::BODY_INDENT;
 
+/// Argus asks for no rights on macOS, so there are none to give it.
+#[cfg(target_os = "macos")]
+pub(super) const SECTIONS: [&str; 9] = [
+    "language", "startup", "hotkey", "motion", "data", "ai", "rules", "update", "transfer",
+];
+#[cfg(not(target_os = "macos"))]
 pub(super) const SECTIONS: [&str; 10] = [
     "language",
     "startup",
@@ -382,7 +388,7 @@ impl Desktop {
                 cards.push(self.components_link(cx));
             }
             "hotkey" => {
-                cards.push(self.hotkey_card(window, cx));
+                cards.push(self.hotkey_card(window, cx).named("hotkey"));
                 let view = self
                     .btn(
                         "shortcuts",

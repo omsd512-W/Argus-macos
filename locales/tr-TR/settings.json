@@ -59,7 +59,9 @@
   "startup": {
     "autostart": {
       "title": "Windows'ta oturum açılınca başlat",
+      "title@mac": "Oturum açılınca başlat",
       "desc": "Sistem tepsisinde sessizce başlar.",
+      "desc@mac": "Menü çubuğunda sessizce başlar.",
       "error": "Başlangıç ayarı değiştirilemedi: {error}"
     },
     "startPage": {
@@ -68,12 +70,15 @@
     },
     "trayPage": {
       "title": "Sistem tepsisinden yeniden açma",
+      "title@mac": "Menü çubuğundan yeniden açma",
       "desc": "Sistem tepsisinden veya bir kısayolla yeniden açarken uygulanır.",
+      "desc@mac": "Menü çubuğundan yeniden açarken uygulanır.",
       "current": "Geçerli sayfayı koru",
       "default": "Varsayılan sayfayı aç"
     },
     "closeToTray": {
       "title": "Kapatıldığında sistem tepsisinde tut",
+      "title@mac": "Kapatıldığında menü çubuğunda tut",
       "desc": "Gizliyken geçmiş ve kurallar çalışmaya devam eder.",
       "error": "Ayar kaydedilemedi: {error}"
     }
@@ -283,7 +288,8 @@
     },
     "ui": {
       "title": "Arayüz animasyonları",
-      "desc": "Sayfa ve iletişim kutusu geçişleri, kayan seçim işareti ve simge hareketi. Varsayılan olarak Windows Animasyon efektleri ayarını izler."
+      "desc": "Sayfa ve iletişim kutusu geçişleri, kayan seçim işareti ve simge hareketi. Varsayılan olarak Windows Animasyon efektleri ayarını izler.",
+      "desc@mac": "Sayfa ve iletişim kutusu geçişleri, kayan seçim işareti ve simge hareketi. Varsayılan olarak macOS’in “Hareketi azalt” ayarını izler."
     },
     "chart": {
       "title": "Grafik animasyonları",
@@ -323,6 +329,7 @@
     "releaseHidden": {
       "title": "Gizliyken belleği boşalt",
       "desc": "Pencere bu süre boyunca simge durumunda veya sistem tepsisinde kaldıktan sonra Argus, grafiklerinin kullandığı belleği boşaltır. Pencereyi yeniden açmak bu durumda biraz zaman alabilir.",
+      "desc@mac": "Pencere bu süre boyunca simge durumunda veya menü çubuğunda kaldıktan sonra Argus, grafiklerinin kullandığı belleği boşaltır. Pencereyi yeniden açmak bu durumda biraz zaman alabilir.",
       "option": "{minutes} dk sonra",
       "never": "Hiçbir zaman"
     },
@@ -458,6 +465,7 @@
     "title": "Bir program başladığında öncelik veya verimlilik modu ayarla",
     "desc": "Kaydedilen kurallar çalışan işlemlere hemen uygulanır. Kurallar, listede bir işleme sağ tıklayıp Kural ekle seçilerek de eklenebilir.",
     "placeholder": "Program adı, ör. chrome.exe",
+    "placeholder@mac": "Program adı, ör. Safari",
     "add": "Ekle",
     "exists": "{name} için zaten bir kural var.",
     "error": "Kurallar kaydedilemedi: {error}",
@@ -569,6 +577,7 @@
   },
   "about": {
     "tagline": "Hızlı, modern ve bilgi dolu bir Windows görev yöneticisi.",
+    "tagline@mac": "Hızlı, modern ve bilgi dolu bir macOS görev yöneticisi.",
     "admin": "Yönetici olarak çalışıyor.",
     "service": "Standart kullanıcı olarak çalışıyor. Ayrıcalıklı hizmet bağlı ve yönetici hakları gerektiren eylemleri yürütüyor.",
     "standard": "Standart kullanıcı olarak çalışıyor. Bazı sistem işlemlerine ait bilgiler ve eylemler sınırlı.",
@@ -631,6 +640,7 @@
       "unknown": "Bilinmiyor",
       "version": "Tam Argus sürümü",
       "windows": "Windows sürümü",
+      "windows@mac": "macOS sürümü",
       "build": "Derleme türü",
       "installation": "Kurulum",
       "installed": "Yüklü sürüm",

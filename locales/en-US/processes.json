@@ -3,6 +3,7 @@
     "toggle": "Hide system processes",
     "show": "Show system processes",
     "processHint": "Hide Windows components and processes on the additional hide list, keeping the always-show list. Only changes the displayed list.",
+    "processHint@mac": "Hide macOS components and processes on the additional hide list, keeping the always-show list. Only changes the displayed list.",
     "networkHint": "Hide connections owned by system processes and entries with no owning process (PID 0). Only changes the displayed list.",
     "edit": "Edit hiding rules",
     "description": "Processes and Connections share these rules. Each page has its own visibility switch.",

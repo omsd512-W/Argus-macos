@@ -59,7 +59,9 @@
   "startup": {
     "autostart": {
       "title": "Iniciar ao entrar no Windows",
+      "title@mac": "Iniciar ao fazer login",
       "desc": "Inicia discretamente na bandeja do sistema.",
+      "desc@mac": "Inicia discretamente na barra de menus.",
       "error": "Não foi possível alterar a inicialização automática: {error}"
     },
     "startPage": {
@@ -68,12 +70,15 @@
     },
     "trayPage": {
       "title": "Reabrir pela bandeja do sistema",
+      "title@mac": "Reabrir pela barra de menus",
       "desc": "Aplica-se ao reabrir a janela pela bandeja do sistema ou por um atalho.",
+      "desc@mac": "Aplica-se ao reabrir a janela pela barra de menus.",
       "current": "Manter a página atual",
       "default": "Abrir a página padrão"
     },
     "closeToTray": {
       "title": "Manter na bandeja do sistema ao fechar",
+      "title@mac": "Manter na barra de menus ao fechar",
       "desc": "Enquanto oculto, o histórico e as regras continuam funcionando.",
       "error": "Não foi possível salvar a configuração: {error}"
     }
@@ -283,7 +288,8 @@
     },
     "ui": {
       "title": "Animações da interface",
-      "desc": "Transições de páginas e caixas de diálogo, marcador de seleção deslizante e animações de ícones. Segue a configuração de efeitos de animação do Windows por padrão."
+      "desc": "Transições de páginas e caixas de diálogo, marcador de seleção deslizante e animações de ícones. Segue a configuração de efeitos de animação do Windows por padrão.",
+      "desc@mac": "Transições de páginas e caixas de diálogo, marcador de seleção deslizante e animações de ícones. Segue o ajuste “Reduzir Movimento” do macOS por padrão."
     },
     "chart": {
       "title": "Animações dos gráficos",
@@ -323,6 +329,7 @@
     "releaseHidden": {
       "title": "Liberar memória quando oculto",
       "desc": "Após a janela ficar minimizada ou na bandeja do sistema por este tempo, o Argus libera a memória usada pelos gráficos. Reabrir a janela pode levar um instante.",
+      "desc@mac": "Após a janela ficar minimizada ou na barra de menus por este tempo, o Argus libera a memória usada pelos gráficos. Reabrir a janela pode levar um instante.",
       "option": "Após {minutes} min",
       "never": "Nunca"
     },
@@ -462,6 +469,7 @@
     "title": "Definir prioridade ou modo de eficiência ao iniciar um programa",
     "desc": "As regras salvas entram em vigor imediatamente nos processos em execução. Também é possível adicionar regras clicando com o botão direito em um processo na lista e selecionando “Adicionar regra”.",
     "placeholder": "Nome do programa, ex.: chrome.exe",
+    "placeholder@mac": "Nome do programa, ex.: Safari",
     "add": "Adicionar",
     "exists": "Já existe uma regra para {name}.",
     "error": "Não foi possível salvar as regras: {error}",
@@ -576,6 +584,7 @@
   },
   "about": {
     "tagline": "Um gerenciador de tarefas rápido, moderno e rico em informações para Windows.",
+    "tagline@mac": "Um gerenciador de tarefas rápido, moderno e rico em informações para macOS.",
     "admin": "Executando como administrador.",
     "service": "Executando como usuário padrão. O serviço privilegiado está conectado e executa ações que exigem direitos de administrador.",
     "standard": "Executando como usuário padrão. Informações e ações para alguns processos do sistema são limitadas.",
@@ -638,6 +647,7 @@
       "unknown": "Desconhecido",
       "version": "Versão completa do Argus",
       "windows": "Versão do Windows",
+      "windows@mac": "Versão do macOS",
       "build": "Tipo de compilação",
       "installation": "Instalação",
       "installed": "Versão instalada",

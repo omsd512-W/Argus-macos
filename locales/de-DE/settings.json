@@ -59,7 +59,9 @@
   "startup": {
     "autostart": {
       "title": "Bei Windows-Anmeldung starten",
+      "title@mac": "Bei der Anmeldung starten",
       "desc": "Startet im Infobereich.",
+      "desc@mac": "Startet in der Menüleiste.",
       "error": "Die Starteinstellung konnte nicht geändert werden: {error}"
     },
     "startPage": {
@@ -68,12 +70,15 @@
     },
     "trayPage": {
       "title": "Aus dem Infobereich öffnen",
+      "title@mac": "Aus der Menüleiste öffnen",
       "desc": "Gilt beim erneuten Öffnen über den Infobereich oder eine Tastenkombination.",
+      "desc@mac": "Gilt beim erneuten Öffnen über die Menüleiste.",
       "current": "Aktuelle Seite beibehalten",
       "default": "Standardseite öffnen"
     },
     "closeToTray": {
       "title": "Beim Schließen im Infobereich behalten",
+      "title@mac": "Beim Schließen in der Menüleiste behalten",
       "desc": "Im ausgeblendeten Zustand bleiben Verlauf und Regeln aktiv.",
       "error": "Die Einstellung konnte nicht gespeichert werden: {error}"
     }
@@ -283,7 +288,8 @@
     },
     "ui": {
       "title": "Oberflächenanimationen",
-      "desc": "Seiten- und Dialogübergänge, die verschiebbare Auswahlmarkierung und Symbolanimationen. Folgt standardmäßig der Windows-Einstellung für Animationseffekte."
+      "desc": "Seiten- und Dialogübergänge, die verschiebbare Auswahlmarkierung und Symbolanimationen. Folgt standardmäßig der Windows-Einstellung für Animationseffekte.",
+      "desc@mac": "Seiten- und Dialogübergänge, die verschiebbare Auswahlmarkierung und Symbolanimationen. Folgt standardmäßig der macOS-Einstellung „Bewegung reduzieren“."
     },
     "chart": {
       "title": "Diagrammanimationen",
@@ -323,6 +329,7 @@
     "releaseHidden": {
       "title": "Speicher bei ausgeblendetem Fenster freigeben",
       "desc": "Ist das Fenster für diese Dauer minimiert oder im Infobereich verborgen, gibt Argus den Speicher der Diagramme frei. Das erneute Öffnen kann dann einen Moment dauern.",
+      "desc@mac": "Ist das Fenster für diese Dauer minimiert oder in der Menüleiste verborgen, gibt Argus den Speicher der Diagramme frei. Das erneute Öffnen kann dann einen Moment dauern.",
       "option": "Nach {minutes} Min.",
       "never": "Nie"
     },
@@ -458,6 +465,7 @@
     "title": "Priorität oder Effizienzmodus beim Programmstart automatisch festlegen",
     "desc": "Gespeicherte Regeln gelten sofort für laufende Prozesse. Regeln können auch hinzugefügt werden, indem Sie mit der rechten Maustaste auf einen Prozess in der Liste klicken und Regel hinzufügen auswählen.",
     "placeholder": "Programmname, z. B. chrome.exe",
+    "placeholder@mac": "Programmname, z. B. Safari",
     "add": "Hinzufügen",
     "exists": "Eine Regel für {name} existiert bereits.",
     "error": "Die Regeln konnten nicht gespeichert werden: {error}",
@@ -569,6 +577,7 @@
   },
   "about": {
     "tagline": "Ein schneller, moderner und informativer Task-Manager für Windows.",
+    "tagline@mac": "Ein schneller, moderner und informativer Task-Manager für macOS.",
     "admin": "Wird als Administrator ausgeführt.",
     "service": "Wird als Standardbenutzer ausgeführt. Der privilegierte Dienst ist verbunden und führt Aktionen aus, die Administratorrechte erfordern.",
     "standard": "Wird als Standardbenutzer ausgeführt. Informationen und Aktionen für einige Systemprozesse sind begrenzt.",
@@ -631,6 +640,7 @@
       "unknown": "Unbekannt",
       "version": "Vollständige Argus-Version",
       "windows": "Windows-Version",
+      "windows@mac": "macOS-Version",
       "build": "Build-Typ",
       "installation": "Installation",
       "installed": "Installierte Version",

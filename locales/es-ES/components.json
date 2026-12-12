@@ -1,6 +1,7 @@
 {
   "sections": {
     "tray": "Bandeja del sistema",
+    "tray@mac": "Barra de menús",
     "desktop": "Monitor de escritorio",
     "taskbar": "Monitor en la barra de tareas",
     "thresholds": "Umbrales",
@@ -28,7 +29,9 @@
     },
     "moved": {
       "title": "Bandeja y componentes",
+      "title@mac": "Barra de menús",
       "desc": "El icono de la bandeja, el panel rápido, lo que ocurre al cerrar la ventana y la actualización en la bandeja.",
+      "desc@mac": "Lo que ocurre al cerrar la ventana y la actualización en segundo plano.",
       "open": "Abrir Componentes"
     },
     "show": {

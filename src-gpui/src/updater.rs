@@ -170,7 +170,9 @@ pub fn init_updates(identifier: &str, settings_unread: bool) -> (Updates, bool) 
         .as_str()
         .unwrap_or_default()
         .is_empty();
-    let disabled = disabled_reason(cfg!(debug_assertions), key_empty, settings_unread);
+    // What the releases hold is for Windows (`launch`).
+    let disabled = disabled_reason(cfg!(debug_assertions), key_empty, settings_unread)
+        .or_else(|| cfg!(not(windows)).then(|| tr!("onboarding.update.unavailable")));
     let status = UpdateStatus {
         state: if disabled.is_some() {
             UpdatePhase::Disabled

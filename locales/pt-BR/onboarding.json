@@ -7,6 +7,7 @@
   "welcome": {
     "title": "Bem-vindo ao Argus",
     "body": "O Argus é um gerenciador de tarefas moderno para Windows. Ele exibe processos, desempenho, serviços, aplicativos de inicialização e conexões de rede, além de registrar o histórico de uso de recursos. As próximas etapas configuram os ajustes principais; cada etapa pode ser pulada e tudo pode ser alterado depois em Configurações.",
+    "body@mac": "O Argus é um gerenciador de tarefas moderno para macOS. Ele exibe processos, desempenho, serviços, aplicativos de inicialização e conexões de rede, além de registrar o histórico de uso de recursos. As próximas etapas configuram os ajustes principais; cada etapa pode ser pulada e tudo pode ser alterado depois em Configurações.",
     "language": "Idioma da interface"
   },
   "portable": {
@@ -33,9 +34,13 @@
   "background": {
     "title": "Manter em segundo plano",
     "body": "O Argus pode permanecer na bandeja do sistema, registrando o histórico e aplicando regras, pronto para abrir a qualquer momento.",
+    "body@mac": "O Argus pode permanecer na barra de menus, registrando o histórico e aplicando regras, pronto para abrir a qualquer momento.",
     "autostart": "Iniciar ao entrar no Windows",
+    "autostart@mac": "Iniciar ao fazer login",
     "autostartHint": "Inicia silenciosamente na bandeja do sistema, sem abrir janela.",
+    "autostartHint@mac": "Inicia silenciosamente na barra de menus, sem abrir janela.",
     "closeToTray": "Manter na bandeja do sistema ao fechar",
+    "closeToTray@mac": "Manter na barra de menus ao fechar",
     "closeToTrayHint": "Quando desativada, fechar a janela encerra o Argus.",
     "hotkey": "Pressione {hotkey} a qualquer momento para exibir ou ocultar o Argus; o atalho pode ser alterado em Configurações.",
     "hotkeyOff": "O atalho global para exibir ou ocultar o Argus está desativado. Ele pode ser reativado em Configurações.",
@@ -109,6 +114,7 @@
     "body": "Alguns atalhos para usar o Argus com mais agilidade:",
     "pages": "{keys} ou {cycle} alterna entre páginas; {search} pesquisa na página atual",
     "menu": "Clique com o botão direito em um processo para finalizá-lo, alterar a prioridade, ativar o Modo de eficiência ou adicionar uma regra; segure Ctrl ou Shift ao clicar para selecionar vários processos e agir em conjunto",
+    "menu@mac": "Clique com o botão direito em um processo para finalizá-lo, alterar a prioridade, ativar o Modo de eficiência ou adicionar uma regra; segure ⌘ ou ⇧ ao clicar para selecionar vários processos e agir em conjunto",
     "pick": "Arraste o botão de mira no canto superior direito até qualquer janela para localizar o processo correspondente",
     "drop": "Arraste um arquivo ou pasta para a janela para encontrar os processos que o estão usando",
     "history": "A página Histórico registra o uso de recursos e os processos mais ocupados em cada momento; escolher “Observar processo” no menu de contexto de um processo mantém o registro contínuo das leituras desse programa",
