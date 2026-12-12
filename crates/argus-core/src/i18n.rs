@@ -178,7 +178,16 @@ impl Locale {
         Self::EnUs
     }
 
-    #[cfg(not(windows))]
+    /// The first language of the system's ordered list that has a catalog.
+    #[cfg(target_os = "macos")]
+    pub fn system() -> Locale {
+        crate::mac_locale::preferred_languages()
+            .iter()
+            .find_map(|tag| Self::from_tag(tag))
+            .unwrap_or(Self::EnUs)
+    }
+
+    #[cfg(not(any(windows, target_os = "macos")))]
     pub fn system() -> Locale {
         Self::EnUs
     }
