@@ -693,6 +693,14 @@ impl Desktop {
                 this.composition_settled(window, cx)
             }));
         this.watch_menu_window(window, cx);
+        // Windows tells of it through the window procedure (`HostEvent::Blur`).
+        #[cfg(target_os = "macos")]
+        this.subscriptions
+            .push(cx.observe_window_activation(window, |this, window, cx| {
+                if !window.is_window_active() {
+                    this.window_blurred(window, cx);
+                }
+            }));
         if let Some(path) = &options.fixture {
             match std::fs::read(path)
                 .ok()

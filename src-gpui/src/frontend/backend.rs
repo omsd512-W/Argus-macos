@@ -479,10 +479,7 @@ impl Desktop {
                     #[cfg(target_os = "macos")]
                     crate::platform::rebuild_app_menu(cx);
                 }
-                HostEvent::Blur => {
-                    self.set_control_paused(false, window, cx);
-                    self.hotkey_blur(window, cx);
-                }
+                HostEvent::Blur => self.window_blurred(window, cx),
                 HostEvent::Restored(info) => self.restored(&info, window, cx),
                 HostEvent::HotkeyChanged => self.hotkey_changed(window, cx),
                 HostEvent::ShowUpdate => self.open_dialog("update", json!({}), window, cx),
@@ -2073,6 +2070,16 @@ impl Desktop {
                 .focus_handle(cx)
                 .is_focused(window);
         self.set_control_paused(paused, window, cx);
+    }
+    /// The keyboard went to another window: keys held for this one are let go
+    /// where it is not told, as ⌘ is after ⌘Tab.
+    pub(in crate::frontend) fn window_blurred(
+        &mut self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.set_control_paused(false, window, cx);
+        self.hotkey_blur(window, cx);
     }
     fn set_control_paused(&mut self, paused: bool, window: &mut Window, cx: &mut Context<Self>) {
         if self.control_paused != paused {
