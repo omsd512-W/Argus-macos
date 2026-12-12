@@ -96,7 +96,8 @@ impl Desktop {
             )
             .icon("AccountsIcon"),
         ];
-        // macOS lets no program end a session but by ending its processes.
+        // On macOS another account's session takes root to end; the Apple menu
+        // ends one's own.
         if !theme::mac() {
             items.push(sign_out);
         }
