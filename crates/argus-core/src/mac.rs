@@ -1312,6 +1312,7 @@ fn drive(driver: IoObject) -> Option<Drive> {
     let mut model = String::new();
     let mut bus = "other";
     let mut built_in = false;
+    let mut image = false;
     let mut ssd = None;
     let mut parent: IoObject = 0;
     if unsafe { IORegistryEntryGetParentEntry(driver, plane.as_ptr(), &mut parent) } == 0 {
@@ -1336,6 +1337,9 @@ fn drive(driver: IoObject) -> Option<Drive> {
                     _ => "other",
                 };
             }
+            image = dictionary(protocol, "Physical Interconnect Location")
+                .and_then(string)
+                .is_some_and(|location| matches!(location.as_str(), "File" | "RAM"));
             release(protocol);
         }
         release_object(parent);
@@ -1345,7 +1349,6 @@ fn drive(driver: IoObject) -> Option<Drive> {
     }
     let mut size = 0u64;
     let mut removable = false;
-    let mut image = false;
     let mut iterator: IoObject = 0;
     if unsafe { IORegistryEntryGetChildIterator(driver, plane.as_ptr(), &mut iterator) } == 0 {
         loop {
@@ -1356,14 +1359,12 @@ fn drive(driver: IoObject) -> Option<Drive> {
             let media = c_string("IOMedia");
             let is_media = unsafe { IOObjectConformsTo(child, media.as_ptr()) } != 0;
             if is_media && property_boolean(child, "Whole").unwrap_or(false) {
-                image = registry_name(child)
-                    .is_some_and(|name| name.to_lowercase().contains("disk image"));
                 size = property_number(child, "Size").unwrap_or(0).max(0) as u64;
                 removable = property_boolean(child, "Removable").unwrap_or(false)
                     || property_boolean(child, "Ejectable").unwrap_or(false);
             }
             release_object(child);
-            if size > 0 || image {
+            if size > 0 {
                 break;
             }
         }
