@@ -1,0 +1,43 @@
+# The macOS build: Clippy and the tests of what runs there, on Apple silicon.
+# check.yml compiles for macOS only the crates without a window, on Windows.
+name: macOS
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ["docs/**", "docs-en/**", "readme/**", "**/*.md"]
+  pull_request:
+    paths-ignore: ["docs/**", "docs-en/**", "readme/**", "**/*.md"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: macos-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  check:
+    name: Lint and test on macOS
+    runs-on: macos-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install Rust
+        run: |
+          rustup toolchain install stable --profile minimal --component clippy --no-self-update
+          rustup default stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      # Not --workspace: the other packages and the examples are for Windows.
+      - name: Clippy
+        run: cargo clippy -p argus -p argus-app -p argus-core -p argus-view-logic -p argus-service-mac --lib --bins --locked -- -D warnings
+      # tests/mac_readings.rs is left out: it compares readings with a real
+      # Mac's sensors and tools, which a virtual machine does not have.
+      - name: Tests
+        run: cargo test -p argus -p argus-app -p argus-core -p argus-view-logic -p argus-service-mac --lib --locked
