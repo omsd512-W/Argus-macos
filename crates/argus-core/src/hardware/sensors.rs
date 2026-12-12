@@ -862,10 +862,10 @@ impl super::Hardware {
     }
 }
 
+// PDH clocks and energy meters, which exist on Windows.
+#[cfg(windows)]
 #[cfg(test)]
 mod tests {
-    // PDH clocks and energy meters, which exist on Windows.
-    #![cfg(windows)]
     use super::super::CpuThread;
     use super::*;
 

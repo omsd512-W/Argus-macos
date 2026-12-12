@@ -2484,7 +2484,7 @@ fn window_actions(
 fn holds_credentials(name: &str) -> bool {
     #[cfg(windows)]
     {
-        return argus_core::dump::holds_credentials(name);
+        argus_core::dump::holds_credentials(name)
     }
     #[cfg(not(windows))]
     {

@@ -1493,11 +1493,10 @@ pub fn open_release_page(version: &str) -> Result<(), String> {
     crate::shell::open_url(&format!("{REPO}/releases/tag/v{version}"))
 }
 
+// The installer and the path checks it runs exist on Windows only.
+#[cfg(windows)]
 #[cfg(test)]
 mod tests {
-    // The installer and the path checks it runs exist on Windows only.
-    #![cfg(windows)]
-
     use super::*;
 
     #[test]

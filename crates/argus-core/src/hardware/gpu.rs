@@ -1001,10 +1001,10 @@ fn engine_type_name(kind: DXGK_ENGINE_TYPE) -> &'static str {
     }
 }
 
+// Adapter, PDH and DXGI behavior, measured on Windows.
+#[cfg(windows)]
 #[cfg(test)]
 mod tests {
-    // Adapter, PDH and DXGI behavior, measured on Windows.
-    #![cfg(windows)]
     use super::*;
     use std::time::Duration;
 

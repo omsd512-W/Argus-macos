@@ -596,10 +596,10 @@ fn get_size(data: &[u8], at: usize) -> usize {
     usize::from_le_bytes(data[at..at + size_of::<usize>()].try_into().unwrap())
 }
 
+// Storage IOCTLs and their layouts, exercised on Windows.
+#[cfg(windows)]
 #[cfg(test)]
 mod tests {
-    // Storage IOCTLs and their layouts, exercised on Windows.
-    #![cfg(windows)]
     use super::*;
 
     #[test]

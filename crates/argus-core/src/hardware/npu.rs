@@ -311,10 +311,10 @@ fn adapter_name(bytes: &[u8]) -> String {
     }
 }
 
+// The adapter naming reads Windows's device description.
+#[cfg(windows)]
 #[cfg(test)]
 mod tests {
-    // The adapter naming reads Windows's device description.
-    #![cfg(windows)]
     use super::*;
 
     #[test]
