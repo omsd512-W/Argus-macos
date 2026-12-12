@@ -29,7 +29,7 @@ use crate::{
     details::Architecture,
     mac_proc::{ProcessInfo, base_priority_of_nice, process_lineage, process_path},
     meta::{FileMeta, MetaStore},
-    process::{Facts, ProcessCounters, ProcessExtra, ProcessRow},
+    process::{Coverage, Facts, ProcessCounters, ProcessExtra, ProcessRow},
     system::CycleUsage,
 };
 
@@ -421,6 +421,8 @@ impl MacProcesses {
             base_priority: base_priority_of_nice(process.nice),
             suspended: process.suspended,
             app_window: self.app_windows.contains(&pid),
+            // Until its own counters are read.
+            coverage: Coverage::MacOther,
             ..ProcessRow::default()
         }
     }
@@ -453,6 +455,9 @@ impl MacProcesses {
         row.disk_write = rates.disk_write;
         row.power = rates.watts.map(|watts| watts as f32);
         row.threads = reading.threads;
+        if reading.own.is_some() {
+            row.coverage = Coverage::MacOwn;
+        }
         row.efficiency = reading.own.is_some_and(|own| own.in_background);
         if measured.is_some() && extra_covers(&self.extra, process.pid) {
             row.extra = Some(Box::new(extra(process, &reading, &rates)));
@@ -535,7 +540,6 @@ fn extra(process: &ProcessInfo, reading: &Reading, rates: &Rates) -> ProcessExtr
     let mut extra = ProcessExtra {
         cpu_user: (rates.cpu - rates.cpu_kernel).max(0.) as f32,
         cpu_kernel: rates.cpu_kernel as f32,
-        peak_threads: reading.threads,
         runtime,
         ..ProcessExtra::default()
     };

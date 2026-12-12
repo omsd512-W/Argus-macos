@@ -18,7 +18,7 @@ use std::sync::Arc;
 
 use argus_core::Snapshot;
 use argus_core::history::{self, HistoryEvent, ResourceKind};
-use argus_core::process::ProcessRow;
+use argus_core::process::{Coverage, ProcessRow};
 use argus_core::services::ServiceInfo;
 use argus_core::startup::StartupItem;
 use serde_json::{Map, Value, json};
@@ -505,6 +505,8 @@ fn process(sources: &dyn Sources, pid: u32) -> Result<Value, Refused> {
         .map(|w| &*w.title)
         .collect();
     let (read, write) = disk_rates(p);
+    // Of another account's process, macOS tells neither.
+    let told = p.coverage != Coverage::MacOther;
     let leak = snapshot
         .leaks
         .iter()
@@ -530,15 +532,15 @@ fn process(sources: &dyn Sources, pid: u32) -> Result<Value, Refused> {
         "windows": (!MAC).then_some(windows),
         if MAC { "macOSComponent" } else { "windowsComponent" }: p.windows_process,
         "suspended": p.suspended,
-        "efficiencyMode": p.efficiency,
+        "efficiencyMode": told.then_some(p.efficiency),
         "basePriority": p.base_priority,
         "cpuPercent": round1(f64::from(p.cpu)),
         "cpuTimeSeconds": round1(p.cpu_time as f64 / 1000.),
         "privateMemoryMiB": mib(p.private_ws),
         "workingSetMiB": mib(p.working_set),
         "commitMiB": mib(p.commit),
-        "ioReadKiBps": kibps(p.io_read as f64),
-        "ioWriteKiBps": kibps(p.io_write as f64),
+        "ioReadKiBps": told.then(|| kibps(p.io_read as f64)),
+        "ioWriteKiBps": told.then(|| kibps(p.io_write as f64)),
         "diskReadKiBps": read.map(|v| kibps(v as f64)),
         "diskWriteKiBps": write.map(|v| kibps(v as f64)),
         "networkReceiveKiBps": network.then(|| kibps(p.net_received as f64)),

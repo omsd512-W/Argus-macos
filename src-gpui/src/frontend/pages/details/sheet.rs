@@ -321,7 +321,9 @@ impl Desktop {
             Fact::selectable(
                 "details-efficiency",
                 label("common.efficiencyMode"),
-                on_off(process.efficiency, "common.on", "common.off"),
+                reading(columns::ProcessColumn::Efficiency, |on| {
+                    label(if on > 0. { "common.on" } else { "common.off" })
+                }),
             ),
             Fact::selectable(
                 "details-suspended",
@@ -412,10 +414,16 @@ impl Desktop {
                 .quiet(peak(Col::PeakVirtualSize, &bytes)),
             );
         }
+        // macOS has neither the pools nor handles, counts no other I/O, and
+        // tells of no process how much GPU memory it holds.
+        let windows = !theme::mac();
         for (field, col) in [
             ("pagedPool", Col::PagedPool),
             ("nonPagedPool", Col::NonPagedPool),
-        ] {
+        ]
+        .into_iter()
+        .filter(|_| windows)
+        {
             facts.push(Fact::plain(
                 column(field),
                 measured(col).map(bytes).unwrap_or_else(missing),
@@ -447,7 +455,10 @@ impl Desktop {
             ("ioRead", Col::IoRead, Col::IoReadOps),
             ("ioWrite", Col::IoWrite, Col::IoWriteOps),
             ("ioOther", Col::IoOther, Col::IoOtherOps),
-        ] {
+        ]
+        .into_iter()
+        .filter(|(field, ..)| windows || *field != "ioOther")
+        {
             facts.push(
                 Fact::new(
                     column(field),
@@ -484,22 +495,24 @@ impl Desktop {
                 Fact::plain(label("common.resource.gpu"), usage)
                     .quiet(engine.map(|engine| tr!("details.gpuEngine", engine = engine))),
             );
-            facts.push(Fact::plain(
-                label("details.gpuDedicated"),
-                members
-                    .iter()
-                    .try_fold(0., |sum, m| m.gpu_dedicated.map(|v| sum + v as f64))
-                    .map(theme::memory)
-                    .unwrap_or_else(missing),
-            ));
-            facts.push(Fact::plain(
-                label("details.gpuShared"),
-                members
-                    .iter()
-                    .try_fold(0., |sum, m| m.gpu_shared.map(|v| sum + v as f64))
-                    .map(theme::memory)
-                    .unwrap_or_else(missing),
-            ));
+            if windows {
+                facts.push(Fact::plain(
+                    label("details.gpuDedicated"),
+                    members
+                        .iter()
+                        .try_fold(0., |sum, m| m.gpu_dedicated.map(|v| sum + v as f64))
+                        .map(theme::memory)
+                        .unwrap_or_else(missing),
+                ));
+                facts.push(Fact::plain(
+                    label("details.gpuShared"),
+                    members
+                        .iter()
+                        .try_fold(0., |sum, m| m.gpu_shared.map(|v| sum + v as f64))
+                        .map(theme::memory)
+                        .unwrap_or_else(missing),
+                ));
+            }
         }
         let network = self.snapshot.as_ref().is_some_and(|s| s.process_network);
         facts.push(if network && measured(Col::NetSent).is_none() {
@@ -544,12 +557,14 @@ impl Desktop {
             )
             .quiet(peak(Col::PeakThreads, &theme::count)),
         );
-        facts.push(Fact::plain(
-            label("details.handles"),
-            measured(Col::Handles)
-                .map(theme::count)
-                .unwrap_or_else(missing),
-        ));
+        if windows {
+            facts.push(Fact::plain(
+                label("details.handles"),
+                measured(Col::Handles)
+                    .map(theme::count)
+                    .unwrap_or_else(missing),
+            ));
+        }
         facts
     }
 
@@ -629,7 +644,10 @@ impl Desktop {
                 Col::IoOtherTotal,
                 Col::IoOtherOpsTotal,
             ),
-        ] {
+        ]
+        .into_iter()
+        .filter(|(_, field, ..)| !theme::mac() || *field != "ioOther")
+        {
             facts.push(
                 reading(id, column(field), total_col, transferred)
                     .quiet(measured(ops_col).map(|count| operations(count, false))),
@@ -649,7 +667,7 @@ impl Desktop {
                 .reduce(|a, b| a + b)
         };
         // The counters these rows carry only on request have come.
-        let requested = measured(Col::ContextSwitches).is_some();
+        let requested = members.iter().any(|m| m.extra.is_some());
         [
             (
                 "diskRead",

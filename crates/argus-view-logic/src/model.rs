@@ -729,8 +729,7 @@ impl Row {
         if col == ProcessColumn::Io {
             return self
                 .members()
-                .filter(|p| !p.counters_pending)
-                .map(|p| (p.io_read + p.io_write + p.io_other) as f64)
+                .filter_map(|p| col.process_metric(p))
                 .reduce(|sum, value| sum + value);
         }
         if col == ProcessColumn::Net {

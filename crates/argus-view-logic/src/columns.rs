@@ -3,7 +3,7 @@
 
 use crate::prefs;
 use argus_core::i18n::text as label;
-use argus_core::{ProcessRow, Snapshot};
+use argus_core::{ProcessRow, Snapshot, process::Coverage};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::borrow::Cow;
@@ -340,7 +340,7 @@ impl ProcessColumn {
             }
             _ => {}
         }
-        if p.counters_pending {
+        if p.counters_pending || self.untold(p) {
             return None;
         }
         match self {
@@ -445,6 +445,50 @@ impl ProcessColumn {
             | Self::NetSent
             | Self::NetReceived
             | Self::Net => unreachable!(),
+        }
+    }
+
+    /// Whether the system does not tell this counter of the process: the
+    /// row's zero is then no reading.
+    fn untold(self, p: &ProcessRow) -> bool {
+        if p.coverage == Coverage::Full {
+            return false;
+        }
+        match self {
+            // Windows' own, or what macOS counts for no process.
+            Self::Handles
+            | Self::PagedPool
+            | Self::NonPagedPool
+            | Self::PeakThreads
+            | Self::PeakWorkingSet
+            | Self::PeakVirtualSize
+            | Self::IoOther
+            | Self::IoOtherTotal
+            | Self::IoReadOps
+            | Self::IoWriteOps
+            | Self::IoOtherOps
+            | Self::IoReadOpsTotal
+            | Self::IoWriteOpsTotal
+            | Self::IoOtherOpsTotal => true,
+            // Told to a process's own account only.
+            Self::Efficiency
+            | Self::SharedWs
+            | Self::PeakCommit
+            | Self::PageFaults
+            | Self::PageFaultRate
+            | Self::HardFaults
+            | Self::HardFaultRate
+            | Self::ContextSwitches
+            | Self::ContextSwitchRate
+            | Self::Io
+            | Self::IoRead
+            | Self::IoWrite
+            | Self::IoReadTotal
+            | Self::IoWriteTotal => p.coverage == Coverage::MacOther,
+            // No process is without: not reported yet, or the kernel's.
+            Self::Threads => p.threads == 0,
+            Self::VirtualSize => p.counters.virtual_size == 0,
+            _ => false,
         }
     }
 
@@ -1330,6 +1374,39 @@ mod tests {
     };
 
     #[cfg(target_os = "macos")]
+    #[test]
+    fn a_counter_the_system_does_not_tell_is_no_zero() {
+        use super::ProcessColumn as Col;
+        use argus_core::process::Coverage;
+        let metric = |coverage, col: Col| {
+            col.process_metric(&argus_core::ProcessRow {
+                coverage,
+                extra: Some(Box::default()),
+                ..Default::default()
+            })
+        };
+        // Windows tells them all: zero is a reading.
+        for col in [Col::Handles, Col::IoOther, Col::Io, Col::Threads] {
+            assert_eq!(metric(Coverage::Full, col), Some(0.));
+        }
+        for col in [Col::Handles, Col::IoOther, Col::IoReadOps, Col::PeakThreads] {
+            assert_eq!(metric(Coverage::MacOwn, col), None);
+            assert_eq!(metric(Coverage::MacOther, col), None);
+        }
+        for col in [
+            Col::Io,
+            Col::PageFaults,
+            Col::ContextSwitches,
+            Col::Efficiency,
+        ] {
+            assert_eq!(metric(Coverage::MacOwn, col), Some(0.));
+            assert_eq!(metric(Coverage::MacOther, col), None);
+        }
+        for col in [Col::Cpu, Col::Mem, Col::CpuTime] {
+            assert_eq!(metric(Coverage::MacOther, col), Some(0.));
+        }
+    }
+
     #[test]
     fn power_shows_and_sorts_by_the_watts_measured() {
         for (watts, shown) in [

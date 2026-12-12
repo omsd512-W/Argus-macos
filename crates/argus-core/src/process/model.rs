@@ -16,6 +16,28 @@ fn clone_arc_opt<T: ?Sized>(dst: &mut Option<Arc<T>>, src: &Option<Arc<T>>) {
     }
 }
 
+/// How much the system tells of a process. A counter it does not tell reads
+/// zero in the row, which is no reading: whoever shows one asks this first.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Coverage {
+    /// Everything a row holds, or an absent value that says so itself.
+    #[default]
+    Full,
+    /// A process of this account on macOS, which has no counterpart for some
+    /// of Windows' counters.
+    MacOwn,
+    /// One of another account there, or the kernel: its processor time,
+    /// memory and threads only.
+    MacOther,
+}
+
+impl Coverage {
+    fn is_full(&self) -> bool {
+        *self == Self::Full
+    }
+}
+
 #[derive(Debug, Default, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ProcessRow {
@@ -129,6 +151,8 @@ pub struct ProcessRow {
     /// what works for it.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub listed_app: bool,
+    #[serde(skip_serializing_if = "Coverage::is_full")]
+    pub coverage: Coverage,
     /// The counters only optional columns and the details pane show, for
     /// the rows asked for (`ProcessTracker::set_extra_counters`): for every
     /// process, they make serializing a snapshot about half as costly again. Boxed: inline,
@@ -202,6 +226,7 @@ impl Clone for ProcessRow {
             app_id: self.app_id.clone(),
             package: self.package.clone(),
             listed_app: self.listed_app,
+            coverage: self.coverage,
             extra: self.extra.clone(),
         }
     }
@@ -270,6 +295,7 @@ impl Clone for ProcessRow {
             app_id,
             package,
             listed_app,
+            coverage,
             extra,
         } = source;
         self.listed_by_roster = *listed_by_roster;
@@ -328,6 +354,7 @@ impl Clone for ProcessRow {
         clone_arc_opt(&mut self.app_id, app_id);
         clone_arc_opt(&mut self.package, package);
         self.listed_app = *listed_app;
+        self.coverage = *coverage;
         match (&mut self.extra, extra) {
             (Some(dst), Some(src)) => **dst = (**src).clone(),
             (None, None) => {}
@@ -408,6 +435,7 @@ struct ProcessRowWire {
     app_id: Option<Arc<str>>,
     package: Option<Arc<str>>,
     listed_app: bool,
+    coverage: Coverage,
     // 27 ProcessExtra fields:
     cpu_kernel: Option<f32>,
     cpu_user: Option<f32>,
@@ -552,6 +580,7 @@ impl<'de> Deserialize<'de> for ProcessRow {
             app_id: w.app_id,
             package: w.package,
             listed_app: w.listed_app,
+            coverage: w.coverage,
             extra,
         })
     }
@@ -737,7 +766,7 @@ pub struct Found {
 mod tests {
     use std::sync::Arc;
 
-    use super::{Facts, ProcessCounters, ProcessExtra, ProcessRow};
+    use super::{Coverage, Facts, ProcessCounters, ProcessExtra, ProcessRow};
     use crate::gpu_process::GpuEngineUsage;
     use crate::identity::ProcessBirthMs;
     use crate::process::{IoPriority, MemoryPriority};
@@ -819,6 +848,7 @@ mod tests {
             app_id: Some("Contoso.App_abc!App".into()),
             package: Some("Contoso.App_1.0.0.0_x64__abc".into()),
             listed_app: true,
+            coverage: Coverage::MacOther,
             extra: Some(Box::new(ProcessExtra {
                 cpu_kernel: 1.5,
                 cpu_user: 11.0,
