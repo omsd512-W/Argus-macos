@@ -3,6 +3,7 @@ use super::{
     ProgramIdentity, WatchError, WatchPoint, WatchState,
     chunks::{ChunkedRing, CompactPoint, PRESENT_MASK},
 };
+use crate::history::maintenance::{Locked, lock};
 use serde::{Deserialize, Serialize};
 use std::{
     fs::{File, OpenOptions},
@@ -19,16 +20,6 @@ fn open_with_share(opts: &mut OpenOptions, mode: u32, path: &Path) -> std::io::R
     #[cfg(not(windows))]
     let _ = mode;
     opts.open(path)
-}
-
-/// A live store holds an exclusive advisory lock where sharing modes are not
-/// available, so retention skips a store that is still open.
-fn lock_writer(file: &File) -> std::io::Result<()> {
-    #[cfg(unix)]
-    crate::history::maintenance::try_lock(file)?;
-    #[cfg(not(unix))]
-    let _ = file;
-    Ok(())
 }
 
 pub const FILE_NAME: &str = "program-watch.v1.bin";
@@ -58,7 +49,8 @@ pub(super) struct Entry {
 }
 
 pub(super) struct Store {
-    file: File,
+    /// Locked while the store is open, so that retention skips it.
+    file: Locked,
     pub meta: Metadata,
     pub entries: EntryRing,
     next: u64,
@@ -222,12 +214,11 @@ impl Store {
         }
         let mut opts = OpenOptions::new();
         opts.read(true).write(true).create_new(true);
-        let mut file = open_with_share(&mut opts, 1, path).map_err(|_| WatchError::Storage)?;
-        if lock_writer(&file).is_err() {
-            drop(file);
+        let file = open_with_share(&mut opts, 1, path).map_err(|_| WatchError::Storage)?;
+        let Ok(mut file) = lock(file) else {
             let _ = std::fs::remove_file(path);
             return Err(WatchError::Storage);
-        }
+        };
         let result = (|| -> std::io::Result<()> {
             file.write_all(MAGIC)?;
             file.write_all(&(encoded.len() as u32).to_le_bytes())?;
@@ -276,12 +267,10 @@ impl Store {
         Ok(EntryRing::from_vec(parsed.entries))
     }
 
-    fn open_writer(path: &Path) -> std::io::Result<File> {
+    fn open_writer(path: &Path) -> std::io::Result<Locked> {
         let mut opts = OpenOptions::new();
         opts.read(true).write(true);
-        let file = open_with_share(&mut opts, 1, path)?;
-        lock_writer(&file)?;
-        Ok(file)
+        lock(open_with_share(&mut opts, 1, path)?)
     }
 
     pub(super) fn delete_saved(path: &Path) -> Result<(), WatchError> {
@@ -395,7 +384,7 @@ impl Store {
         })
     }
 
-    fn read(mut file: File, now: i64) -> Result<Self, WatchError> {
+    fn read(mut file: Locked, now: i64) -> Result<Self, WatchError> {
         let parsed = Self::parse(&mut file)?;
         // Remove unreadable values as well: expiry must not leave damaged payloads indefinitely.
         for slot in parsed.invalid_slots {
@@ -603,6 +592,22 @@ mod tests {
         expected[HEADER as usize..(HEADER + RECORD) as usize].fill(0);
         assert_eq!(std::fs::read(file).unwrap(), expected);
         std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_closed_store_opens_again_while_a_starting_program_still_has_its_handle() {
+        let path = path("inherited");
+        let store = Store::create(&path, meta()).unwrap();
+        assert!(Store::open(&path, super::super::now_ms()).is_err());
+        let inherited = store.file.try_clone().unwrap();
+        drop(store);
+        let store = Store::open(&path, super::super::now_ms()).unwrap();
+        // Closing the old handle leaves the new lock alone.
+        drop(inherited);
+        assert!(Store::open(&path, super::super::now_ms()).is_err());
+        drop(store);
+        std::fs::remove_file(path).unwrap();
     }
 
     #[test]

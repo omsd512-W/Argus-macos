@@ -13,11 +13,11 @@ pub(super) static PUBLICATION: std::sync::RwLock<()> = std::sync::RwLock::new(()
 // DELETE_ON_CLOSE releases the cross-instance lease on normal exit or a killed
 // worker. Exclusive sharing prevents another build from removing its scratch
 // primary between flush and publication.
-pub(super) fn directory_lease(dir: &Path) -> io::Result<(fs::File, fs::File)> {
+pub(super) fn directory_lease(dir: &Path) -> io::Result<(fs::File, Locked)> {
     Ok((owned_directory(dir)?, lock_directory(dir)?))
 }
 #[cfg(windows)]
-fn lock_directory(dir: &Path) -> io::Result<fs::File> {
+fn lock_directory(dir: &Path) -> io::Result<Locked> {
     use std::os::windows::fs::OpenOptionsExt;
     use windows::Win32::Storage::FileSystem::FILE_FLAG_DELETE_ON_CLOSE;
     let path = dir.join(".argus-history-maintenance.lock");
@@ -35,35 +35,71 @@ fn lock_directory(dir: &Path) -> io::Result<fs::File> {
         .custom_flags(FILE_FLAG_DELETE_ON_CLOSE.0)
         .open(path)
 }
-/// Takes an exclusive advisory lock without waiting, standing in for the
-/// deny-writers sharing mode used on Windows. The kernel releases the lock when
-/// the handle closes, including on abnormal exit.
+/// An open file nobody else may write to: the sharing mode it is opened with
+/// on Windows, an exclusive advisory lock elsewhere. The kernel releases the
+/// lock when the handle closes, including on abnormal exit.
+#[cfg(not(unix))]
+pub(super) type Locked = fs::File;
 #[cfg(unix)]
-pub(super) fn try_lock(file: &fs::File) -> io::Result<()> {
-    use std::os::fd::AsRawFd;
+pub(super) struct Locked(fs::File);
+
+/// Locks the file without waiting.
+#[cfg(not(unix))]
+pub(super) fn lock(file: fs::File) -> io::Result<Locked> {
+    Ok(file)
+}
+#[cfg(unix)]
+pub(super) fn lock(file: fs::File) -> io::Result<Locked> {
     const LOCK_EX: std::os::raw::c_int = 2;
     const LOCK_NB: std::os::raw::c_int = 4;
+    flock(&file, LOCK_EX | LOCK_NB)?;
+    Ok(Locked(file))
+}
+#[cfg(unix)]
+fn flock(file: &fs::File, operation: std::os::raw::c_int) -> io::Result<()> {
+    use std::os::fd::AsRawFd;
     unsafe extern "C" {
         fn flock(fd: std::os::raw::c_int, operation: std::os::raw::c_int) -> std::os::raw::c_int;
     }
     // SAFETY: `file` owns a valid descriptor for the duration of the call.
-    if unsafe { flock(file.as_raw_fd(), LOCK_EX | LOCK_NB) } == 0 {
+    if unsafe { flock(file.as_raw_fd(), operation) } == 0 {
         Ok(())
     } else {
         Err(io::Error::last_os_error())
     }
 }
+#[cfg(unix)]
+impl std::ops::Deref for Locked {
+    type Target = fs::File;
+    fn deref(&self) -> &fs::File {
+        &self.0
+    }
+}
+#[cfg(unix)]
+impl std::ops::DerefMut for Locked {
+    fn deref_mut(&mut self) -> &mut fs::File {
+        &mut self.0
+    }
+}
+/// A process being started has this one's handles too until it runs its own
+/// program, and the lock lasts as long as any of them: closing this one alone
+/// would leave the file locked for that long.
+#[cfg(unix)]
+impl Drop for Locked {
+    fn drop(&mut self) {
+        const LOCK_UN: std::os::raw::c_int = 8;
+        let _ = flock(&self.0, LOCK_UN);
+    }
+}
 #[cfg(not(windows))]
-fn lock_directory(dir: &Path) -> io::Result<fs::File> {
+fn lock_directory(dir: &Path) -> io::Result<Locked> {
     let file = fs::OpenOptions::new()
         .read(true)
         .write(true)
         .create(true)
         .truncate(false)
         .open(dir.join(".argus-history-maintenance.lock"))?;
-    #[cfg(unix)]
-    try_lock(&file)?;
-    Ok(file)
+    lock(file)
 }
 pub(super) fn today() -> i64 {
     unix_ms().div_euclid(DAY_MS)
