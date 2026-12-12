@@ -51,6 +51,11 @@ pub trait ProcessSource {
     fn sample(&mut self, logical_cpus: u32, precise_idle_fraction: Option<f64>) -> Vec<ProcessRow>;
     fn cycle_usage(&self) -> Option<&CycleUsage>;
     fn taskbar_windows(&self) -> Vec<TaskbarWindow>;
+    /// The processes listed as apps: those owning one of `windows`, unless
+    /// the platform knows the owners without being able to list the windows.
+    fn app_window_owners(&self, windows: &[TaskbarWindow]) -> HashSet<u32> {
+        windows.iter().map(|w| w.pid).collect()
+    }
 }
 
 /// Source of per-process GPU engine activity and memory residency.
@@ -447,7 +452,7 @@ where
         let sessions = self.system.sessions();
 
         let windows = self.processes.taskbar_windows();
-        let apps: HashSet<u32> = windows.iter().map(|w| w.pid).collect();
+        let apps = self.processes.app_window_owners(&windows);
         for p in &mut processes {
             p.app_window = apps.contains(&p.pid);
         }

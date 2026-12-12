@@ -18,6 +18,7 @@ use std::{
 
 use crate::{
     ExtraCounters, MetaStore,
+    app_windows::TaskbarWindow,
     collector::{GpuSource, HardwareSource, ProcessSource, SystemSource},
     gpu_process::{GpuAdapters, ProcessGpu},
     hardware::{
@@ -963,7 +964,14 @@ impl ProcessSource for MacProcesses {
         None
     }
 
-    fn app_window_owners(&self) -> HashSet<u32> {
+    /// None are listed: reading another application's window titles takes the
+    /// screen recording permission, and rows without a title would name
+    /// nothing. The owners are known without it.
+    fn taskbar_windows(&self) -> Vec<TaskbarWindow> {
+        Vec::new()
+    }
+
+    fn app_window_owners(&self, _windows: &[TaskbarWindow]) -> HashSet<u32> {
         self.app_windows.clone()
     }
 }
@@ -1211,7 +1219,10 @@ impl MacHardware {
                 name: interface.name.clone(),
                 description: interface.name.clone(),
                 kind: interface_kind(&interface.name),
+                // The interface reports one rate for both directions.
                 link_speed: u64::from(data.baudrate),
+                receive_link_speed: u64::from(data.baudrate),
+                transmit_link_speed: u64::from(data.baudrate),
                 mac: data.mac,
                 ipv4: interface.ipv4,
                 ipv6: interface.ipv6,

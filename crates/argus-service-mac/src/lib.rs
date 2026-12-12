@@ -1234,11 +1234,24 @@ pub mod driver {
             reason: Option<ForeignDriverReason>,
         },
         NotReady,
-        UnsafeDriverPath,
+        UnsafeDriverPath {
+            #[serde(default, skip_serializing_if = "Option::is_none")]
+            reason: Option<super::UnsafeReason>,
+            #[serde(default, skip_serializing_if = "Option::is_none")]
+            item: Option<bool>,
+            #[serde(default, skip_serializing_if = "Option::is_none")]
+            path: Option<String>,
+            #[serde(default, skip_serializing_if = "Option::is_none")]
+            code: Option<u32>,
+        },
         WritableDriverStore,
         UnsafeSetupPath,
         LegacyLayout,
         DeviceDisabled,
+        MissingDriverImage {
+            #[serde(default, skip_serializing_if = "Option::is_none")]
+            path: Option<String>,
+        },
         Cancelled,
         StartTimeout,
         DriverInUse {
@@ -1266,9 +1279,14 @@ pub mod driver {
                 _ => "kernel sensor driver unavailable".into(),
             }
         }
+
+        /// Whether Argus may replace the driver in the way: there is none here.
+        pub fn replaceable(&self) -> bool {
+            false
+        }
     }
 
-    pub fn ensure_ready() -> Result<(), DriverError> {
+    pub fn ensure_ready(_replace: bool) -> Result<(), DriverError> {
         Err(DriverError::Unsupported)
     }
 
@@ -1278,6 +1296,23 @@ pub mod driver {
 
     pub fn run_helper() -> i32 {
         1
+    }
+}
+
+/// Handles, modules and threads are read through Windows' native interfaces.
+pub mod inspector {
+    use argus_core::actions::ActionError;
+    use argus_core::inspector::{Report, Request};
+
+    /// Reports that the platform cannot answer, rather than an empty list
+    /// that would read as a process holding nothing open.
+    pub fn query(request: Request) -> Report {
+        Report {
+            request,
+            error: Some(ActionError::UnsupportedPlatform),
+            incomplete: true,
+            ..Default::default()
+        }
     }
 }
 

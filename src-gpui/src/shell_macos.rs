@@ -429,7 +429,56 @@ pub fn cursor() -> [i32; 2] {
     [0, 0]
 }
 
+/// The window's title, by which tests tell windows apart.
+pub(crate) fn window_title(window: &gpui_kit::gpui::Window) -> String {
+    window.window_title()
+}
+
 // ---- Taskbar monitor, which macOS does not have --------------------------
+
+/// What the interface asks of the taskbar monitor being moved by hand.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum TaskbarAdjust {
+    Start,
+    To(u16),
+    By(i32),
+    TestDrag(i32),
+    End { keep: bool },
+}
+
+/// Where the taskbar monitor lies, as the settings page offers its offset.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct TaskbarReach {
+    pub side: crate::settings::TaskbarPlace,
+    pub vertical: bool,
+    pub offset: u16,
+    pub whole: Option<u16>,
+    pub most: u16,
+}
+
+/// The taskbar monitor being moved, as last laid out.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct TaskbarAdjusted {
+    pub reach: TaskbarReach,
+    pub cut: usize,
+    pub moved: bool,
+    pub held: bool,
+    pub taskbar: isize,
+}
+
+pub fn taskbar_reach() -> Option<TaskbarReach> {
+    None
+}
+
+pub(crate) fn taskbar_adjust(_ask: TaskbarAdjust) {}
+
+pub(crate) fn taskbar_adjusted() -> Option<TaskbarAdjusted> {
+    None
+}
+
+pub fn test_taskbar_panel_anchor() -> Option<Anchor> {
+    None
+}
 
 pub fn taskbar_cut() -> Vec<String> {
     Vec::new()

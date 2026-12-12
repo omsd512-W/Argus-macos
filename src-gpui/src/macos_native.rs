@@ -115,9 +115,7 @@ pub(crate) fn refresh_main_window() {
 /// The main window's frame in Cocoa screen coordinates (`x`, `y`, width,
 /// height; y grows upward), as saved between runs.
 pub(crate) fn main_window_frame() -> Option<[f64; 4]> {
-    if objc2::MainThreadMarker::new().is_none() {
-        return None;
-    }
+    objc2::MainThreadMarker::new()?;
     MAIN_WINDOW.with(|slot| {
         slot.borrow().as_ref().map(|window| {
             let frame = window.frame();

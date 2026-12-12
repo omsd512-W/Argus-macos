@@ -234,6 +234,11 @@ pub(crate) fn process_window(_pid: u32) -> Option<argus_core::app_windows::Proce
     None
 }
 
+/// No window is listed under its app here, so none is asked about.
+pub(crate) fn window_state(_handle: isize) -> Option<argus_core::app_windows::WindowState> {
+    None
+}
+
 pub(crate) fn start_window_picker(_host: &Host) {}
 
 pub(crate) fn cancel_window_picker(_host: &Host) {}

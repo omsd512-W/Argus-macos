@@ -93,10 +93,12 @@ use argus_service::RuleRunner;
 use native_runtime::{Channel, Host, HostEvent};
 use sampler::{Control, Sampler};
 use settings::SettingsStore;
+#[cfg(windows)]
+use std::sync::OnceLock;
 use std::{
     path::PathBuf,
     sync::{
-        Arc, OnceLock, RwLock,
+        Arc, RwLock,
         atomic::{AtomicBool, AtomicU64, Ordering},
     },
 };
@@ -401,6 +403,8 @@ pub fn run() -> anyhow::Result<()> {
     let task_manager_start =
         argus_service::taskmgr::ready::queue(&std::env::args().collect::<Vec<_>>());
     options.hidden |= task_manager_start;
+    // The service catalog holds nothing where there is no service manager.
+    #[cfg_attr(not(windows), allow(clippy::default_constructed_unit_structs))]
     let app_state = AppState {
         sampler,
         elevated,
