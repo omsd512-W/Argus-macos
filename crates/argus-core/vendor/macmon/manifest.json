@@ -1,0 +1,7 @@
+{
+  "name": "macmon",
+  "version": "0.12.2",
+  "license": "MIT",
+  "url": "https://github.com/vladkens/macmon",
+  "usedIn": ["src/mac/clpc.rs", "src/mac/ioreport.rs", "src/mac/smc.rs"]
+}

@@ -1,8 +1,9 @@
 // Collects the license texts of the third-party code shipped in argus.exe:
 // the Rust crates linked into it and the vendored components.
-// Writes THIRD-PARTY-NOTICES.txt; `--check` only reports whether it is current.
+// Writes THIRD-PARTY-NOTICES.txt, or with `--macos` that of the macOS build,
+// THIRD-PARTY-NOTICES-macOS.txt; `--check` only reports whether it is current.
 // Needs the crate sources locally (any build or `cargo fetch` downloads them).
-// Usage: node scripts/notices.mjs [--check]
+// Usage: node scripts/notices.mjs [--macos] [--check]
 
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -12,8 +13,9 @@ import { fileURLToPath } from "node:url";
 import { t } from "./lib/console-language.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
-const OUT = "THIRD-PARTY-NOTICES.txt";
-const TARGETS = ["x86_64-pc-windows-msvc", "aarch64-pc-windows-msvc"];
+const MACOS = process.argv.includes("--macos");
+const OUT = MACOS ? "THIRD-PARTY-NOTICES-macOS.txt" : "THIRD-PARTY-NOTICES.txt";
+const TARGETS = MACOS ? ["aarch64-apple-darwin"] : ["x86_64-pc-windows-msvc", "aarch64-pc-windows-msvc"];
 const LICENSE_FILE = /^(licen[cs]e|copying|copyright|notice|unlicense)([-_.].*)?$/i;
 const NOT_TEXT = /\.(rs|toml|json|js|ts|html|py|sh)$/i;
 
@@ -103,6 +105,13 @@ function vendored() {
   });
 }
 
+/** Code of other projects taken into the macOS collectors. */
+function adapted() {
+  const dir = join(root, "crates/argus-core/vendor/macmon");
+  const manifest = JSON.parse(readFileSync(join(dir, "manifest.json"), "utf8"));
+  return [{ ...manifest, texts: licenseTexts(dir) }];
+}
+
 /** Pictures bundled into argus.exe, with the license that covers them. */
 function bundled() {
   return [join(root, "resources/tray/runner")].map((dir) => {
@@ -134,11 +143,10 @@ function render(rust, native, assets) {
     `Rust 组件（${rust.length} 个）`,
     ...rust.sort(byName).map(line),
     "",
-    `内核传感器模块（${native.length} 个组件）`,
+    `${MACOS ? "传感器读取代码" : "内核传感器模块"}（${native.length} 个组件）`,
     ...native.sort(byName).map(line),
     "",
-    `内置素材（${assets.length} 个组件）`,
-    ...assets.sort(byName).map(line),
+    ...(assets.length ? [`内置素材（${assets.length} 个组件）`, ...assets.sort(byName).map(line)] : []),
   ];
 
   // Most texts are the same license with a different copyright line. Each
@@ -186,7 +194,7 @@ function render(rust, native, assets) {
   return `${out.join("\n")}\n`;
 }
 
-const text = render(crates(), [...vendored(),{name:"Native installer templates (Tauri-derived)",version:"2.12.3",license:"MIT OR Apache-2.0",url:"https://github.com/tauri-apps/tauri",texts:[readFileSync(join(root,"packaging/windows/LICENSE-TAURI-MIT"),"utf8"),readFileSync(join(root,"packaging/windows/LICENSE-TAURI-APACHE"),"utf8")]}], bundled());
+const text = MACOS ? render(crates(), adapted(), []) : render(crates(), [...vendored(),{name:"Native installer templates (Tauri-derived)",version:"2.12.3",license:"MIT OR Apache-2.0",url:"https://github.com/tauri-apps/tauri",texts:[readFileSync(join(root,"packaging/windows/LICENSE-TAURI-MIT"),"utf8"),readFileSync(join(root,"packaging/windows/LICENSE-TAURI-APACHE"),"utf8")]}], bundled());
 const path = join(root, OUT);
 if (process.argv.includes("--check")) {
   if (!existsSync(path) || readFileSync(path, "utf8") !== text) {
