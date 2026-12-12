@@ -20,6 +20,7 @@
     "note": "Aynı yoldan yapılan her başlatma ayrı kaydedilir. Veriler en fazla 7 gün tutulur. Depolama dolarsa eski veriler daha erken temizlenir. Durdurmak verileri korur. Silmek gözlemi sonlandırır ve kaydı siler. Argus'u yeniden başlattıktan sonra gözlemi yeniden başlatın.",
     "metric": {
       "memory": "Özel çalışma kümesi",
+      "memory@mac": "Bellek",
       "commit": "Özel kaydetme"
     },
     "state": {

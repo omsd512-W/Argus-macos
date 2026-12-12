@@ -20,6 +20,7 @@
     "note": "Jeder Start vom selben Pfad wird separat aufgezeichnet. Die Daten bleiben bis zu 7 Tage erhalten. Bei Erreichen des Speicherlimits werden die ältesten Daten früher gelöscht. Stoppen behält die Daten bei. Löschen beendet die Beobachtung und entfernt die Aufzeichnung. Nach einem Neustart von Argus die Beobachtung erneut starten.",
     "metric": {
       "memory": "Privater Arbeitssatz",
+      "memory@mac": "Arbeitsspeicher",
       "commit": "Privat zugesicherter Speicher"
     },
     "state": {

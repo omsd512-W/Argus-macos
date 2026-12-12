@@ -20,6 +20,7 @@
     "note": "Chaque lancement depuis le même chemin est enregistré séparément. Les données sont conservées jusqu’à 7 jours. Les plus anciennes sont effacées plus tôt si le stockage est plein. L’arrêt conserve les données. La suppression met fin à l’observation et efface l’enregistrement. Après un redémarrage d’Argus, relancez l’observation.",
     "metric": {
       "memory": "Jeu de travail privé",
+      "memory@mac": "Mémoire",
       "commit": "Mémoire privée engagée"
     },
     "state": {

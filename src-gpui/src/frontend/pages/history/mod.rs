@@ -879,7 +879,7 @@ impl Desktop {
     fn history_tab_ids(&self) -> Vec<String> {
         match self.perf.history.source {
             Source::System => readings::tab_ids(&self.perf.history.readings),
-            Source::Watch => readings::WATCH_TABS.map(str::to_owned).to_vec(),
+            Source::Watch => readings::watch_tabs(),
         }
     }
 

@@ -1,4 +1,5 @@
-//! A watched program is identified from the validated process handle, never a UI label.
+//! A watched program is identified from the validated process handle (on macOS
+//! the PID with its start time), never a UI label.
 use super::WatchError;
 use crate::identity::UnixBirthMs;
 #[cfg(windows)]
@@ -45,7 +46,15 @@ pub(super) struct Instance {
     handle: OwnedHandle,
 }
 
-#[cfg(not(windows))]
+/// Nothing holds a PID here: the instance is asked for by its start time
+/// each time.
+#[cfg(target_os = "macos")]
+pub(super) struct Instance {
+    pid: u32,
+    birth_ms: i64,
+}
+
+#[cfg(not(any(windows, target_os = "macos")))]
 pub(super) struct Instance;
 
 #[cfg(windows)]
@@ -90,7 +99,25 @@ impl Instance {
         Ok(Self { handle })
     }
 
-    #[cfg(not(windows))]
+    #[cfg(target_os = "macos")]
+    pub(super) fn open(pid: u32, created: UnixBirthMs) -> Result<Self, WatchError> {
+        let instance = Self {
+            pid,
+            birth_ms: created.get(),
+        };
+        if pid == 0 || !instance.runs() {
+            return Err(WatchError::Identity);
+        }
+        Ok(instance)
+    }
+
+    #[cfg(target_os = "macos")]
+    fn runs(&self) -> bool {
+        crate::mac_proc::process_identity(self.pid)
+            .is_some_and(|process| process.birth_ms == self.birth_ms)
+    }
+
+    #[cfg(not(any(windows, target_os = "macos")))]
     pub(super) fn open(_pid: u32, _created: UnixBirthMs) -> Result<Self, WatchError> {
         Err(WatchError::UnsupportedPlatform)
     }
@@ -116,7 +143,22 @@ impl Instance {
         Ok(identity)
     }
 
-    #[cfg(not(windows))]
+    /// The system knows one path of a program, every link in it resolved.
+    #[cfg(target_os = "macos")]
+    pub(super) fn program(&self) -> Result<ProgramIdentity, WatchError> {
+        let path = crate::mac_proc::process_path(self.pid).ok_or(WatchError::Identity)?;
+        let identity = ProgramIdentity {
+            native_path: path.clone(),
+            display_path: path,
+        };
+        // Asked last: the path is the instance's if it still runs.
+        if !identity.valid() || !self.runs() {
+            return Err(WatchError::Identity);
+        }
+        Ok(identity)
+    }
+
+    #[cfg(not(any(windows, target_os = "macos")))]
     pub(super) fn program(&self) -> Result<ProgramIdentity, WatchError> {
         Err(WatchError::UnsupportedPlatform)
     }
@@ -130,7 +172,12 @@ impl Instance {
         }
     }
 
-    #[cfg(not(windows))]
+    #[cfg(target_os = "macos")]
+    pub(super) fn has_exited(&self) -> Option<bool> {
+        Some(!self.runs())
+    }
+
+    #[cfg(not(any(windows, target_os = "macos")))]
     pub(super) fn has_exited(&self) -> Option<bool> {
         None
     }

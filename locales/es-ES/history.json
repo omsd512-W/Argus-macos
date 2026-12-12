@@ -20,6 +20,7 @@
     "note": "Cada ejecución desde la misma ruta se registra por separado. Los datos se conservan hasta 7 días. Si se alcanza el límite de almacenamiento, se borran antes los más antiguos. Detener la grabación conserva los datos. Eliminarla finaliza la observación y borra el registro. Tras reiniciar Argus, se debe iniciar otra observación.",
     "metric": {
       "memory": "Conjunto de trabajo privado",
+      "memory@mac": "Memoria",
       "commit": "Memoria privada comprometida"
     },
     "state": {

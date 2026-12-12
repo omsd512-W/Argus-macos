@@ -20,6 +20,7 @@
     "note": "Each launch from the same path is recorded separately. Data is kept for up to 7 days. Older data is cleared sooner if storage fills up. Stopping keeps the data. Deleting ends observation and erases the recording. Start observation again after restarting Argus.",
     "metric": {
       "memory": "Private working set",
+      "memory@mac": "Memory",
       "commit": "Private commit"
     },
     "state": {

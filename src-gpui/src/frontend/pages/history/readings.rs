@@ -909,7 +909,7 @@ pub(super) fn watch_catalogue(p: &Palette) -> Vec<Reading> {
     let memory = label("history.watch.metric.memory");
     let commit = label("history.watch.metric.commit");
     let working = label("details.workingSet");
-    vec![
+    let mut readings = vec![
         reading(
             "memory",
             memory.clone(),
@@ -1024,11 +1024,26 @@ pub(super) fn watch_catalogue(p: &Palette) -> Vec<Reading> {
             Unit::Count,
             Axis::Count,
         ),
-    ]
+    ];
+    readings.retain(|reading| watched_here(&reading.id));
+    readings
+}
+
+/// Whether an observation records the reading here. macOS counts no handles,
+/// and what a process commits and its I/O are its memory and its disk
+/// readings once more.
+fn watched_here(id: &str) -> bool {
+    !theme::mac() || !matches!(id, "commit" | "io" | "handles")
 }
 
 /// The observation's tabs; its other readings are in the chooser.
-pub(super) const WATCH_TABS: [&str; 6] = ["memory", "commit", "cpu", "gpu", "disk", "net"];
+pub(super) fn watch_tabs() -> Vec<String> {
+    ["memory", "commit", "cpu", "gpu", "disk", "net"]
+        .into_iter()
+        .filter(|id| watched_here(id))
+        .map(str::to_owned)
+        .collect()
+}
 
 pub(super) fn tab_ids(readings: &[Reading]) -> Vec<String> {
     let mut ids = vec![

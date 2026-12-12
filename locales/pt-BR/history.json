@@ -20,6 +20,7 @@
     "note": "Cada execução do mesmo caminho é registrada separadamente. Os dados são mantidos por até 7 dias e os mais antigos são limpos antes se o armazenamento encher. Parar mantém os dados; excluir encerra a observação e apaga o registro. Inicie a observação novamente após reiniciar o Argus.",
     "metric": {
       "memory": "Conjunto de trabalho privado",
+      "memory@mac": "Memória",
       "commit": "Confirmação privada"
     },
     "state": {

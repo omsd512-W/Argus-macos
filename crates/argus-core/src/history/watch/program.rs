@@ -6,8 +6,8 @@ use super::{
     series::RecentRun,
     store::{self, Metadata, Store},
 };
-use crate::Snapshot;
 use crate::identity::{BirthTime, ProcessBirthMs, UnixBirthMs};
+use crate::{Snapshot, process::Coverage};
 use std::{
     collections::{BTreeMap, HashMap, HashSet},
     path::Path,
@@ -380,12 +380,13 @@ impl ProgramWatch {
                         gpu_memory: p.gpu_dedicated,
                         disk_read: p.disk_read,
                         disk_write: p.disk_write,
-                        io_read: Some(p.io_read),
-                        io_write: Some(p.io_write),
+                        io_read: (p.coverage != Coverage::MacOther).then_some(p.io_read),
+                        io_write: (p.coverage != Coverage::MacOther).then_some(p.io_write),
                         net_received: net_enabled.then_some(p.net_received),
                         net_sent: net_enabled.then_some(p.net_sent),
                         threads: Some(p.threads),
-                        handles: Some(p.handles),
+                        // A count macOS keeps of no process.
+                        handles: (p.coverage == Coverage::Full).then_some(p.handles),
                         state: WatchState::Recording,
                     },
                     None => WatchPoint::marker(snapshot.timestamp, WatchState::Gap),
@@ -532,6 +533,126 @@ impl ProgramWatch {
             live_runs: self.handles.len(),
             unconfirmed: self.unconfirmed.len(),
         }
+    }
+}
+
+#[cfg(all(test, target_os = "macos"))]
+mod mac_tests {
+    use super::*;
+    use crate::ProcessRow;
+    use crate::mac_proc::own_program::OwnProgram;
+
+    fn folder(name: &str) -> std::path::PathBuf {
+        let folder =
+            std::env::temp_dir().join(format!("argus-watch-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&folder);
+        std::fs::create_dir_all(&folder).unwrap();
+        folder
+    }
+
+    fn row(program: &OwnProgram, coverage: Coverage) -> ProcessRow {
+        ProcessRow {
+            pid: program.pid(),
+            create_time: program.created(),
+            name: program.path().file_name().unwrap().to_str().unwrap().into(),
+            private_ws: 5 << 20,
+            cpu: 12.5,
+            threads: 3,
+            coverage,
+            ..Default::default()
+        }
+    }
+
+    fn snapshot(timestamp: i64, processes: Vec<ProcessRow>) -> Snapshot {
+        Snapshot {
+            timestamp,
+            processes: processes.into(),
+            ..Default::default()
+        }
+    }
+
+    fn watch(dir: &Path, program: &OwnProgram) -> Result<ProgramWatch, WatchError> {
+        let BirthTime::Verified(birth) = program.created().birth() else {
+            panic!("no start time");
+        };
+        ProgramWatch::start(dir, program.pid(), birth, "Watched".into())
+    }
+
+    #[test]
+    fn a_program_is_recorded_until_it_ends_and_again_when_it_starts_anew() {
+        let dir = folder("again");
+        let mut first = OwnProgram::start("argus-watched");
+        let mut watched = watch(&dir, &first).unwrap();
+        let start = super::super::now_ms();
+        watched
+            .record(&snapshot(start, vec![row(&first, Coverage::MacOwn)]))
+            .unwrap();
+        let view = watched.view();
+        assert_eq!(view.state, WatchState::Recording);
+        let point = view.points.last().unwrap();
+        assert_eq!((point.memory, point.cpu), (Some(5 << 20), Some(12.5)));
+        // What macOS counts for no process is absent rather than zero.
+        assert_eq!((point.threads, point.handles), (Some(3), None));
+        assert_eq!((point.io_read, point.io_write), (Some(0), Some(0)));
+
+        crate::actions::terminate(first.pid(), first.created(), false).unwrap();
+        assert!(first.ended_within(Duration::from_secs(2)));
+        watched.record(&snapshot(start + 1000, vec![])).unwrap();
+        let view = watched.view();
+        assert_eq!(view.state, WatchState::Recording);
+        assert_eq!(
+            (view.live_runs, view.runs[0].state),
+            (0, WatchState::Exited)
+        );
+
+        let second = first.again();
+        let elsewhere = OwnProgram::start("argus-watched");
+        let rows = vec![
+            row(&second, Coverage::MacOwn),
+            row(&elsewhere, Coverage::MacOwn),
+        ];
+        watched.record(&snapshot(start + 2000, rows)).unwrap();
+        let view = watched.view();
+        // The same program once more, and not one that shares its name only.
+        assert_eq!((view.live_runs, view.total_runs), (1, 2));
+        assert_eq!(view.runs[1].pid, second.pid());
+        drop(watched);
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn an_instance_is_watched_only_under_its_own_start_time() {
+        let dir = folder("identity");
+        let program = OwnProgram::start("argus-watched");
+        let wrong = UnixBirthMs::try_from(program.created().raw() + 1).unwrap();
+        assert!(matches!(
+            ProgramWatch::start(&dir, program.pid(), wrong, "Watched".into()),
+            Err(WatchError::Identity)
+        ));
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn a_program_whose_file_is_gone_is_watched_for_this_run_alone() {
+        let dir = folder("gone");
+        let mut program = OwnProgram::start("argus-watched");
+        std::fs::remove_file(program.path()).unwrap();
+        let mut watched = watch(&dir, &program).unwrap();
+        assert!(watched.view().program.is_none());
+        let start = super::super::now_ms();
+        // Another account's process tells less.
+        watched
+            .record(&snapshot(start, vec![row(&program, Coverage::MacOther)]))
+            .unwrap();
+        let view = watched.view();
+        let point = view.points.last().unwrap();
+        assert_eq!((point.io_read, point.io_write), (None, None));
+        crate::actions::terminate(program.pid(), program.created(), false).unwrap();
+        assert!(program.ended_within(Duration::from_secs(2)));
+        watched.record(&snapshot(start + 1000, vec![])).unwrap();
+        assert_eq!(watched.view().state, WatchState::Exited);
+        drop(watched);
+        std::fs::remove_dir_all(dir).unwrap();
     }
 }
 

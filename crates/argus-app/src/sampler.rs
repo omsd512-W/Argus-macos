@@ -285,7 +285,7 @@ impl WatchSlot {
         }
     }
 
-    #[cfg(windows)]
+    #[cfg(any(windows, target_os = "macos"))]
     fn record_at_interval(
         &mut self,
         snapshot: &Snapshot,
@@ -592,8 +592,6 @@ impl Sampler {
                     }
 
                     let stale_after = schedule.taken(now, forced, period);
-                    #[cfg(not(windows))]
-                    let _ = stale_after;
                     collector.set_background(state != WindowState::Shown);
                     let tick_started = Instant::now();
                     #[cfg_attr(not(any(windows, target_os = "macos")), allow(unused_mut))]
@@ -631,9 +629,6 @@ impl Sampler {
                         history::sweep_index_cache();
                         argus_core::services::sweep_caches();
                     }
-                    // Process observation opens handles to other processes;
-                    // only the Windows host records it so far.
-                    #[cfg(windows)]
                     if watch.record_at_interval(&snapshot, stale_after).is_err() {
                         argus_core::diagnostics::warn(
                             "process observation",
