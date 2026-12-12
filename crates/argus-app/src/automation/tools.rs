@@ -45,16 +45,26 @@ fn range_arguments() -> Vec<(&'static str, Value)> {
     ]
 }
 
+const MAC: bool = cfg!(target_os = "macos");
+
 const TOOLS: &[Tool] = &[
     Tool {
         name: "get_overview",
-        description: "Current state of this Windows computer as Argus measures it: CPU, memory, disks, network adapters, GPUs, batteries, process counts, suspected handle or process leaks, and the time range of recorded history. Call it first: it also gives the computer's current local time, which the history tools take times in.",
+        description: if MAC {
+            "Current state of this Mac as Argus measures it: CPU, memory, disks, network adapters, GPU, batteries, process counts, suspected process leaks, and the time range of recorded history. Call it first: it also gives the computer's current local time, which the history tools take times in."
+        } else {
+            "Current state of this Windows computer as Argus measures it: CPU, memory, disks, network adapters, GPUs, batteries, process counts, suspected handle or process leaks, and the time range of recorded history. Call it first: it also gives the computer's current local time, which the history tools take times in."
+        },
         arguments: Vec::new,
         required: &[],
     },
     Tool {
         name: "list_processes",
-        description: "Running processes from Argus's latest sample, sorted by the use of one resource, highest first. CPU is percent of the whole machine; memory is the private working set. byName adds up the processes of each program (for example every chrome.exe).",
+        description: if MAC {
+            "Running processes from Argus's latest sample, sorted by the use of one resource, highest first. CPU is percent of the whole machine, all cores together; memory is the physical footprint, as Activity Monitor shows it. byName adds up the processes of each program name."
+        } else {
+            "Running processes from Argus's latest sample, sorted by the use of one resource, highest first. CPU is percent of the whole machine; memory is the private working set. byName adds up the processes of each program (for example every chrome.exe)."
+        },
         arguments: || {
             vec![
                 (
@@ -76,7 +86,11 @@ const TOOLS: &[Tool] = &[
     },
     Tool {
         name: "get_process",
-        description: "Details of one running process by its PID: path, publisher and version, parent and children, titles of its taskbar windows, CPU, memory, disk, network and GPU use, threads, handles, and whether it is elevated, suspended or in efficiency mode.",
+        description: if MAC {
+            "Details of one running process by its PID: path, publisher and version, parent and children, CPU, memory, disk, network and GPU use, threads, and whether it runs as root (elevated), is suspended or is in the background state (efficiencyMode)."
+        } else {
+            "Details of one running process by its PID: path, publisher and version, parent and children, titles of its taskbar windows, CPU, memory, disk, network and GPU use, threads, handles, and whether it is elevated, suspended or in efficiency mode."
+        },
         arguments: || {
             vec![(
                 "pid",
@@ -147,7 +161,11 @@ const TOOLS: &[Tool] = &[
     },
     Tool {
         name: "list_services",
-        description: "Windows services with their state, start type and process ID.",
+        description: if MAC {
+            "launchd services (agents and daemons) with their state, start type and process ID."
+        } else {
+            "Windows services with their state, start type and process ID."
+        },
         arguments: || {
             vec![
                 (

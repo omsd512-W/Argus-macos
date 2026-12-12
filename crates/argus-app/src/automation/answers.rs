@@ -47,8 +47,14 @@ pub trait Sources {
 
 pub type Refused = (Refusal, String);
 
+const MAC: bool = cfg!(target_os = "macos");
+
 /// The programs that start a bridge for another without being the client.
 const LAUNCHERS: &[&str] = &[
+    "sh",
+    "bash",
+    "zsh",
+    "fish",
     "cmd.exe",
     "powershell.exe",
     "pwsh.exe",
@@ -315,7 +321,7 @@ fn overview(sources: &dyn Sources) -> Result<Value, Refused> {
         "processes": {
             "count": system.process_count,
             "threads": system.thread_count,
-            "handles": system.handle_count,
+            "handles": (!MAC).then_some(system.handle_count),
         },
         "perProcessNetwork": snapshot.process_network,
         "suspectedLeaks": leaks,
@@ -519,8 +525,10 @@ fn process(sources: &dyn Sources, pid: u32) -> Result<Value, Refused> {
         "architecture": p.facts.architecture,
         "elevated": p.facts.elevated,
         "ownsWindow": p.app_window,
-        "windows": windows,
-        "windowsComponent": p.windows_process,
+        // macOS tells the titles of windows to programs that may record the
+        // screen, which Argus does not ask for.
+        "windows": (!MAC).then_some(windows),
+        if MAC { "macOSComponent" } else { "windowsComponent" }: p.windows_process,
         "suspended": p.suspended,
         "efficiencyMode": p.efficiency,
         "basePriority": p.base_priority,
@@ -540,7 +548,7 @@ fn process(sources: &dyn Sources, pid: u32) -> Result<Value, Refused> {
         "gpuDedicatedMiB": p.gpu_dedicated.map(mib),
         "gpuSharedMiB": p.gpu_shared.map(mib),
         "threads": p.threads,
-        "handles": p.handles,
+        "handles": (!MAC).then_some(p.handles),
         "suspectedLeak": leak,
     }))
 }

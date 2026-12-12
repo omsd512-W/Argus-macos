@@ -31,8 +31,8 @@ pub(in crate::frontend) use cards::BODY_INDENT;
 
 /// Argus asks for no rights on macOS, so there are none to give it.
 #[cfg(target_os = "macos")]
-pub(super) const SECTIONS: [&str; 8] = [
-    "language", "startup", "hotkey", "motion", "data", "rules", "update", "transfer",
+pub(super) const SECTIONS: [&str; 9] = [
+    "language", "startup", "hotkey", "motion", "data", "ai", "rules", "update", "transfer",
 ];
 #[cfg(not(target_os = "macos"))]
 pub(super) const SECTIONS: [&str; 10] = [

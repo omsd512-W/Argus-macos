@@ -739,6 +739,7 @@
     "title": "KI-Clients zulassen",
     "desc": "KI-Clients auf diesem Computer können über MCP Prozesse, Leistung, Verlauf, Dienste und Autostartelemente lesen. Sie können keine Prozesse beenden und keine Einstellungen ändern.",
     "scope": "Befehlszeilen, Kontonamen, Netzwerkverbindungen und Adressen werden nicht weitergegeben; Benutzerordner in Pfaden erscheinen als Umgebungsvariablen.",
+    "scope@mac": "Befehlszeilen, Kontonamen, Netzwerkverbindungen und Adressen werden nicht weitergegeben; der Benutzerordner in Pfaden erscheint als ~.",
     "guide": "Anleitung",
     "error": "Die Einstellung konnte nicht gespeichert werden: {error}",
     "state": {
@@ -753,7 +754,8 @@
       "waiting": "Warten auf die Verbindung eines KI-Clients.",
       "last": "Letzter Zugriff: {client}, {time}",
       "unknownClient": "KI-Client",
-      "failed": "Die lokale Pipe konnte nicht erstellt werden (Fehler {code}). Zum erneuten Versuch die Einstellung aus- und wieder einschalten."
+      "failed": "Die lokale Pipe konnte nicht erstellt werden (Fehler {code}). Zum erneuten Versuch die Einstellung aus- und wieder einschalten.",
+      "failed@mac": "Der lokale Socket konnte nicht erstellt werden (Fehler {code}). Zum erneuten Versuch die Einstellung aus- und wieder einschalten."
     },
     "client": {
       "title": "Client einrichten",

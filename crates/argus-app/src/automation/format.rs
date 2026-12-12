@@ -133,21 +133,28 @@ fn dos_spelling(path: &str) -> Cow<'_, str> {
 }
 
 /// A path with a known folder at its start written as its environment
-/// variable (`%USERPROFILE%\…`): the folder names the user's account.
-/// `folders` pairs each folder with its variable, longest folder first.
+/// variable (`%USERPROFILE%\…`), or `~` on macOS: the folder names the user's
+/// account. `folders` pairs each folder with its variable, longest folder
+/// first.
 pub fn path(path: &str, folders: &[(String, &'static str)]) -> String {
     let path = dos_spelling(path);
     for (folder, variable) in folders {
+        let home = *variable == "~";
+        let separator = if home { '/' } else { '\\' };
         let folder = dos_spelling(folder);
-        let folder = folder.trim_end_matches('\\');
+        let folder = folder.trim_end_matches(separator);
         let Some((head, tail)) = path.split_at_checked(folder.len()) else {
             continue;
         };
         if !folder.is_empty()
             && head.eq_ignore_ascii_case(folder)
-            && (tail.is_empty() || tail.starts_with('\\'))
+            && (tail.is_empty() || tail.starts_with(separator))
         {
-            return format!("%{variable}%{tail}");
+            return if home {
+                format!("~{tail}")
+            } else {
+                format!("%{variable}%{tail}")
+            };
         }
     }
     let redacted = argus_core::diagnostics::without_account(Path::new(path.as_ref()), None);
@@ -193,6 +200,21 @@ mod tests {
         assert_eq!(parse_time("now", 42, eight), Some(42));
         assert_eq!(parse_time("yesterday", 0, eight), None);
         assert_eq!(parse_time("2026-13-01T00:00:00Z", 0, eight), None);
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn the_home_folder_is_a_tilde_and_other_accounts_are_hidden() {
+        let folders = [("/Users/contoso".to_owned(), "~")];
+        for (input, expected) in [
+            ("/Users/contoso/Tools/app", "~/Tools/app"),
+            ("/Users/contoso", "~"),
+            ("/Users/contoso2/Tools/app", "/Users/<user>/Tools/app"),
+            ("/Users/Shared/app", "/Users/Shared/app"),
+            ("/Applications/App.app", "/Applications/App.app"),
+        ] {
+            assert_eq!(path(input, &folders), expected);
+        }
     }
 
     #[test]

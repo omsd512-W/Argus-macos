@@ -1,8 +1,9 @@
-//! AI access on Windows: the pipe this instance answers AI clients on while
-//! the setting is on, what it answers from, the state the settings page
-//! shows, and the bridge an AI client starts (`argus --mcp`). The questions,
-//! answers and MCP itself are `argus_app::automation`'s; the pipe is
-//! `argus_service::user_pipe`.
+//! AI access: the pipe this instance answers AI clients on while the setting
+//! is on, what it answers from, the state the settings page shows, and the
+//! bridge an AI client starts (`argus --mcp`). The questions, answers and MCP
+//! itself are `argus_app::automation`'s; the pipe is
+//! `argus_service::user_pipe`, and on macOS a socket with the same calls
+//! (`crate::user_socket`).
 //!
 //! The pipe exists only while AI access is on. Answering reads the latest
 //! sample and the history files: it never samples again, wakes the interface
@@ -20,10 +21,13 @@ use argus_app::automation::{AccessStatus, LastAccess, Refusal, Reply, mcp};
 use argus_core::services::ServiceInfo;
 use argus_core::startup::StartupItem;
 use argus_core::{BirthTime, ProcessBirthMs, Snapshot};
+#[cfg(windows)]
 use argus_service::user_pipe;
 use serde_json::Value;
 
 use crate::native_runtime::Host;
+#[cfg(target_os = "macos")]
+use crate::user_socket as user_pipe;
 
 /// How long a bridge waits while the instance answers another client.
 const BUSY_WAIT: Duration = Duration::from_secs(10);
@@ -116,19 +120,11 @@ pub fn status(host: &Host) -> AccessStatus {
 /// `--mcp`, and the identifier where it is not the program's own.
 fn command(identifier: &str) -> (PathBuf, Vec<String>) {
     let exe = std::env::current_exe().unwrap_or_default();
-    let running = if argus_service::admin::is_copy(&exe, identifier) {
-        Running::AdminCopy
-    } else if argus_service::taskmgr::is_interface_copy(&exe) {
-        Running::InterfaceCopy
-    } else {
-        Running::Program
-    };
-    let program = program(
-        exe,
-        running,
-        || argus_service::admin::source(identifier),
-        || crate::autostart::installed(argus_app::config::product_name()),
-    );
+    // macOS runs no copies of the program.
+    #[cfg(target_os = "macos")]
+    let program = exe;
+    #[cfg(windows)]
+    let program = original(exe, identifier);
     let mut args = vec!["--mcp".to_owned()];
     if identifier != crate::default_identifier() {
         args.extend(["--identifier".to_owned(), identifier.to_owned()]);
@@ -136,7 +132,26 @@ fn command(identifier: &str) -> (PathBuf, Vec<String>) {
     (program, args)
 }
 
+/// The program to start for the running image `exe`.
+#[cfg(windows)]
+fn original(exe: PathBuf, identifier: &str) -> PathBuf {
+    let running = if argus_service::admin::is_copy(&exe, identifier) {
+        Running::AdminCopy
+    } else if argus_service::taskmgr::is_interface_copy(&exe) {
+        Running::InterfaceCopy
+    } else {
+        Running::Program
+    };
+    program(
+        exe,
+        running,
+        || argus_service::admin::source(identifier),
+        || crate::autostart::installed(argus_app::config::product_name()),
+    )
+}
+
 /// What the running image is.
+#[cfg_attr(not(windows), allow(dead_code))]
 #[derive(Clone, Copy)]
 enum Running {
     Program,
@@ -151,6 +166,7 @@ enum Running {
 /// copy's original, which lasts (an administrator copy's `source`, the
 /// `installed` argus.exe for an interface copy), or `exe` itself, as well
 /// where the original is not known.
+#[cfg_attr(not(windows), allow(dead_code))]
 fn program(
     exe: PathBuf,
     running: Running,
@@ -215,7 +231,19 @@ fn respond(sources: &HostSources, request: &[u8], bridge: user_pipe::Client) -> 
     }
 }
 
+/// The folder whose name gives the user's account away.
+#[cfg(target_os = "macos")]
+fn user_folders() -> Vec<(String, &'static str)> {
+    std::env::var("HOME")
+        .ok()
+        .filter(|folder| !folder.trim_end_matches('/').is_empty())
+        .map(|folder| (folder, "~"))
+        .into_iter()
+        .collect()
+}
+
 /// The folders whose names give the user's account away, longest first.
+#[cfg(windows)]
 fn user_folders() -> Vec<(String, &'static str)> {
     let mut folders: Vec<(String, &'static str)> = ["LOCALAPPDATA", "APPDATA", "USERPROFILE"]
         .into_iter()
@@ -292,7 +320,7 @@ impl Sources for HostSources {
 
     fn services(&self) -> Result<Vec<ServiceInfo>, String> {
         argus_app::commands::list_services(&self.host.app().services)
-            .map_err(|_| "The list of Windows services could not be read.".to_owned())
+            .map_err(|_| "The list of services could not be read.".to_owned())
     }
 
     fn startup(&self) -> Vec<StartupItem> {
@@ -386,12 +414,23 @@ impl mcp::Backend for Bridge {
 
 /// Why the instance could not be asked, for the model to tell the user.
 fn unreachable_reason(identifier: &str, code: u32) -> String {
+    #[cfg(windows)]
+    const ABSENT: u32 = 2;
+    #[cfg(target_os = "macos")]
+    use user_pipe::{ABSENT, HUNG_UP, REFUSED, TIMED_OUT};
     match code {
-        2 if crate::instance::running(identifier) => {
+        ABSENT if crate::instance::running(identifier) => {
             "AI access is turned off in Argus. Turn it on in Argus under Settings > AI access, then try again.".to_owned()
         }
-        2 => "Argus is not running. Start Argus, then try again.".to_owned(),
+        ABSENT => "Argus is not running. Start Argus, then try again.".to_owned(),
+        #[cfg(target_os = "macos")]
+        TIMED_OUT => "Argus is busy answering another request. Try again.".to_owned(),
+        // `EPERM` is what a sandbox answers.
+        #[cfg(target_os = "macos")]
+        1 | REFUSED | HUNG_UP => "Argus did not answer: it answers only programs of the same user that are not sandboxed. Start the AI client as that user, outside any sandbox.".to_owned(),
+        #[cfg(windows)]
         121 | 231 | 1460 => "Argus is busy answering another request. Try again.".to_owned(),
+        #[cfg(windows)]
         5 | 109 | 232 | 233 => "Argus did not answer: it answers only programs of the same Windows user that are not sandboxed. Start the AI client as that user, outside any sandbox.".to_owned(),
         code => format!("Argus could not be reached (system error {code})."),
     }

@@ -59,6 +59,12 @@ pub fn acquire(identifier: &str, args: &[String]) -> std::io::Result<Option<Owne
     Ok(Some(Owner { path, listener }))
 }
 
+/// Whether an instance of `identifier` is running, asked without a word: the
+/// instance takes an empty handoff for no launch.
+pub fn running(identifier: &str) -> bool {
+    UnixStream::connect(socket_path(identifier)).is_ok()
+}
+
 impl Owner {
     /// Starts accepting launch handoffs. `show_main` reaches the interface
     /// through the host's event queue, so this may run on its own thread.
@@ -72,7 +78,7 @@ impl Owner {
                     continue;
                 };
                 let mut payload = String::new();
-                if stream.read_to_string(&mut payload).is_err() {
+                if stream.read_to_string(&mut payload).is_err() || payload.is_empty() {
                     continue;
                 }
                 let hidden = serde_json::from_str::<Vec<String>>(payload.trim())
@@ -110,7 +116,9 @@ mod tests {
                 .unwrap()
                 .is_none()
         );
+        assert!(running(&identifier));
         drop(owner);
+        assert!(!running(&identifier));
         assert!(acquire(&identifier, &[]).unwrap().is_some());
     }
 }

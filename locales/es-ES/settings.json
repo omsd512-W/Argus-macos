@@ -749,6 +749,7 @@
     "title": "Permitir clientes de IA",
     "desc": "Los clientes de IA de este equipo pueden consultar, solo en lectura, procesos, rendimiento, historial, servicios y elementos de inicio mediante MCP. No pueden finalizar procesos ni cambiar la configuración.",
     "scope": "No se facilitan líneas de comandos, nombres de cuenta, conexiones de red ni direcciones; las carpetas de usuario de las rutas aparecen como variables de entorno.",
+    "scope@mac": "No se facilitan líneas de comandos, nombres de cuenta, conexiones de red ni direcciones; la carpeta de usuario de las rutas aparece como ~.",
     "guide": "Guía",
     "error": "No se pudo guardar la configuración: {error}",
     "state": {
@@ -763,7 +764,8 @@
       "waiting": "Esperando a que se conecte un cliente de IA.",
       "last": "Último acceso: {client}, {time}",
       "unknownClient": "cliente de IA",
-      "failed": "No se pudo crear la canalización local (error {code}). Desactive y vuelva a activar la opción para reintentarlo."
+      "failed": "No se pudo crear la canalización local (error {code}). Desactive y vuelva a activar la opción para reintentarlo.",
+      "failed@mac": "No se pudo crear el socket local (error {code}). Desactive y vuelva a activar la opción para reintentarlo."
     },
     "client": {
       "title": "Configuración del cliente",

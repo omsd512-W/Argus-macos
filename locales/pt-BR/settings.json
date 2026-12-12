@@ -749,6 +749,7 @@
     "title": "Permitir clientes de IA",
     "desc": "Clientes de IA neste computador podem consultar processos, desempenho, histórico, serviços e itens de inicialização somente leitura via MCP. Eles não podem encerrar processos nem alterar configurações.",
     "scope": "Linhas de comando, nomes de conta, conexões de rede e endereços não são fornecidos; pastas de usuário nos caminhos aparecem como variáveis de ambiente.",
+    "scope@mac": "Linhas de comando, nomes de conta, conexões de rede e endereços não são fornecidos; a pasta do usuário nos caminhos aparece como ~.",
     "guide": "Guia",
     "error": "Não foi possível salvar a configuração: {error}",
     "state": {
@@ -763,7 +764,8 @@
       "waiting": "Aguardando conexão de um cliente de IA.",
       "last": "Último acesso: {client}, {time}",
       "unknownClient": "Cliente de IA",
-      "failed": "Não foi possível criar o pipe local (erro {code}). Desative e ative novamente para tentar de novo."
+      "failed": "Não foi possível criar o pipe local (erro {code}). Desative e ative novamente para tentar de novo.",
+      "failed@mac": "Não foi possível criar o soquete local (erro {code}). Desative e ative novamente para tentar de novo."
     },
     "client": {
       "title": "Configuração do cliente",

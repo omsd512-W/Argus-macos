@@ -739,6 +739,7 @@
     "title": "Allow AI clients",
     "desc": "AI clients on this computer can read processes, performance, history, services and startup items through MCP. They cannot end processes or change settings.",
     "scope": "Command lines, account names, network connections and addresses are left out; user folders in paths appear as environment variables.",
+    "scope@mac": "Command lines, account names, network connections and addresses are left out; the user folder in paths appears as ~.",
     "guide": "Guide",
     "error": "Couldn't save the setting: {error}",
     "state": {
@@ -753,7 +754,8 @@
       "waiting": "Waiting for an AI client to connect.",
       "last": "Last access: {client}, {time}",
       "unknownClient": "AI client",
-      "failed": "Couldn't create the local pipe (error {code}). Turn the setting off and on again to retry."
+      "failed": "Couldn't create the local pipe (error {code}). Turn the setting off and on again to retry.",
+      "failed@mac": "Couldn’t create the local socket (error {code}). Turn the setting off and on again to retry."
     },
     "client": {
       "title": "Client setup",

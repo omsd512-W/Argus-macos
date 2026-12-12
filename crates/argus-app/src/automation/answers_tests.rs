@@ -1,6 +1,7 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
+#[cfg(not(target_os = "macos"))]
 use argus_core::app_windows::TaskbarWindow;
 use argus_core::hardware::{NicInfo, NicStats};
 use argus_core::process::ProcessRow;
@@ -379,6 +380,8 @@ fn a_process_names_its_parent_and_children() {
     assert_eq!(gone.0, Refusal::Unavailable);
 }
 
+// macOS does not tell the titles.
+#[cfg(not(target_os = "macos"))]
 #[test]
 fn a_process_lists_its_non_empty_taskbar_window_titles_in_order() {
     let mut fake = machine();
@@ -467,6 +470,8 @@ fn the_client_is_the_bridges_parent_past_shells() {
     ];
     assert_eq!(client_of(&snapshot, 320).as_deref(), Some("Claude"));
     assert_eq!(client_of(&snapshot, 330).as_deref(), Some("Claude"));
+    snapshot.processes[2].name = "zsh".into();
+    assert_eq!(client_of(&snapshot, 320).as_deref(), Some("Claude"));
     // No description: the name.
     assert_eq!(client_of(&snapshot, 350).as_deref(), Some("editor.exe"));
     // Not sampled yet.

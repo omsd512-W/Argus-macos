@@ -7,10 +7,6 @@ mod activation;
 mod admin;
 mod app_command;
 mod async_runtime;
-#[cfg(target_os = "windows")]
-mod automation;
-#[cfg(target_os = "macos")]
-#[path = "automation_macos.rs"]
 mod automation;
 #[cfg(target_os = "windows")]
 mod autostart;
@@ -71,6 +67,8 @@ mod update_signature;
 mod update_state;
 mod update_transport;
 mod updater;
+#[cfg(target_os = "macos")]
+mod user_socket;
 #[cfg(target_os = "windows")]
 mod window_motion;
 #[cfg(target_os = "macos")]
