@@ -27,7 +27,10 @@ use crate::{
     app_windows::TaskbarWindow,
     collector::ProcessSource,
     details::Architecture,
-    mac_proc::{ProcessInfo, base_priority_of_nice, process_lineage, process_path},
+    mac_launchd::command_line,
+    mac_proc::{
+        ProcessInfo, base_priority_of_nice, process_arguments, process_lineage, process_path,
+    },
     meta::{FileMeta, MetaStore},
     process::{Coverage, Facts, ProcessCounters, ProcessExtra, ProcessRow},
     system::CycleUsage,
@@ -307,6 +310,8 @@ struct Named {
     meta: Option<Arc<FileMeta>>,
     /// The application it works for.
     application: Option<Application>,
+    /// What it was started with, of this account's processes.
+    command_line: Option<Arc<str>>,
 }
 
 pub struct MacProcesses {
@@ -413,7 +418,10 @@ impl MacProcesses {
                     .as_str(),
                 ),
                 elevated: Some(process.uid == 0),
-                ..Facts::default()
+                command_line: self
+                    .named
+                    .get(&pid)
+                    .and_then(|named| named.command_line.clone()),
             },
             session_id: session_id(process.uid),
             // The interface names classes by the Windows base priorities;
@@ -518,6 +526,7 @@ impl MacProcesses {
                 application: path
                     .as_deref()
                     .and_then(|path| application_of(process.pid, process.birth_ms, path)),
+                command_line: process_arguments(process.pid).map(|found| line(&found).into()),
             },
         );
         (name, path, meta)
@@ -533,6 +542,18 @@ impl MacProcesses {
         self.last_window_scan = Some(now);
         self.app_windows = window_owner_pids().into_iter().collect();
     }
+}
+
+/// The arguments as they would be typed, cut where Windows limits a command
+/// line: some programs are started with whole documents.
+fn line(arguments: &[String]) -> String {
+    const LONGEST: usize = 32_767;
+    let mut line = command_line(arguments);
+    if let Some((end, _)) = line.char_indices().nth(LONGEST) {
+        line.truncate(end);
+        line.push('…');
+    }
+    line
 }
 
 fn extra(process: &ProcessInfo, reading: &Reading, rates: &Rates) -> ProcessExtra {

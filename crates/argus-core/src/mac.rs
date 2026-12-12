@@ -41,7 +41,7 @@ use crate::{
         CpuCoreSensors, CpuInfo, DiskInfo, DiskStats, GpuInfo, GpuPowerSource, GpuStats, Hardware,
         MemoryInfo, NicInfo, NicStats,
     },
-    mac_proc::process_identity,
+    mac_proc::{own_account, process_identity},
     sessions::LogonSession,
     system::{CompressionStore, SystemStats},
 };
@@ -633,13 +633,14 @@ fn user_name(uid: u32) -> Arc<str> {
 }
 
 /// What the interface asks about one process beyond its row: the account it
-/// runs as. The kernel tells that of every process, whoever owns it.
+/// runs as, which the kernel tells of every process, and whether the rest is
+/// told to this one.
 pub fn process_details(pid: u32, create_time: ProcessBirthMs) -> ProcessDetails {
     let process = process_identity(pid)
         .filter(|process| !create_time.is_known() || process.birth_ms == create_time.raw());
     ProcessDetails {
         pid,
-        accessible: true,
+        accessible: process.as_ref().is_none_or(own_account),
         user: process.map(|process| user_name(process.uid).to_string()),
         ..ProcessDetails::default()
     }

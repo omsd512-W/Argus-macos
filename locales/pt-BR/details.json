@@ -106,6 +106,7 @@
   "threads": "Threads",
   "handles": "Identificadores",
   "noAccess": "A linha de comando e as informações de usuário não estão disponíveis com as permissões atuais. Tente executar o Argus como administrador.",
+  "noAccess@mac": "Este processo pertence a outra conta. O macOS não informa sua linha de comando, atividade de disco nem consumo de energia.",
   "product": "Produto",
   "version": "Versão",
   "copy": {

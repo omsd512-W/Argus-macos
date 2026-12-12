@@ -106,6 +106,7 @@
   "threads": "Subprocesos",
   "handles": "Identificadores",
   "noAccess": "Los permisos actuales no permiten leer la línea de comandos ni los datos del usuario. Pruebe a ejecutar Argus como administrador.",
+  "noAccess@mac": "Este proceso pertenece a otra cuenta. macOS no facilita su línea de comandos, su actividad de disco ni su consumo.",
   "product": "Producto",
   "version": "Versión",
   "copy": {

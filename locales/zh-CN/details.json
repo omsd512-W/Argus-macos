@@ -94,6 +94,7 @@
   "threads": "线程",
   "handles": "句柄",
   "noAccess": "当前权限无法读取命令行和用户信息，可用管理员权限重试。",
+  "noAccess@mac": "此进程属于其他账户，macOS 不提供它的命令行、磁盘读写与功耗。",
   "product": "产品",
   "version": "版本",
   "copy": {

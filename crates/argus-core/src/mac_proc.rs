@@ -15,6 +15,7 @@ const CTL_KERN: c_int = 1;
 const KERN_PROC: c_int = 14;
 const KERN_PROC_ALL: c_int = 0;
 const KERN_PROC_PID: c_int = 1;
+const KERN_PROCARGS2: c_int = 49;
 
 /// `sizeof(struct kinfo_proc)`, and the offsets of the fields read from it:
 /// `extern_proc` first, `eproc` at 296 (probed against the SDK's headers).
@@ -46,6 +47,10 @@ unsafe extern "C" {
         newp: *mut c_void,
         newlen: usize,
     ) -> c_int;
+}
+
+unsafe extern "C" {
+    fn geteuid() -> u32;
 }
 
 #[link(name = "proc")]
@@ -189,6 +194,54 @@ pub fn process_path(pid: u32) -> Option<String> {
     (len > 0).then(|| String::from_utf8_lossy(&buffer[..len as usize]).into_owned())
 }
 
+/// What a process was started with, its name first; none where the system
+/// refuses, as it does for another account's, or the process has ended.
+pub fn process_arguments(pid: u32) -> Option<Vec<String>> {
+    let mut mib = [CTL_KERN, KERN_PROCARGS2, c_int::try_from(pid).ok()?];
+    let mut read = |buffer: *mut c_void, size: &mut usize| unsafe {
+        sysctl(
+            mib.as_mut_ptr(),
+            mib.len() as u32,
+            buffer,
+            size,
+            std::ptr::null_mut(),
+            0,
+        ) == 0
+    };
+    let mut size = 0;
+    if !read(std::ptr::null_mut(), &mut size) || size == 0 {
+        return None;
+    }
+    let mut buffer = vec![0u8; size];
+    if !read(buffer.as_mut_ptr().cast(), &mut size) {
+        return None;
+    }
+    buffer.truncate(size);
+    arguments(&buffer)
+}
+
+/// The arguments of a `KERN_PROCARGS2` answer: their number, the program's
+/// path with its padding, the arguments, and then the environment, which is
+/// left alone. It can hold secrets, and nobody asks for it here.
+fn arguments(answer: &[u8]) -> Option<Vec<String>> {
+    let (count, rest) = answer.split_first_chunk::<4>()?;
+    let count = usize::try_from(i32::from_ne_bytes(*count)).ok()?;
+    let path = rest.iter().position(|byte| *byte == 0)?;
+    let start = path + rest[path..].iter().position(|byte| *byte != 0)?;
+    let found: Vec<String> = rest[start..]
+        .split(|byte| *byte == 0)
+        .take(count)
+        .map(|argument| String::from_utf8_lossy(argument).into_owned())
+        .collect();
+    (count > 0 && found.len() == count).then_some(found)
+}
+
+/// Whether a process is this account's: the system tells no more than its
+/// identity, memory and processor time of the others.
+pub fn own_account(process: &ProcessInfo) -> bool {
+    process.uid == unsafe { geteuid() }
+}
+
 /// The base priority that stands for a BSD nice value: the numbers Task
 /// Manager's priority classes use, so the interface names the same classes
 /// on both platforms. The bands meet halfway between the nice values the
@@ -240,6 +293,34 @@ mod tests {
         assert!(!process_info(&entry).unwrap().translated);
         entry[FLAGS..FLAGS + 4].copy_from_slice(&0x0002_4004_i32.to_ne_bytes());
         assert!(process_info(&entry).unwrap().translated);
+    }
+
+    #[test]
+    fn arguments_end_where_the_environment_begins() {
+        let mut answer = 3_i32.to_ne_bytes().to_vec();
+        answer.extend(b"/bin/tool\0\0\0\0tool\0a b\0\0TOKEN=hidden\0");
+        assert_eq!(arguments(&answer).unwrap(), ["tool", "a b", ""]);
+        // Cut short, it is no answer.
+        assert_eq!(arguments(&answer[..19]), None);
+        assert_eq!(arguments(&answer[..4]), None);
+        assert_eq!(arguments(&[]), None);
+    }
+
+    #[test]
+    fn the_arguments_of_a_process_are_those_it_was_started_with() {
+        let mut child = std::process::Command::new("/bin/sleep")
+            .args(["30"])
+            .env("ARGUS_TEST_SECRET", "hidden")
+            .spawn()
+            .unwrap();
+        let found = process_arguments(child.id());
+        let info = process_identity(child.id()).unwrap();
+        child.kill().unwrap();
+        child.wait().unwrap();
+        assert_eq!(found.unwrap(), ["/bin/sleep", "30"]);
+        assert!(own_account(&info));
+        assert!(!own_account(&process_identity(1).unwrap()));
+        assert_eq!(process_arguments(1), None);
     }
 
     #[test]

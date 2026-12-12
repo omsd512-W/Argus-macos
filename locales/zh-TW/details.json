@@ -94,6 +94,7 @@
   "threads": "執行緒",
   "handles": "控制代碼",
   "noAccess": "目前的權限無法讀取命令列和使用者資訊，可使用系統管理員權限重試。",
+  "noAccess@mac": "此處理程序屬於其他帳號，macOS 不提供它的命令列、磁碟讀寫與功耗。",
   "product": "產品",
   "version": "版本",
   "copy": {

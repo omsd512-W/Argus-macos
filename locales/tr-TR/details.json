@@ -103,6 +103,7 @@
   "threads": "İş parçacıkları",
   "handles": "Tanıtıcılar",
   "noAccess": "Geçerli izinlerle komut satırı ve kullanıcı bilgileri kullanılamıyor. Argus'u yönetici olarak çalıştırmayı deneyin.",
+  "noAccess@mac": "Bu işlem başka bir hesaba ait. macOS; komut satırını, disk etkinliğini ve güç kullanımını bildirmez.",
   "product": "Ürün",
   "version": "Sürüm",
   "copy": {

@@ -103,6 +103,7 @@
   "threads": "Threads",
   "handles": "Handles",
   "noAccess": "Die aktuellen Rechte reichen zum Lesen von Befehlszeile und Benutzerinformationen nicht aus. Argus als Administrator starten und erneut versuchen.",
+  "noAccess@mac": "Dieser Prozess gehört zu einem anderen Konto. Seine Befehlszeile, Datenträgeraktivität und Leistungsaufnahme gibt macOS nicht preis.",
   "product": "Produkt",
   "version": "Version",
   "copy": {

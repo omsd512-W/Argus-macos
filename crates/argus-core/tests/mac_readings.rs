@@ -5,7 +5,11 @@
 
 use std::{collections::HashMap, process::Command, time::Duration};
 
-use argus_core::{Collector, MetaStore, ProcessBirthMs, mac::process_details, process::ProcessRow};
+use argus_core::{
+    Collector, MetaStore, ProcessBirthMs,
+    mac::process_details,
+    process::{Coverage, ProcessRow},
+};
 
 /// The columns `tool` prints, by the PID in the first one.
 fn table(tool: &str, args: &[&str]) -> HashMap<u32, Vec<String>> {
@@ -402,4 +406,40 @@ fn every_process_has_the_account_ps_tells() {
     // Another instance under the same number is not told about.
     let reused = process_details(std::process::id(), ProcessBirthMs::from_raw(1));
     assert_eq!(reused.user, None);
+}
+
+/// What the system tells of this account's processes only is there for them
+/// and said to be missing for the others.
+#[test]
+fn command_lines_are_those_ps_tells_and_only_of_this_account() {
+    let mut collector = Collector::new(MetaStore::inactive());
+    let rows = collector.sample().processes;
+    let told = table("/bin/ps", &["-axww", "-o", "pid=,args="]);
+    let (mut same, mut compared) = (0, 0);
+    for row in &rows {
+        if row.coverage == Coverage::MacOther {
+            assert_eq!(row.facts.command_line, None, "{}", row.name);
+            assert_eq!(row.disk_read, None, "{}", row.name);
+            continue;
+        }
+        assert_eq!(row.coverage, Coverage::MacOwn);
+        let (Some(line), Some(words)) = (&row.facts.command_line, told.get(&row.pid)) else {
+            continue;
+        };
+        // `ps` does not quote: the words are the same without them.
+        let plain = |text: &str| {
+            text.replace(['"', '\\'], "")
+                .split_whitespace()
+                .collect::<Vec<_>>()
+                .join(" ")
+        };
+        compared += 1;
+        // Some programs write over their arguments to show a state.
+        same += usize::from(plain(line) == plain(&words.join(" ")));
+    }
+    assert!(
+        compared > 20 && same * 100 >= compared * 95,
+        "{same}/{compared}"
+    );
+    assert!(rows.iter().any(|row| row.coverage == Coverage::MacOther));
 }

@@ -106,6 +106,7 @@
   "threads": "Threads",
   "handles": "Handles",
   "noAccess": "Les droits actuels ne permettent pas de lire la ligne de commande ni les informations sur l’utilisateur. Réessayez en exécutant Argus en tant qu’administrateur.",
+  "noAccess@mac": "Ce processus appartient à un autre compte. macOS ne communique ni sa ligne de commande, ni son activité disque, ni sa consommation.",
   "product": "Produit",
   "version": "Version",
   "copy": {

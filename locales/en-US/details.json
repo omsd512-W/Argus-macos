@@ -103,6 +103,7 @@
   "threads": "Threads",
   "handles": "Handles",
   "noAccess": "Command line and user information are unavailable with current permissions. Try running Argus as administrator.",
+  "noAccess@mac": "This process belongs to another account. macOS does not disclose its command line, disk activity or power use.",
   "product": "Product",
   "version": "Version",
   "copy": {
