@@ -14,13 +14,12 @@ use std::{
 };
 
 use super::{
-    Timebase,
+    Timebase, app_window_pids,
     applications::{Application, application_of},
     bytes_per_second,
     foreign::{Footprint, Ps, Times, TimesTable, Top},
     lock, now_ms,
     traffic::Traffic,
-    window_owner_pids,
 };
 use crate::{
     ExtraCounters,
@@ -540,7 +539,7 @@ impl MacProcesses {
             return;
         }
         self.last_window_scan = Some(now);
-        self.app_windows = window_owner_pids().into_iter().collect();
+        self.app_windows = app_window_pids();
     }
 }
 

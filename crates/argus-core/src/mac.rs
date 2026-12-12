@@ -1330,16 +1330,33 @@ fn disk_identity(driver: IoObject) -> Option<(String, u64, &'static str, Option<
     Some((model, size, bus, ssd, removable))
 }
 
-/// PIDs that own a normal window, as the window server lists them.
-fn window_owner_pids() -> Vec<u32> {
+/// The processes with a window of their own, as the window server lists them:
+/// one on screen, or one that is minimized, hidden or on another desktop of a
+/// program the Dock shows. Programs without an icon there keep windows nobody
+/// ever sees, which the list cannot tell from a hidden one.
+fn app_window_pids() -> HashSet<u32> {
     const ON_SCREEN_ONLY: u32 = 1;
     const EXCLUDE_DESKTOP_ELEMENTS: u32 = 1 << 4;
-    let array = unsafe { CGWindowListCopyWindowInfo(ON_SCREEN_ONLY | EXCLUDE_DESKTOP_ELEMENTS, 0) };
+    let mut pids = window_owners(ON_SCREEN_ONLY | EXCLUDE_DESKTOP_ELEMENTS);
+    let away: Vec<u32> = window_owners(EXCLUDE_DESKTOP_ELEMENTS)
+        .difference(&pids)
+        .copied()
+        .collect();
+    pids.extend(
+        away.into_iter()
+            .filter(|pid| crate::mac_programs::in_dock(*pid)),
+    );
+    pids
+}
+
+/// The owners of the normal windows among those `option` asks for.
+fn window_owners(option: u32) -> HashSet<u32> {
+    let array = unsafe { CGWindowListCopyWindowInfo(option, 0) };
     if array.is_null() {
-        return Vec::new();
+        return HashSet::new();
     }
     let count = unsafe { CFArrayGetCount(array) };
-    let mut pids = Vec::new();
+    let mut pids = HashSet::new();
     for index in 0..count {
         let window = unsafe { CFArrayGetValueAtIndex(array, index) };
         if window.is_null() {
@@ -1355,7 +1372,7 @@ fn window_owner_pids() -> Vec<u32> {
         if let Some(pid) = dictionary(window, "kCGWindowOwnerPID").and_then(number)
             && let Ok(pid) = u32::try_from(pid)
         {
-            pids.push(pid);
+            pids.insert(pid);
         }
     }
     release(array);

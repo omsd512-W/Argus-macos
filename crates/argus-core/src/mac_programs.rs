@@ -122,6 +122,29 @@ pub(crate) fn read(path: &str) -> Program {
     }
 }
 
+/// Whether the process is an application the Dock shows while it runs, rather
+/// than one of the menu bar or without an interface. An application can change
+/// what it is, so it is asked anew each time; any thread may.
+pub(crate) fn in_dock(pid: u32) -> bool {
+    /// `NSApplicationActivationPolicyRegular`.
+    const REGULAR: isize = 0;
+    let Ok(pid) = i32::try_from(pid) else {
+        return false;
+    };
+    autoreleasepool(|_| {
+        let application: Option<Retained<NSObject>> = unsafe {
+            msg_send![
+                class!(NSRunningApplication),
+                runningApplicationWithProcessIdentifier: pid
+            ]
+        };
+        application.is_some_and(|application| {
+            let policy: isize = unsafe { msg_send![&*application, activationPolicy] };
+            policy == REGULAR
+        })
+    })
+}
+
 struct Bundle {
     folder: PathBuf,
     information: Dictionary,
@@ -283,6 +306,19 @@ mod tests {
         assert_eq!(&icon[16..24], [0, 0, 0, 64, 0, 0, 0, 64]);
         // The application itself has the same one.
         assert_eq!(read(FINDER).icon.as_deref(), Some(icon.as_slice()));
+    }
+
+    #[test]
+    fn only_applications_the_dock_shows_are_in_it() {
+        let processes = crate::mac_proc::process_lineage();
+        let pid = |name: &str| processes.iter().find(|p| p.name == name).map(|p| p.pid);
+        // Without a desktop session, as on a build server, none runs.
+        if let Some(finder) = pid("Finder") {
+            assert!(in_dock(finder));
+            assert!(!in_dock(pid("Dock").unwrap()));
+        }
+        assert!(!in_dock(std::process::id()));
+        assert!(!in_dock(1) && !in_dock(u32::MAX));
     }
 
     #[test]
