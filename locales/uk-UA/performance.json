@@ -624,7 +624,8 @@
       "igcl": "Intel IGCL · домен живлення GPU",
       "igclChip": "Intel IGCL · чип GPU",
       "rapl": "Windows RAPL · вбудована графіка",
-      "raplMsr": "Intel RAPL MSR · вбудована графіка"
+      "raplMsr": "Intel RAPL MSR · вбудована графіка",
+      "ioReport": "Apple IOReport · GPU"
     }
   },
   "npu": {

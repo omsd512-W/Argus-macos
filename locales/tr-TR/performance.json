@@ -614,7 +614,8 @@
       "igcl": "Intel IGCL · GPU güç alanı",
       "igclChip": "Intel IGCL · GPU yongası",
       "rapl": "Windows RAPL · tümleşik GPU",
-      "raplMsr": "Intel RAPL MSR · tümleşik GPU"
+      "raplMsr": "Intel RAPL MSR · tümleşik GPU",
+      "ioReport": "Apple IOReport · GPU"
     }
   },
   "npu": {

@@ -619,7 +619,8 @@
       "igcl": "Intel IGCL · תחום ההספק של ה-GPU",
       "igclChip": "Intel IGCL · שבב ה-GPU",
       "rapl": "Windows RAPL · GPU משולב",
-      "raplMsr": "Intel RAPL MSR · GPU משולב"
+      "raplMsr": "Intel RAPL MSR · GPU משולב",
+      "ioReport": "Apple IOReport · GPU"
     }
   },
   "npu": {

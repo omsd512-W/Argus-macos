@@ -6,7 +6,8 @@
 
 pub mod actions;
 pub mod app_windows;
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "macos"))]
+#[cfg_attr(not(windows), allow(dead_code))]
 pub(crate) mod bounded_worker;
 pub mod collector;
 pub mod connections;

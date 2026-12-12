@@ -611,7 +611,8 @@
       "igcl": "Intel IGCL・GPU パワードメイン",
       "igclChip": "Intel IGCL・GPUチップ",
       "rapl": "Windows RAPL・内蔵 GPU",
-      "raplMsr": "Intel RAPL MSR・内蔵 GPU"
+      "raplMsr": "Intel RAPL MSR・内蔵 GPU",
+      "ioReport": "Apple IOReport · GPU"
     }
   },
   "npu": {

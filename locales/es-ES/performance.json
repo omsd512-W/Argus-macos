@@ -623,7 +623,8 @@
       "igcl": "Intel IGCL · dominio de energía de GPU",
       "igclChip": "Intel IGCL · chip de GPU",
       "rapl": "Windows RAPL · GPU integrada",
-      "raplMsr": "Intel RAPL MSR · GPU integrada"
+      "raplMsr": "Intel RAPL MSR · GPU integrada",
+      "ioReport": "Apple IOReport · GPU"
     }
   },
   "npu": {

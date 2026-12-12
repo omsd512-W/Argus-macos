@@ -599,7 +599,8 @@
       "igcl": "Intel IGCL · GPU 电源域",
       "igclChip": "Intel IGCL · GPU 芯片",
       "rapl": "Windows RAPL · 核显",
-      "raplMsr": "Intel RAPL MSR · 核显"
+      "raplMsr": "Intel RAPL MSR · 核显",
+      "ioReport": "Apple IOReport · GPU"
     }
   },
   "npu": {

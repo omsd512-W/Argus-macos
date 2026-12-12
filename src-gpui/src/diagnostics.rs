@@ -225,6 +225,7 @@ pub fn log_hardware_once(s: &Snapshot) {
                 Some(GpuPowerSource::IgclChip) => "watts (IGCL chip)",
                 Some(GpuPowerSource::Rapl) => "watts (Intel RAPL graphics)",
                 Some(GpuPowerSource::RaplMsr) => "watts (Intel RAPL graphics MSR)",
+                Some(GpuPowerSource::IoReport) => "watts (Apple IOReport)",
                 None => "watts (source unavailable)",
             }
         } else if g.power.is_some() {

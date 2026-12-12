@@ -629,7 +629,8 @@
       "igcl": "Intel IGCL · домен питания GPU",
       "igclChip": "Intel IGCL · чип GPU",
       "rapl": "Windows RAPL · встроенный GPU",
-      "raplMsr": "Intel RAPL MSR · встроенный GPU"
+      "raplMsr": "Intel RAPL MSR · встроенный GPU",
+      "ioReport": "Apple IOReport · GPU"
     }
   },
   "npu": {

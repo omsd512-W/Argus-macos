@@ -6,9 +6,13 @@
 //! zero: per-process network traffic, kernel sensors, handle counts and the
 //! Windows compression store have no macOS source here.
 
+mod clpc;
 mod foreign;
 mod gpu;
+mod ioreport;
 mod processes;
+mod sensors;
+mod smc;
 
 use std::{
     collections::{HashMap, HashSet},
@@ -17,13 +21,15 @@ use std::{
     time::{Instant, SystemTime, UNIX_EPOCH},
 };
 
+use sensors::Sensors;
+
 use crate::{
     MetaStore,
     collector::{HardwareSource, ProcessSource as _, SystemSource},
     gpu_process::GpuAdapters,
     hardware::{
-        CpuInfo, CpuThread, DiskInfo, DiskStats, GpuInfo, GpuStats, Hardware, MemoryInfo, NicInfo,
-        NicStats,
+        CpuInfo, CpuThread, DiskInfo, DiskStats, GpuInfo, GpuPowerSource, GpuStats, Hardware,
+        MemoryInfo, NicInfo, NicStats,
     },
     sessions::LogonSession,
     system::{CompressionStore, SystemStats},
@@ -617,6 +623,7 @@ pub struct MacHardware {
     memory: Arc<MemoryInfo>,
     disks: HashMap<String, DiskPrev>,
     nics: HashMap<String, NicPrev>,
+    sensors: Sensors,
 }
 
 struct DiskPrev {
@@ -639,6 +646,7 @@ impl MacHardware {
             memory,
             disks: HashMap::new(),
             nics: HashMap::new(),
+            sensors: Sensors::new(),
         }
     }
 
@@ -853,10 +861,20 @@ impl Default for MacHardware {
 impl HardwareSource for MacHardware {
     fn sample(&mut self, _busy_gpus: &[u64]) -> Hardware {
         let now = Instant::now();
+        self.sensors.start();
         let disks = self.disks(now);
         let nics = self.nics(now);
-        let gpus = self.gpus();
+        let mut gpus = self.gpus();
+        let readings = self.sensors.finish();
+        // The chip's graphics cores are the only ones its sensors cover.
+        if let [gpu] = gpus.as_mut_slice() {
+            gpu.temperature = readings.gpu_celsius;
+            gpu.board_power = readings.power.graphics;
+            gpu.power_source = gpu.board_power.map(|_| GpuPowerSource::IoReport);
+        }
         Hardware {
+            power: readings.power,
+            cpu_sensors: Some(readings.cpu),
             cpu: self.cpu.clone(),
             memory: self.memory.clone(),
             disks,

@@ -41,6 +41,8 @@ pub enum GpuPowerSource {
     Rapl,
     RaplMsr,
     AdlGfx,
+    /// The energy counters of an Apple chip.
+    IoReport,
 }
 
 impl GpuPowerSource {
@@ -54,6 +56,7 @@ impl GpuPowerSource {
             Self::IgclChip => "igclChip",
             Self::Rapl => "rapl",
             Self::RaplMsr => "raplMsr",
+            Self::IoReport => "ioReport",
         }
     }
 }

@@ -599,7 +599,8 @@
       "igcl": "Intel IGCL · GPU 전원 도메인",
       "igclChip": "Intel IGCL · GPU 칩",
       "rapl": "Windows RAPL · 내장 GPU",
-      "raplMsr": "Intel RAPL MSR · 내장 GPU"
+      "raplMsr": "Intel RAPL MSR · 내장 GPU",
+      "ioReport": "Apple IOReport · GPU"
     }
   },
   "npu": {

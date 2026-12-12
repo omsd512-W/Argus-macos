@@ -634,7 +634,8 @@
       "igcl": "Intel IGCL · نطاق طاقة GPU",
       "igclChip": "Intel IGCL · شريحة GPU",
       "rapl": "Windows RAPL · الرسومات المدمجة",
-      "raplMsr": "Intel RAPL MSR · الرسومات المدمجة"
+      "raplMsr": "Intel RAPL MSR · الرسومات المدمجة",
+      "ioReport": "Apple IOReport · GPU"
     }
   },
   "npu": {
