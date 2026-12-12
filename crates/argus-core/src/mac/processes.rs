@@ -28,7 +28,7 @@ use crate::{
     details::Architecture,
     mac_launchd::command_line,
     mac_proc::{
-        ProcessInfo, base_priority_of_nice, process_arguments, process_lineage, process_path,
+        ProcessInfo, base_priority_of_nice, process_lineage, process_path, process_started,
     },
     meta::{FileMeta, MetaStore},
     process::{Coverage, Facts, ProcessCounters, ProcessExtra, ProcessRow},
@@ -504,7 +504,10 @@ impl MacProcesses {
             }
             return (named.name.clone(), named.path.clone(), named.meta.clone());
         }
-        let path: Option<Arc<str>> = process_path(process.pid).map(Into::into);
+        let started = process_started(process.pid);
+        let path: Option<Arc<str>> = process_path(process.pid)
+            .or_else(|| former_path(process, started.as_ref()?.program.as_str()))
+            .map(Into::into);
         let name: Arc<str> = path
             .as_deref()
             .and_then(|path| path.rsplit('/').next())
@@ -525,7 +528,7 @@ impl MacProcesses {
                 application: path
                     .as_deref()
                     .and_then(|path| application_of(process.pid, process.birth_ms, path)),
-                command_line: process_arguments(process.pid).map(|found| line(&found).into()),
+                command_line: started.map(|found| line(&found.arguments).into()),
             },
         );
         (name, path, meta)
@@ -541,6 +544,15 @@ impl MacProcesses {
         self.last_window_scan = Some(now);
         self.app_windows = app_window_pids();
     }
+}
+
+/// The path a process was run by, where its program is there no more: an app
+/// that updates itself while it runs leaves its helpers behind without one,
+/// and the kernel's short name is all that is left of theirs. A process can
+/// write over what it was started with, so the name has to agree.
+fn former_path(process: &ProcessInfo, program: &str) -> Option<String> {
+    let name = program.strip_prefix('/')?.rsplit('/').next()?;
+    (!process.name.is_empty() && name.starts_with(&process.name)).then(|| program.to_owned())
 }
 
 /// The arguments as they would be typed, cut where Windows limits a command
@@ -688,6 +700,25 @@ impl ProcessSource for MacProcesses {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::mac_proc::process_identity;
+
+    #[test]
+    fn a_program_that_was_moved_away_keeps_the_path_it_was_run_by() {
+        let named = |name: &str| ProcessInfo {
+            name: name.to_owned(),
+            ..process_identity(std::process::id()).unwrap()
+        };
+        let path = "/Applications/Example.app/Contents/MacOS/Example-macOSHelper";
+        // The kernel cuts its name.
+        assert_eq!(
+            former_path(&named("Example-macOSHel"), path).as_deref(),
+            Some(path)
+        );
+        // What the process wrote there itself, or a name without a path.
+        assert_eq!(former_path(&named("Example-macOSHel"), "/bin/ls"), None);
+        assert_eq!(former_path(&named("node"), "node"), None);
+        assert_eq!(former_path(&named(""), path), None);
+    }
 
     #[test]
     fn ffi_structs_match_the_sdk_layouts() {

@@ -194,9 +194,19 @@ pub fn process_path(pid: u32) -> Option<String> {
     (len > 0).then(|| String::from_utf8_lossy(&buffer[..len as usize]).into_owned())
 }
 
-/// What a process was started with, its name first; none where the system
-/// refuses, as it does for another account's, or the process has ended.
-pub fn process_arguments(pid: u32) -> Option<Vec<String>> {
+/// What a process was started with.
+#[derive(Debug, PartialEq)]
+pub struct Started {
+    /// The path the program was run by: where it was then, which is not where
+    /// it is once an update has moved it away.
+    pub program: String,
+    /// Its name first.
+    pub arguments: Vec<String>,
+}
+
+/// None where the system refuses, as it does for another account's process,
+/// or the process has ended.
+pub fn process_started(pid: u32) -> Option<Started> {
     let mut mib = [CTL_KERN, KERN_PROCARGS2, c_int::try_from(pid).ok()?];
     let mut read = |buffer: *mut c_void, size: &mut usize| unsafe {
         sysctl(
@@ -217,23 +227,27 @@ pub fn process_arguments(pid: u32) -> Option<Vec<String>> {
         return None;
     }
     buffer.truncate(size);
-    arguments(&buffer)
+    started(&buffer)
 }
 
-/// The arguments of a `KERN_PROCARGS2` answer: their number, the program's
+/// The parts of a `KERN_PROCARGS2` answer: their number, the program's
 /// path with its padding, the arguments, and then the environment, which is
 /// left alone. It can hold secrets, and nobody asks for it here.
-fn arguments(answer: &[u8]) -> Option<Vec<String>> {
+fn started(answer: &[u8]) -> Option<Started> {
     let (count, rest) = answer.split_first_chunk::<4>()?;
     let count = usize::try_from(i32::from_ne_bytes(*count)).ok()?;
     let path = rest.iter().position(|byte| *byte == 0)?;
     let start = path + rest[path..].iter().position(|byte| *byte != 0)?;
-    let found: Vec<String> = rest[start..]
+    let text = |bytes: &[u8]| String::from_utf8_lossy(bytes).into_owned();
+    let arguments: Vec<String> = rest[start..]
         .split(|byte| *byte == 0)
         .take(count)
-        .map(|argument| String::from_utf8_lossy(argument).into_owned())
+        .map(text)
         .collect();
-    (count > 0 && found.len() == count).then_some(found)
+    (count > 0 && arguments.len() == count).then(|| Started {
+        program: text(&rest[..path]),
+        arguments,
+    })
 }
 
 /// Whether a process is this account's: the system tells no more than its
@@ -413,11 +427,13 @@ mod tests {
     fn arguments_end_where_the_environment_begins() {
         let mut answer = 3_i32.to_ne_bytes().to_vec();
         answer.extend(b"/bin/tool\0\0\0\0tool\0a b\0\0TOKEN=hidden\0");
-        assert_eq!(arguments(&answer).unwrap(), ["tool", "a b", ""]);
+        let found = started(&answer).unwrap();
+        assert_eq!(found.program, "/bin/tool");
+        assert_eq!(found.arguments, ["tool", "a b", ""]);
         // Cut short, it is no answer.
-        assert_eq!(arguments(&answer[..19]), None);
-        assert_eq!(arguments(&answer[..4]), None);
-        assert_eq!(arguments(&[]), None);
+        assert_eq!(started(&answer[..19]), None);
+        assert_eq!(started(&answer[..4]), None);
+        assert_eq!(started(&[]), None);
     }
 
     #[test]
@@ -427,14 +443,16 @@ mod tests {
             .env("ARGUS_TEST_SECRET", "hidden")
             .spawn()
             .unwrap();
-        let found = process_arguments(child.id());
+        let found = process_started(child.id());
         let info = process_identity(child.id()).unwrap();
         child.kill().unwrap();
         child.wait().unwrap();
-        assert_eq!(found.unwrap(), ["/bin/sleep", "30"]);
+        let found = found.unwrap();
+        assert_eq!(found.program, "/bin/sleep");
+        assert_eq!(found.arguments, ["/bin/sleep", "30"]);
         assert!(own_account(&info));
         assert!(!own_account(&process_identity(1).unwrap()));
-        assert_eq!(process_arguments(1), None);
+        assert_eq!(process_started(1), None);
     }
 
     #[test]
