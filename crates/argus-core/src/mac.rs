@@ -3,8 +3,8 @@
 //! network adapters.
 //!
 //! What the platform does not expose is left absent rather than reported as
-//! zero: per-process network traffic, kernel sensors, handle counts and the
-//! Windows compression store have no macOS source here.
+//! zero: handle counts and the Windows compression store have no macOS source
+//! here.
 
 mod adapters;
 mod applications;
@@ -941,6 +941,14 @@ impl MacHardware {
             if !addressed && data.counters.0 == 0 && data.counters.1 == 0 {
                 continue;
             }
+            // Nor is a tunnel without one a VPN's: the system keeps several
+            // for its own services, which say no more than a few packets.
+            if !addressed && adapters::virtual_interface(&interface.name) {
+                continue;
+            }
+            if self.adapters.unplugged(&interface.name) {
+                continue;
+            }
             let previous = self
                 .nics
                 .entry(interface.name.clone())
@@ -956,6 +964,7 @@ impl MacHardware {
                 None => (0, 0),
             };
             let Adapter { name, kind } = self.adapters.get(&interface.name, now);
+            let speed = adapters::speed(&interface.name, data.baudrate);
             let info = Arc::new(NicInfo {
                 id: interface.name.clone(),
                 history_guid: interface.name.clone(),
@@ -963,9 +972,9 @@ impl MacHardware {
                 description: interface.name,
                 kind,
                 // The interface reports one rate for both directions.
-                link_speed: u64::from(data.baudrate),
-                receive_link_speed: u64::from(data.baudrate),
-                transmit_link_speed: u64::from(data.baudrate),
+                link_speed: speed,
+                receive_link_speed: speed,
+                transmit_link_speed: speed,
                 mac: data.mac,
                 ipv4: interface.ipv4,
                 ipv6: interface.ipv6,
