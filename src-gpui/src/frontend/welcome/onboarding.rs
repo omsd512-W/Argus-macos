@@ -12,8 +12,8 @@ use argus_service::taskmgr::TaskmgrState;
 use gpui_kit::component::dialog::Dialog;
 use widgets::{ButtonExt, ToastKind, Tone};
 
-/// The steps that set up something this build has on macOS: no monitors, no
-/// updates, and no rights beyond the user's.
+/// The steps that set up something this build has on macOS: no tray icon to
+/// choose, no updates, and no rights beyond the user's.
 const MACOS_STEPS: [&str; 4] = ["welcome", "display", "background", "tips"];
 
 impl Desktop {
@@ -666,22 +666,20 @@ impl Desktop {
                             cx,
                         ),
                     ))
-                    // There is no global hotkey on macOS.
-                    .children((!theme::mac()).then(|| {
-                        match problem {
-                            Some(problem) => self.onboarding_note(problem, true),
-                            None if settings.hotkey_enabled && !keys.is_empty() => div()
-                                .text_size(theme::font(12.))
-                                .text_color(p.muted)
-                                .child(self.rich(
-                                    tr!("onboarding.background.hotkey", hotkey = "\u{1}"),
-                                    vec![('\u{1}', self.keycaps(&keys, false, 0.))],
-                                ))
-                                .into_any_element(),
-                            None => self
-                                .onboarding_note(label("onboarding.background.hotkeyOff"), false),
+                    .child(match problem {
+                        Some(problem) => self.onboarding_note(problem, true),
+                        None if settings.hotkey_enabled && !keys.is_empty() => div()
+                            .text_size(theme::font(12.))
+                            .text_color(p.muted)
+                            .child(self.rich(
+                                tr!("onboarding.background.hotkey", hotkey = "\u{1}"),
+                                vec![('\u{1}', self.keycaps(&keys, false, 0.))],
+                            ))
+                            .into_any_element(),
+                        None => {
+                            self.onboarding_note(label("onboarding.background.hotkeyOff"), false)
                         }
-                    }));
+                    });
             }
             "components" => {
                 let looks = [

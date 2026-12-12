@@ -88,6 +88,7 @@ pub(crate) fn attach_window(host: &Host, options: &Options, window: &mut Window,
             crate::shell::sampling_state(HWND(1))
         })));
     if !options.test {
+        crate::shell::hotkey::init(host);
         let _ = crate::shell::build_tray(host);
     }
     if options.hidden {

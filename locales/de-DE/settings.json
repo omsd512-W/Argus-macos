@@ -173,20 +173,25 @@
     "unknownKey": "Diese Taste",
     "hint": {
       "order": "Halten Sie zuerst die Modifikatoren (Strg, Alt, Umschalt oder Win) gedrückt und drücken Sie dann die andere Taste.",
+      "order@mac": "Halten Sie zuerst die Sondertasten (⌃, ⌥, ⇧ oder ⌘) gedrückt, dann die normale Taste.",
       "multipleKeys": "Eine globale Tastenkombination kann nur eine gewöhnliche Taste enthalten.",
       "lockKey": "Feststelltaste, Num-Taste und Scroll-Taste sind nicht Teil einer Kombination und werden ignoriert.",
-      "maybeTaken": "Wenn nach dem Drücken einer Kombination nichts passiert, wird sie möglicherweise von Windows oder einer anderen App verwendet."
+      "lockKey@mac": "Die Feststelltaste gehört nicht zur Kombination und wird beim Speichern ignoriert.",
+      "maybeTaken": "Wenn nach dem Drücken einer Kombination nichts passiert, wird sie möglicherweise von Windows oder einer anderen App verwendet.",
+      "maybeTaken@mac": "Wenn auf die Kombination nichts geschieht, wird sie möglicherweise bereits von macOS oder einem anderen Programm verwendet."
     },
     "warning": {
       "common": "{shortcut} hat in vielen Apps eine eigene Verwendung. Als globale Tastenkombination funktioniert es dort nicht mehr.",
       "inApp": "{shortcut} wechselt Seiten oder sucht in Argus. Als globale Tastenkombination wird dies nicht mehr der Fall sein.",
       "imeSwitch": "Strg+Leertaste wechselt normalerweise die Eingabemethode. Als globale Tastenkombination wird dies nicht mehr der Fall sein.",
+      "imeSwitch@mac": "⌃Leertaste wechselt üblicherweise die Eingabequelle. Als globaler Hotkey steht die Kombination dafür nicht mehr zur Verfügung.",
       "numpad": "Ziffern und Dezimaltrennzeichen auf dem Ziffernblock lösen die Tastenkombination nur bei eingeschalteter Num-Taste aus.",
       "printScreen": "{shortcut} kann mit dem Windows-Screenshot oder einer Screenshot-App in Konflikt stehen."
     },
     "error": {
       "invalid": "{shortcut} kann nicht als Tastenkombination verwendet werden: {reason}",
       "taken": "{shortcut} wird von Windows oder einem anderen Programm verwendet, möglicherweise einer weiteren Argus-Instanz. Wählen Sie eine andere Kombination.",
+      "taken@mac": "{shortcut} wird bereits von macOS oder einem anderen Programm verwendet. Wählen Sie eine andere Kombination, oder ändern Sie sie unter „Systemeinstellungen > Tastatur“.",
       "failed": "{shortcut} konnte nicht registriert werden (Fehler {code}).",
       "saveFailed": "Die Einstellung konnte nicht gespeichert werden. Die Tastenkombination bleibt unverändert."
     },
@@ -195,8 +200,11 @@
       "noKey": "Eine globale Tastenkombination benötigt neben Modifikatortasten auch eine normale Taste.",
       "unsupported": "{key} kann nicht für eine globale Tastenkombination verwendet werden.",
       "lockKey": "Feststelltaste, Num-Taste und Scroll-Taste können nicht Teil einer Kombination sein.",
+      "lockKey@mac": "Die Feststelltaste kann nicht Teil einer Kombination sein.",
       "needsModifier": "Eine Kombination erfordert Strg, Alt oder Win (außer F13–F24 und Umschalt+F1–F11). Andere Nur-Shift-Kombinationen würden das Tippen in jeder App beeinträchtigen.",
+      "needsModifier@mac": "Die Kombination muss ⌃, ⌥ oder ⌘ enthalten (außer F13–F20 und ⇧F1–⇧F12); andere Kombinationen nur mit ⇧ würden die normale Eingabe in allen Programmen stören.",
       "reserved": "{shortcut} wird von Windows oder den meisten Apps verwendet.",
+      "reserved@mac": "{shortcut} wird von macOS oder den meisten Programmen für gängige Aktionen verwendet.",
       "taskManager": "Strg+Umschalt+Esc öffnet Task-Manager. Um Argus zu öffnen, aktivieren Sie „Task-Manager ersetzen“ unter Einstellungen → Berechtigungen.",
       "editing": "{shortcut} wird zum Kopieren, Einfügen und anderen Bearbeitungen verwendet."
     }

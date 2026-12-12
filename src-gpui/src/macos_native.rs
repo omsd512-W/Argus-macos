@@ -217,6 +217,14 @@ pub(crate) fn show_main_window() {
     MAIN_MINIMIZED.store(false, Ordering::Release);
 }
 
+/// Gives the keyboard back to the program used before this one. Windows that
+/// stay when their program hides (`NSWindow.canHide`) stay.
+pub(crate) fn yield_active() {
+    if let Some(marker) = objc2::MainThreadMarker::new() {
+        NSApplication::sharedApplication(marker).hide(None);
+    }
+}
+
 /// Whether this application is the active one.
 pub(crate) fn app_active() -> bool {
     objc2::MainThreadMarker::new()

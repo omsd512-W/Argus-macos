@@ -132,5 +132,28 @@
     "Shift+F12"
   ],
   "taskManager": ["Ctrl+Shift+Escape"],
-  "editing": ["Ctrl+KeyC", "Ctrl+KeyV", "Ctrl+KeyX", "Ctrl+KeyZ", "Ctrl+KeyY", "Ctrl+KeyA", "Ctrl+Insert"]
+  "editing": ["Ctrl+KeyC", "Ctrl+KeyV", "Ctrl+KeyX", "Ctrl+KeyZ", "Ctrl+KeyY", "Ctrl+KeyA", "Ctrl+Insert"],
+  "mac": {
+    "reserved": [
+      "Super+Tab",
+      "Shift+Super+Tab",
+      "Super+Space",
+      "Alt+Super+Space",
+      "Super+Backquote",
+      "Super+KeyQ",
+      "Super+KeyW",
+      "Super+KeyH",
+      "Alt+Super+KeyH",
+      "Super+KeyM",
+      "Super+Comma",
+      "Ctrl+Super+KeyQ",
+      "Shift+Super+KeyQ",
+      "Alt+Super+Escape",
+      "Shift+Super+Digit3",
+      "Shift+Super+Digit4",
+      "Shift+Super+Digit5"
+    ],
+    "taskManager": [],
+    "editing": ["Super+KeyC", "Super+KeyV", "Super+KeyX", "Super+KeyZ", "Shift+Super+KeyZ", "Super+KeyA"]
+  }
 }

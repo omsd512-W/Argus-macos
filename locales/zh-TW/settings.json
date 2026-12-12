@@ -151,20 +151,25 @@
     "unknownKey": "此按鍵",
     "hint": {
       "order": "請先按住輔助按鍵（Ctrl、Alt、Shift 或 Win），再按一般按鍵。",
+      "order@mac": "請先按住輔助按鍵（⌃、⌥、⇧ 或 ⌘），再按一般按鍵。",
       "multipleKeys": "全域快速鍵只能包含一個一般按鍵。",
       "lockKey": "CapsLock、NumLock 和 ScrollLock 不參與組合，儲存時會被忽略。",
-      "maybeTaken": "按下組合鍵後若沒有回應，該組合可能已被 Windows 或其他程式佔用。"
+      "lockKey@mac": "大寫鎖定不會加入組合，儲存時會忽略。",
+      "maybeTaken": "按下組合鍵後若沒有回應，該組合可能已被 Windows 或其他程式佔用。",
+      "maybeTaken@mac": "按下組合鍵後若沒有反應，該組合可能已被 macOS 或其他程式佔用。"
     },
     "warning": {
       "common": "{shortcut} 在許多程式中有各自的用途，設為全域快速鍵後，這些程式中的該組合將失效。",
       "inApp": "{shortcut} 為 Argus 中切換頁面或搜尋的快速鍵，設為全域快速鍵後將不再可用。",
       "imeSwitch": "Ctrl+空格 通常用於切換輸入法，設為全域快速鍵後將無法再用它切換。",
+      "imeSwitch@mac": "⌃空白鍵 通常用於切換輸入方式，設為全域快速鍵後將無法再用它切換。",
       "numpad": "數字鍵盤的數字鍵和小數點鍵僅在 NumLock 開啟時可觸發該快速鍵。",
       "printScreen": "{shortcut} 可能與系統截圖或截圖軟體衝突。"
     },
     "error": {
       "invalid": "{shortcut} 不能用作快速鍵：{reason}",
       "taken": "{shortcut} 已被 Windows 或其他程式（包括另一個執行中的 Argus）佔用，請選擇其他組合鍵。",
+      "taken@mac": "{shortcut} 已被 macOS 或其他程式佔用。請選擇其他組合鍵，或在「系統設定 > 鍵盤」中修改。",
       "failed": "無法註冊 {shortcut}（錯誤碼 {code}）。",
       "saveFailed": "無法儲存設定，快速鍵保持不變。"
     },
@@ -173,8 +178,11 @@
       "noKey": "僅由輔助按鍵組成的組合不能用作快速鍵，還需按一個一般按鍵。",
       "unsupported": "{key} 不能用於全域快速鍵。",
       "lockKey": "CapsLock、NumLock 和 ScrollLock 不能用於組合鍵。",
+      "lockKey@mac": "大寫鎖定不能用於組合鍵。",
       "needsModifier": "組合須包含 Ctrl、Alt 或 Win（F13–F24 及 Shift+F1–F11 除外）；其他僅含 Shift 的組合會影響所有程式中的正常輸入。",
+      "needsModifier@mac": "組合須包含 ⌃、⌥ 或 ⌘（F13–F20 及 ⇧F1–⇧F12 除外）；其他僅含 ⇧ 的組合會影響所有程式中的正常輸入。",
       "reserved": "{shortcut} 用於 Windows 或大多數程式的常用操作。",
+      "reserved@mac": "{shortcut} 用於 macOS 或大多數程式的常用操作。",
       "taskManager": "Ctrl+Shift+Esc 用於開啟工作管理員。如需用它開啟 Argus，可在「設定 → 權限」中開啟「取代系統工作管理員」。",
       "editing": "{shortcut} 用於複製、貼上等編輯操作。"
     }

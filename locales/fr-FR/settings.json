@@ -173,20 +173,25 @@
     "unknownKey": "Cette touche",
     "hint": {
       "order": "Maintenez d’abord les modificateurs (Ctrl, Alt, Shift ou Win), puis appuyez sur l’autre touche.",
+      "order@mac": "Maintenez d’abord les touches de modification (⌃, ⌥, ⇧ ou ⌘), puis appuyez sur la touche ordinaire.",
       "multipleKeys": "Un raccourci global ne peut comporter qu’une seule touche ordinaire.",
       "lockKey": "Le verrouillage des majuscules, le verrouillage numérique et le verrouillage du défilement ne font pas partie d’une combinaison et sont ignorés.",
-      "maybeTaken": "Si rien ne se passe après avoir appuyé sur une combinaison, Windows ou une autre application l’utilise peut-être."
+      "lockKey@mac": "Verr. Maj ne fait pas partie de la combinaison et est ignoré à l’enregistrement.",
+      "maybeTaken": "Si rien ne se passe après avoir appuyé sur une combinaison, Windows ou une autre application l’utilise peut-être.",
+      "maybeTaken@mac": "Si rien ne se passe lorsque vous appuyez sur la combinaison, elle est peut-être déjà utilisée par macOS ou une autre application."
     },
     "warning": {
       "common": "{shortcut} a sa propre utilisation dans de nombreuses applications. En tant que raccourci global, il cessera de fonctionner à cet endroit.",
       "inApp": "{shortcut} change de page ou effectue une recherche dans Argus. En tant que raccourci global, cela ne sera plus le cas.",
       "imeSwitch": "Ctrl+Espace change généralement la méthode de saisie. En tant que raccourci global, cela ne sera plus le cas.",
+      "imeSwitch@mac": "⌃Espace change habituellement de méthode de saisie. Ce ne sera plus le cas une fois utilisé comme raccourci global.",
       "numpad": "Les chiffres et le séparateur décimal du pavé numérique déclenchent le raccourci uniquement lorsque Verr. num est activé.",
       "printScreen": "{shortcut} peut entrer en conflit avec la capture d’écran de Windows ou une application de capture d’écran."
     },
     "error": {
       "invalid": "Impossible d’utiliser {shortcut} comme raccourci : {reason}",
       "taken": "{shortcut} est utilisé par Windows ou une autre application (éventuellement un autre Argus en cours d’exécution). Choisissez une combinaison différente.",
+      "taken@mac": "{shortcut} est déjà utilisé par macOS ou une autre application. Choisissez une autre combinaison ou modifiez-la dans Réglages Système > Clavier.",
       "failed": "Impossible d’enregistrer {shortcut} (erreur {code}).",
       "saveFailed": "Impossible d’enregistrer le réglage. Le raccourci reste inchangé."
     },
@@ -195,8 +200,11 @@
       "noKey": "Un raccourci global ne peut pas être composé uniquement de touches de modification ; ajoutez une touche ordinaire.",
       "unsupported": "{key} ne peut pas être utilisé dans un raccourci global.",
       "lockKey": "Le verrouillage des majuscules, le verrouillage numérique et le verrouillage du défilement ne peuvent pas faire partie d’une combinaison.",
+      "lockKey@mac": "Verr. Maj ne peut pas faire partie d’une combinaison.",
       "needsModifier": "Une combinaison nécessite Ctrl, Alt ou Win (sauf F13–F24 et Shift+F1–F11). D’autres combinaisons Shift uniquement interféreraient avec la saisie dans chaque application.",
+      "needsModifier@mac": "La combinaison doit comporter ⌃, ⌥ ou ⌘ (sauf F13–F20 et ⇧F1–⇧F12) ; les autres combinaisons avec ⇧ seul perturberaient la saisie dans toutes les applications.",
       "reserved": "{shortcut} est utilisé par Windows ou par la plupart des applications.",
+      "reserved@mac": "{shortcut} sert à des actions courantes de macOS ou de la plupart des applications.",
       "taskManager": "Ctrl+Shift+Esc ouvre le Gestionnaire des tâches. Pour ouvrir Argus, activez « Remplacer le Gestionnaire des tâches » dans Paramètres → Autorisations.",
       "editing": "{shortcut} est utilisé pour copier, coller et autres modifications."
     }

@@ -251,7 +251,11 @@ impl Desktop {
     /// the application, miniaturized or ordered out.
     fn show_main(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         #[cfg(target_os = "macos")]
-        crate::macos_native::show_main_window();
+        {
+            crate::macos_native::show_main_window();
+            // Whoever held the combination may have quit since.
+            crate::shell::hotkey::retry_failed(&self.host);
+        }
         cx.activate(true);
         window.activate_window();
         cx.notify();

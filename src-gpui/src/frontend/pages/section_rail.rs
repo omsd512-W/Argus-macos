@@ -45,10 +45,9 @@ pub(in crate::frontend) struct SectionCard {
 }
 
 /// The settings of what this build does not have on macOS, where they would
-/// change nothing: the global hotkey, the window's fades, the choice of what
-/// draws, the updates, and the menu bar item's looks.
-const NOT_ON_MACOS: [&str; 13] = [
-    "hotkey",
+/// change nothing: the window's fades, the choice of what draws, the updates,
+/// and the menu bar item's looks.
+const NOT_ON_MACOS: [&str; 12] = [
     "windowMotion",
     "hardwareAcceleration",
     "graphicsAdapter",

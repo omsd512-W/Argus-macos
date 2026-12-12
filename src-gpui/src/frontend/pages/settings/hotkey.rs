@@ -614,7 +614,7 @@ impl Desktop {
     fn hotkey_modifiers(
         &mut self,
         event: &ModifiersChangedEvent,
-        _window: &mut Window,
+        window: &mut Window,
         cx: &mut Context<Self>,
     ) {
         if self.overlay.hotkey.mode != HotkeyMode::Recording {
@@ -639,13 +639,16 @@ impl Desktop {
         {
             card.message = None;
         }
-        card.recording.modifiers(mods, capslock);
+        let effect = card.recording.modifiers(mods, capslock);
         card.last_key = Some(Instant::now());
         card.quiet_since = card.recording.waiting_for_key().then(Instant::now);
         if let Some(hint) = card.recording.hint.clone()
             && Some(&hint) != before_hint.as_ref()
         {
             card.message = Some(HotkeyMessage::Hint(hint));
+        }
+        if let Effect::Commit(hotkey) = effect {
+            self.attempt_hotkey(hotkey, window, cx);
         }
         cx.notify();
     }

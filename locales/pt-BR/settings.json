@@ -173,20 +173,25 @@
     "unknownKey": "Esta tecla",
     "hint": {
       "order": "Mantenha os modificadores (Ctrl, Alt, Shift ou Win) pressionados primeiro e depois pressione a outra tecla.",
+      "order@mac": "Mantenha pressionadas primeiro as teclas modificadoras (⌃, ⌥, ⇧ ou ⌘) e depois pressione a tecla comum.",
       "multipleKeys": "Um atalho global pode conter apenas uma tecla comum.",
       "lockKey": "Caps Lock, Num Lock e Scroll Lock não fazem parte de uma combinação e são ignoradas.",
-      "maybeTaken": "Se nada acontecer ao pressionar uma combinação, o Windows ou outro aplicativo pode já estar usando-a."
+      "lockKey@mac": "Caps Lock não faz parte da combinação e é ignorado ao salvar.",
+      "maybeTaken": "Se nada acontecer ao pressionar uma combinação, o Windows ou outro aplicativo pode já estar usando-a.",
+      "maybeTaken@mac": "Se nada acontecer ao pressionar a combinação, o macOS ou outro aplicativo já pode estar usando-a."
     },
     "warning": {
       "common": "{shortcut} tem uso próprio em muitos aplicativos. Como atalho global, deixará de funcionar nesses programas.",
       "inApp": "{shortcut} alterna páginas ou inicia pesquisas no Argus. Como atalho global, deixará de fazer isso.",
       "imeSwitch": "Ctrl+Espaço geralmente alterna o método de entrada. Como atalho global, deixará de fazer isso.",
+      "imeSwitch@mac": "⌃Espaço geralmente alterna a fonte de entrada. Deixará de fazer isso ao ser usado como atalho global.",
       "numpad": "As teclas numéricas e o ponto decimal do teclado numérico acionam o atalho apenas quando Num Lock está ativado.",
       "printScreen": "{shortcut} pode entrar em conflito com a captura de tela do Windows ou com aplicativos de captura."
     },
     "error": {
       "invalid": "{shortcut} não pode ser usado como atalho: {reason}",
       "taken": "{shortcut} está em uso pelo Windows ou por outro aplicativo (incluindo outra instância do Argus em execução). Escolha outra combinação.",
+      "taken@mac": "{shortcut} já é usado pelo macOS ou por outro aplicativo. Escolha outra combinação ou altere-a em Ajustes do Sistema > Teclado.",
       "failed": "Não foi possível registrar {shortcut} (erro {code}).",
       "saveFailed": "Não foi possível salvar a configuração. O atalho permanece inalterado."
     },
@@ -195,8 +200,11 @@
       "noKey": "Apenas teclas modificadoras não podem formar um atalho; adicione uma tecla comum.",
       "unsupported": "{key} não pode ser usada em um atalho global.",
       "lockKey": "Caps Lock, Num Lock e Scroll Lock não podem fazer parte de uma combinação.",
+      "lockKey@mac": "Caps Lock não pode fazer parte de uma combinação.",
       "needsModifier": "A combinação precisa incluir Ctrl, Alt ou Win (exceto F13–F24 e Shift+F1–F11). Outras combinações apenas com Shift interfeririam na digitação em todos os aplicativos.",
+      "needsModifier@mac": "A combinação precisa incluir ⌃, ⌥ ou ⌘ (exceto F13–F20 e ⇧F1–⇧F12); outras somente com ⇧ atrapalhariam a digitação normal em todos os aplicativos.",
       "reserved": "{shortcut} é usado pelo Windows ou pela maioria dos aplicativos.",
+      "reserved@mac": "{shortcut} é usado para ações comuns do macOS ou da maioria dos aplicativos.",
       "taskManager": "Ctrl+Shift+Esc abre o Gerenciador de Tarefas. Para fazê-lo abrir o Argus, ative “Substituir o Gerenciador de Tarefas” em Configurações → Permissões.",
       "editing": "{shortcut} é usado para copiar, colar e outras ações de edição."
     }

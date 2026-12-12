@@ -212,21 +212,20 @@ pub fn show_main(app: &Host) {
     app.emit(HostEvent::ShowMain);
 }
 
-pub fn hide_main(_window: &crate::native_runtime::NativeWindow) {
+pub fn hide_main(window: &crate::native_runtime::NativeWindow) {
+    hotkey::resume_if_suspended(window.app_handle());
     macos_native::hide_main_window();
 }
 
+/// The hotkey, or a click on the menu bar item: hides the window when it is
+/// in use in front, leaving the program used before it active, and brings it
+/// forward otherwise.
 pub fn toggle_main(app: &Host) {
-    show_main(app);
-}
-
-/// A click on the menu bar item: hides the window when it is in use in front,
-/// and brings it forward otherwise (also from the Dock and a second launch).
-pub fn toggle_main_by_click(app: &Host) {
     let (visible, minimized) = macos_native::main_window_state();
     if visible && !minimized && macos_native::app_active() {
         if let Some(window) = app.get_window("main") {
             hide_main(&window);
+            macos_native::yield_active();
         }
     } else {
         show_main(app);
@@ -354,7 +353,7 @@ pub fn build_tray(app: &Host) -> anyhow::Result<()> {
     let _ = TRAY_HOST.set(app.clone());
     let clicked = {
         let app = app.clone();
-        Box::new(move || toggle_main_by_click(&app))
+        Box::new(move || toggle_main(&app))
     };
     let cpu = TRAY_CPU.load(Ordering::Acquire);
     let title = argus_core::tr!("tray.title", cpu = cpu);
@@ -553,24 +552,24 @@ pub fn desk_monitor_rect() -> Option<[i32; 4]> {
 }
 
 pub mod hotkey {
-    //! The show/hide hotkey. Registering a global shortcut needs Carbon
-    //! Event Manager; until that is wired up, changes report that the
-    //! combination could not be registered.
+    //! The show/hide hotkey, registered through Carbon (`crate::hotkey::mac`).
+    //! Everything here runs on the main thread, which Carbon's events belong
+    //! to; synchronous commands run there.
 
     use std::sync::Mutex;
     use std::time::Duration;
 
-    use crate::hotkey::{Accelerator, HotkeyError, Issue, RegisterError, Registrar, Staged, parse};
+    use crate::hotkey::{Accelerator, HotkeyError, RegisterError, Registrar, Staged, mac, parse};
     use crate::native_runtime::{Host, HostEvent};
     use crate::settings::Unsaved;
 
     const SUSPEND_LIMIT: Duration = Duration::from_secs(60);
 
-    struct System<'a>(&'a Host);
+    struct System;
 
-    impl Registrar for System<'_> {
-        fn register(&mut self, _a: &Accelerator) -> Result<(), RegisterError> {
-            Err(RegisterError::Os(45))
+    impl Registrar for System {
+        fn register(&mut self, a: &Accelerator) -> Result<(), RegisterError> {
+            mac::register(a)
         }
 
         fn unregister(&mut self, _a: &Accelerator) {}
@@ -623,7 +622,7 @@ pub mod hotkey {
                     .0
                     .lock()
                     .unwrap()
-                    .finish(&mut System(app), self.staged, saved.is_ok());
+                    .finish(&mut System, self.staged, saved.is_ok());
             let Err(e) = &result else {
                 return (result, None);
             };
@@ -639,7 +638,22 @@ pub mod hotkey {
         }
     }
 
-    pub fn init(_app: &Host, _window: &crate::native_runtime::NativeWindow) {}
+    /// Registers the saved hotkey; called once, as the main window opens.
+    pub(crate) fn init(app: &Host) {
+        let host = app.clone();
+        mac::on_press(move || super::toggle_main(&host));
+        let store = app.settings();
+        // A hand-written value reads the same from now on; it is written back
+        // with the next change.
+        if let Ok(a) = parse(&store.get().hotkey) {
+            store.amend(move |settings| settings.hotkey = a.canonical());
+        }
+        let mut hotkey = app.hotkey().0.lock().unwrap();
+        hotkey.restore(&mut System, saved_hotkey(app).as_deref());
+        if let Some(e) = hotkey.error() {
+            log::warn!("hotkey not registered: {}", e.summary());
+        }
+    }
 
     pub fn error(app: &Host) -> Option<HotkeyError> {
         app.hotkey().0.lock().unwrap().error().cloned()
@@ -660,7 +674,7 @@ pub mod hotkey {
             .0
             .lock()
             .unwrap()
-            .stage_change(&mut System(app), text);
+            .stage_change(&mut System, text);
         let (staged, canonical) =
             staged.inspect_err(|e| log::warn!("hotkey not changed: {}", e.summary()))?;
         Ok(HotkeyChange::new(app, staged, (canonical, true), "changed"))
@@ -669,12 +683,12 @@ pub mod hotkey {
     pub fn set_enabled(app: &Host, enabled: bool) -> Result<HotkeyChange, HotkeyError> {
         refuse_unread(app, "turned on or off")?;
         let saved = app.settings().get().hotkey;
-        let staged =
-            app.hotkey()
-                .0
-                .lock()
-                .unwrap()
-                .stage_enabled(&mut System(app), enabled, &saved);
+        let staged = app
+            .hotkey()
+            .0
+            .lock()
+            .unwrap()
+            .stage_enabled(&mut System, enabled, &saved);
         let staged =
             staged.inspect_err(|e| log::warn!("hotkey not turned on or off: {}", e.summary()))?;
         Ok(HotkeyChange::new(
@@ -688,7 +702,7 @@ pub mod hotkey {
     pub fn suspend(app: &Host) {
         let generation = {
             let mut hotkey = app.hotkey().0.lock().unwrap();
-            hotkey.suspend(&mut System(app));
+            hotkey.suspend(&mut System);
             hotkey.generation()
         };
         let app = app.clone();
@@ -718,7 +732,7 @@ pub mod hotkey {
             .0
             .lock()
             .unwrap()
-            .restore(&mut System(app), saved.as_deref())
+            .restore(&mut System, saved.as_deref())
     }
 
     pub fn resume_if_suspended(app: &Host) {
@@ -731,32 +745,16 @@ pub mod hotkey {
     pub fn retry_failed(app: &Host) {
         let failed = {
             let hotkey = app.hotkey().0.lock().unwrap();
-            matches!(
-                hotkey.error(),
-                Some(HotkeyError::Taken { .. } | HotkeyError::Failed { .. })
-            )
+            !hotkey.suspended()
+                && matches!(
+                    hotkey.error(),
+                    Some(HotkeyError::Taken { .. } | HotkeyError::Failed { .. })
+                )
         };
-        if failed {
-            resume(app);
+        if failed && resume(app) {
+            app.emit(HostEvent::HotkeyChanged);
         }
     }
-
-    /// Whether the stored text is a combination this build accepts; the
-    /// settings page checks with it before saving.
-    pub fn check(text: &str) -> Result<String, Issue> {
-        parse(text).and_then(|a| crate::hotkey::check(&a).map(|()| a.canonical()))
-    }
-
-    pub fn install_key_context(_hwnd: isize) {}
-
-    #[allow(dead_code)]
-    pub(crate) fn state_is_off(app: &Host) -> bool {
-        let _ = app;
-        false
-    }
-
-    #[allow(dead_code)]
-    pub(crate) static SUSPENDED: Mutex<()> = Mutex::new(());
 }
 
 #[cfg(test)]

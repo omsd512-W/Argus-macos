@@ -175,29 +175,25 @@ impl Desktop {
                 )
             })
             .collect::<Vec<_>>();
-        // Only Windows has a global hotkey.
-        let global_card = (!theme::mac()).then(|| {
-            card(
-                "KeyboardIcon",
-                label("settings.hotkey.title"),
-                if hotkey.is_empty() {
-                    div()
-                        .text_size(theme::font(12.))
-                        .text_color(p.faint)
-                        .child(label("settings.shortcuts.disabled"))
-                        .into_any_element()
-                } else {
-                    self.shortcut_keys(&recorder::shortcut_keys(hotkey).join("+"))
-                },
-                label(if global {
-                    "settings.shortcuts.globalHint"
-                } else {
-                    "settings.shortcuts.disabled"
-                }),
-                Some(label("settings.shortcuts.global")),
-            )
-        });
-        cards.extend(global_card);
+        cards.push(card(
+            "KeyboardIcon",
+            label("settings.hotkey.title"),
+            if hotkey.is_empty() {
+                div()
+                    .text_size(theme::font(12.))
+                    .text_color(p.faint)
+                    .child(label("settings.shortcuts.disabled"))
+                    .into_any_element()
+            } else {
+                self.shortcut_keys(&recorder::shortcut_keys(hotkey).join("+"))
+            },
+            label(if global {
+                "settings.shortcuts.globalHint"
+            } else {
+                "settings.shortcuts.disabled"
+            }),
+            Some(label("settings.shortcuts.global")),
+        ));
         let mut rows = div().flex().flex_col().gap(px(10.));
         let mut iter = cards.into_iter();
         while let Some(first) = iter.next() {

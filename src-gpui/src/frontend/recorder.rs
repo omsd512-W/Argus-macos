@@ -11,11 +11,21 @@ use std::sync::LazyLock;
 #[derive(Deserialize)]
 struct Table {
     keys: Vec<Key>,
+    #[serde(flatten)]
+    refused: Refused,
+    /// What is refused on macOS instead.
+    mac: Refused,
+}
+
+#[derive(Deserialize)]
+struct Refused {
     reserved: Vec<String>,
     #[serde(rename = "taskManager")]
     task_manager: Vec<String>,
     editing: Vec<String>,
 }
+
+const MAC: bool = cfg!(target_os = "macos");
 
 #[derive(Deserialize)]
 struct Key {
@@ -132,16 +142,18 @@ pub fn judge(text: &str) -> Verdict {
     match key.group.as_str() {
         "media" => return Verdict::Block("unsupported"),
         "lock" => return Verdict::Block("lockKey"),
+        _ if !crate::hotkey::registrable(&key.code) => return Verdict::Block("unsupported"),
         _ => {}
     }
+    let refused = if MAC { &TABLE.mac } else { &TABLE.refused };
     let name = canonical(a.mods, &key.code);
-    if TABLE.reserved.contains(&name) {
+    if refused.reserved.contains(&name) {
         return Verdict::Block("reserved");
     }
-    if TABLE.task_manager.contains(&name) {
+    if refused.task_manager.contains(&name) {
         return Verdict::Block("taskManager");
     }
-    if TABLE.editing.contains(&name) {
+    if refused.editing.contains(&name) {
         return Verdict::Block("editing");
     }
     // With Ctrl down the keyboard sends Break, which Windows reports as
@@ -154,20 +166,32 @@ pub fn judge(text: &str) -> Verdict {
     if !m.ctrl && !m.alt && !m.win && key.group != "extra" && !shift_function {
         return Verdict::Block("needsModifier");
     }
-    let in_app = (1..=7)
-        .any(|n| name == format!("Ctrl+Digit{n}") || name == format!("Ctrl+Numpad{n}"))
-        || name == "Ctrl+KeyF"
-        || name == "Ctrl+Shift+KeyF";
+    let in_app = if MAC {
+        (1..=9).any(|n| name == format!("Super+Digit{n}"))
+            || matches!(name.as_str(), "Super+KeyF" | "Super+KeyN")
+    } else {
+        (1..=7).any(|n| name == format!("Ctrl+Digit{n}") || name == format!("Ctrl+Numpad{n}"))
+            || name == "Ctrl+KeyF"
+            || name == "Ctrl+Shift+KeyF"
+    };
+    // Programs of their own use Ctrl or Alt alone; on a Mac that is each of
+    // the modifiers, Option alone typing a character.
+    let common = if MAC {
+        u8::from(m.ctrl) + u8::from(m.alt) + u8::from(m.win) < 2
+    } else {
+        !m.win && !(m.ctrl && m.alt)
+    };
     let f_key = key.group == "function" || key.group == "extra";
     let mut warnings = Vec::new();
     if in_app {
         warnings.push("inApp");
     } else if name == "Ctrl+Space" {
         warnings.push("imeSwitch");
-    } else if shift_function || (!m.win && !(m.ctrl && m.alt) && !f_key) {
+    } else if shift_function || (common && !f_key) {
         warnings.push("common");
     }
-    if key.group == "numpad" {
+    // A Mac's keypad types digits only.
+    if key.group == "numpad" && !MAC {
         warnings.push("numpad");
     }
     if key.code == "PrintScreen" {
@@ -195,13 +219,24 @@ fn key_name(key: &Key) -> String {
     }
 }
 
+/// A modifier as the platform prints it on its keys and in its menus.
+fn modifier_label(name: &'static str) -> &'static str {
+    match name {
+        "Ctrl" if MAC => "⌃",
+        "Alt" if MAC => "⌥",
+        "Shift" if MAC => "⇧",
+        "Win" if MAC => "⌘",
+        name => name,
+    }
+}
+
 /// One part of an accelerator as printed on a keyboard.
 pub fn key_label(part: &str) -> String {
     match part.to_ascii_lowercase().as_str() {
-        "ctrl" | "control" => return "Ctrl".into(),
-        "alt" => return "Alt".into(),
-        "shift" => return "Shift".into(),
-        "super" | "win" | "meta" => return "Win".into(),
+        "ctrl" | "control" => return modifier_label("Ctrl").into(),
+        "alt" => return modifier_label("Alt").into(),
+        "shift" => return modifier_label("Shift").into(),
+        "super" | "win" | "meta" => return modifier_label("Win").into(),
         _ => {}
     }
     let code = if part.eq_ignore_ascii_case("numpadenter") {
@@ -227,9 +262,9 @@ pub fn shortcut_keys(accelerator: &str) -> Vec<String> {
         .collect()
 }
 
-/// An accelerator as text, e.g. `Ctrl+Alt+Esc`.
+/// An accelerator as text, e.g. `Ctrl+Alt+Esc`, or `⌃⌥Esc` on macOS.
 pub fn shortcut_text(accelerator: &str) -> String {
-    shortcut_keys(accelerator).join("+")
+    shortcut_keys(accelerator).join(if MAC { "" } else { "+" })
 }
 
 /// Why nothing was committed, or what the keys did not do.
@@ -337,8 +372,9 @@ impl Recording {
             (before.win, mods.win, "Win"),
         ] {
             if now && !was {
-                if !self.chord.contains(&ChordKey::Modifier(name)) {
-                    self.chord.push(ChordKey::Modifier(name));
+                let shown = ChordKey::Modifier(modifier_label(name));
+                if !self.chord.contains(&shown) {
+                    self.chord.push(shown);
                 }
                 // A modifier the main key went down without: pressed too late.
                 if let Some((_, _, held)) = &self.pending {
@@ -355,6 +391,16 @@ impl Recording {
             }
         }
         self.mods = mods;
+        // AppKit does not tell of a key that comes up while Command is down:
+        // Command coming up ends the chord.
+        if MAC
+            && before.win
+            && !mods.win
+            && let Some(key) = self.keys.pop()
+        {
+            self.keys.clear();
+            return self.key_up(&key);
+        }
         self.settle()
     }
 
@@ -519,6 +565,11 @@ mod tests {
     use super::*;
 
     /// The cases the host tests too, including the warnings it does not give.
+    #[cfg(not(target_os = "macos"))]
+    const CASES: &str = include_str!("../../tests/hotkey-cases.json");
+    #[cfg(target_os = "macos")]
+    const CASES: &str = include_str!("../../tests/hotkey-cases-mac.json");
+
     #[test]
     fn verdicts_match_the_shared_cases() {
         #[derive(Deserialize)]
@@ -530,8 +581,7 @@ mod tests {
             #[serde(default)]
             warnings: Vec<String>,
         }
-        let cases: Vec<Case> =
-            serde_json::from_str(include_str!("../../tests/hotkey-cases.json")).unwrap();
+        let cases: Vec<Case> = serde_json::from_str(CASES).unwrap();
         for case in cases {
             let verdict = judge(&case.hotkey);
             match case.level.as_str() {
@@ -577,6 +627,29 @@ mod tests {
         assert_eq!(r.key_down("KeyK", ctrl_alt, false), Effect::None);
         assert_eq!(r.key_down("KeyK", ctrl_alt, true), Effect::None);
         assert_eq!(r.key_up("KeyK"), Effect::Commit("Ctrl+Alt+KeyK".into()));
+    }
+
+    /// AppKit tells nothing of a key let go of while Command is down.
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn command_coming_up_commits_its_key() {
+        let mut r = Recording::default();
+        let held = Mods {
+            alt: true,
+            win: true,
+            ..Mods::default()
+        };
+        let alt = Mods { win: false, ..held };
+        r.modifiers(held, false);
+        r.key_down("KeyK", held, false);
+        assert_eq!(
+            r.modifiers(alt, false),
+            Effect::Commit("Alt+Super+KeyK".into())
+        );
+        // The key itself may still come up afterwards.
+        assert_eq!(r.key_up("KeyK"), Effect::None);
+        assert_eq!(r.modifiers(Mods::default(), false), Effect::None);
+        assert_eq!(r.hint, None);
     }
 
     #[test]

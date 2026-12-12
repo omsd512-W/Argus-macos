@@ -173,20 +173,25 @@
     "unknownKey": "Esta tecla",
     "hint": {
       "order": "Mantenga presionados los modificadores (Ctrl, Alt, Shift o Win) primero y luego presione la otra tecla.",
+      "order@mac": "Mantenga pulsadas primero las teclas modificadoras (⌃, ⌥, ⇧ o ⌘) y después pulse la tecla normal.",
       "multipleKeys": "Un atajo global solo puede tener una tecla normal.",
       "lockKey": "Bloq Mayús, Bloq Num y Bloq Despl no forman parte de una combinación y se ignoran.",
-      "maybeTaken": "Si no sucede nada después de presionar una combinación, es posible que Windows u otra aplicación la esté usando."
+      "lockKey@mac": "Bloq Mayús no forma parte de la combinación y se omite al guardar.",
+      "maybeTaken": "Si no sucede nada después de presionar una combinación, es posible que Windows u otra aplicación la esté usando.",
+      "maybeTaken@mac": "Si no ocurre nada al pulsar la combinación, es posible que macOS u otra aplicación ya la esté usando."
     },
     "warning": {
       "common": "{shortcut} tiene su propio uso en muchas aplicaciones. Como atajo global, dejará de funcionar allí.",
       "inApp": "{shortcut} cambia de página o busca en Argus. Como atajo global, ya no hará eso.",
       "imeSwitch": "Ctrl+Espacio normalmente cambia el método de entrada. Como atajo global, ya no hará eso.",
+      "imeSwitch@mac": "⌃Espacio suele cambiar la fuente de entrada. Dejará de hacerlo si se usa como atajo global.",
       "numpad": "Los dígitos y el separador decimal del teclado numérico solo activan el atajo cuando Bloq Num está activado.",
       "printScreen": "{shortcut} puede entrar en conflicto con la captura de pantalla Windows o con una aplicación de captura de pantalla."
     },
     "error": {
       "invalid": "No se puede utilizar {shortcut} como atajo: {reason}",
       "taken": "{shortcut} está en uso por Windows u otro programa, incluida otra instancia de Argus. Elija una combinación diferente.",
+      "taken@mac": "macOS u otra aplicación ya usa {shortcut}. Elija otra combinación o cámbiela en Ajustes del Sistema > Teclado.",
       "failed": "No se pudo registrar {shortcut} (error {code}).",
       "saveFailed": "No se pudo guardar la configuración. El atajo se mantiene."
     },
@@ -195,8 +200,11 @@
       "noKey": "Las teclas modificadoras por sí solas no pueden formar un atajo; añada una tecla normal.",
       "unsupported": "No se puede utilizar {key} en un atajo global.",
       "lockKey": "Bloq Mayús, Bloq Num y Bloq Despl no pueden ser parte de una combinación.",
+      "lockKey@mac": "Bloq Mayús no puede formar parte de una combinación.",
       "needsModifier": "Una combinación necesita Ctrl, Alt o Win (excepto F13–F24 y Shift+F1–F11). Otras combinaciones de solo Shift interferirían con la escritura en cada aplicación.",
+      "needsModifier@mac": "La combinación debe incluir ⌃, ⌥ o ⌘ (salvo F13–F20 y ⇧F1–⇧F12); otras que solo usen ⇧ interferirían con la escritura normal en todas las aplicaciones.",
       "reserved": "{shortcut} es utilizado por Windows o por la mayoría de las aplicaciones.",
+      "reserved@mac": "{shortcut} se usa para acciones habituales de macOS o de la mayoría de las aplicaciones.",
       "taskManager": "Ctrl+Shift+Esc abre el Administrador de tareas. Para abrir Argus, active «Sustituir el Administrador de tareas» en Configuración → Permisos.",
       "editing": "{shortcut} se utiliza para copiar, pegar y otras ediciones."
     }

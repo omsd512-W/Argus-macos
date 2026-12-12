@@ -173,20 +173,25 @@
     "unknownKey": "Bu tuş",
     "hint": {
       "order": "Önce değiştirici tuşları (Ctrl, Alt, Shift veya Win) basılı tutun, ardından diğer tuşa basın.",
+      "order@mac": "Önce değiştirici tuşları (⌃, ⌥, ⇧ veya ⌘) basılı tutun, sonra normal tuşa basın.",
       "multipleKeys": "Genel bir kısayolda yalnızca bir sıradan tuş olabilir.",
       "lockKey": "Caps Lock, Num Lock ve Scroll Lock bileşimin parçası değildir ve yok sayılır.",
-      "maybeTaken": "Bir bileşime bastıktan sonra hiçbir şey olmuyorsa Windows veya başka bir uygulama onu kullanıyor olabilir."
+      "lockKey@mac": "Caps Lock birleşime dahil değildir ve kaydederken yok sayılır.",
+      "maybeTaken": "Bir bileşime bastıktan sonra hiçbir şey olmuyorsa Windows veya başka bir uygulama onu kullanıyor olabilir.",
+      "maybeTaken@mac": "Birleşime bastığınızda bir şey olmuyorsa macOS veya başka bir uygulama onu zaten kullanıyor olabilir."
     },
     "warning": {
       "common": "{shortcut} birçok uygulamada kendi işlevine sahiptir. Genel kısayol olarak ayarlanırsa oralarda çalışmayı bırakır.",
       "inApp": "{shortcut}, Argus'ta sayfa değiştirir veya arama yapar. Genel kısayol olarak ayarlanırsa artık bunu yapmaz.",
       "imeSwitch": "Ctrl+Space genellikle giriş yöntemini değiştirir. Genel kısayol olarak ayarlanırsa artık bunu yapmaz.",
+      "imeSwitch@mac": "⌃Boşluk genellikle giriş kaynağını değiştirir. Genel kısayol olarak kullanıldığında bunu yapmaz.",
       "numpad": "Sayısal tuş takımındaki rakamlar ve ondalık ayırıcı, kısayolu yalnızca Num Lock açıkken tetikler.",
       "printScreen": "{shortcut}, Windows ekran görüntüsü veya bir ekran görüntüsü uygulamasıyla çakışabilir."
     },
     "error": {
       "invalid": "{shortcut} kısayol olarak kullanılamaz: {reason}",
       "taken": "{shortcut}, Windows veya başka bir uygulama (muhtemelen çalışan başka bir Argus) tarafından kullanılıyor. Farklı bir bileşim seçin.",
+      "taken@mac": "{shortcut} zaten macOS veya başka bir uygulama tarafından kullanılıyor. Başka bir birleşim seçin ya da Sistem Ayarları > Klavye bölümünden değiştirin.",
       "failed": "{shortcut} kaydedilemedi (hata {code}).",
       "saveFailed": "Ayar kaydedilemedi. Kısayol değişmedi."
     },
@@ -195,8 +200,11 @@
       "noKey": "Yalnızca değiştirici tuşlar kısayol olamaz; sıradan bir tuş ekleyin.",
       "unsupported": "{key} genel bir kısayolda kullanılamaz.",
       "lockKey": "Caps Lock, Num Lock ve Scroll Lock bir bileşimin parçası olamaz.",
+      "lockKey@mac": "Caps Lock bir birleşimin parçası olamaz.",
       "needsModifier": "Bir bileşim Ctrl, Alt veya Win içermelidir (F13–F24 ve Shift+F1–F11 hariç). Yalnızca Shift içeren diğer bileşimler her uygulamada yazmayı engeller.",
+      "needsModifier@mac": "Birleşim ⌃, ⌥ veya ⌘ içermelidir (F13–F20 ve ⇧F1–⇧F12 hariç); yalnızca ⇧ içeren diğerleri tüm uygulamalarda normal yazmayı engeller.",
       "reserved": "{shortcut}, Windows veya çoğu uygulama tarafından kullanılıyor.",
+      "reserved@mac": "{shortcut}, macOS’te veya çoğu uygulamada yaygın işlemler için kullanılır.",
       "taskManager": "Ctrl+Shift+Esc, Görev Yöneticisi'ni açar. Argus'u açması için Ayarlar → İzinler'den “Görev Yöneticisi'ni değiştir”i açın.",
       "editing": "{shortcut} kopyalama, yapıştırma ve diğer düzenleme işlemleri için kullanılıyor."
     }

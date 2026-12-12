@@ -173,20 +173,25 @@
     "unknownKey": "This key",
     "hint": {
       "order": "Hold the modifiers (Ctrl, Alt, Shift or Win) first, then press the other key.",
+      "order@mac": "Hold the modifier keys (⌃, ⌥, ⇧, or ⌘) first, then press the regular key.",
       "multipleKeys": "A global shortcut can have only one ordinary key.",
       "lockKey": "Caps Lock, Num Lock and Scroll Lock aren't part of a combination and are ignored.",
-      "maybeTaken": "If nothing happens after pressing a combination, Windows or another app may be using it."
+      "lockKey@mac": "Caps Lock is not part of the combination and is ignored when saving.",
+      "maybeTaken": "If nothing happens after pressing a combination, Windows or another app may be using it.",
+      "maybeTaken@mac": "If nothing happens when you press a combination, macOS or another app may already be using it."
     },
     "warning": {
       "common": "{shortcut} has its own use in many apps. As a global shortcut, it will stop working there.",
       "inApp": "{shortcut} switches pages or searches in Argus. As a global shortcut, it will no longer do that.",
       "imeSwitch": "Ctrl+Space usually switches the input method. As a global shortcut, it will no longer do that.",
+      "imeSwitch@mac": "⌃Space usually switches the input source. It stops doing so once it is a global hotkey.",
       "numpad": "Keypad digits and the decimal point trigger the shortcut only while Num Lock is on.",
       "printScreen": "{shortcut} may conflict with the Windows screenshot or a screenshot app."
     },
     "error": {
       "invalid": "{shortcut} can't be used as a shortcut: {reason}",
       "taken": "{shortcut} is in use by Windows or another app (possibly another running Argus). Choose a different combination.",
+      "taken@mac": "{shortcut} is already used by macOS or another app. Choose another combination, or change it in System Settings > Keyboard.",
       "failed": "Couldn't register {shortcut} (error {code}).",
       "saveFailed": "Couldn't save the setting. The shortcut is unchanged."
     },
@@ -195,8 +200,11 @@
       "noKey": "Modifier keys alone can't be a shortcut; add an ordinary key.",
       "unsupported": "{key} can't be used in a global shortcut.",
       "lockKey": "Caps Lock, Num Lock and Scroll Lock can't be part of a combination.",
+      "lockKey@mac": "Caps Lock cannot be part of a combination.",
       "needsModifier": "A combination needs Ctrl, Alt or Win (except F13–F24 and Shift+F1–F11). Other Shift-only combinations would interfere with typing in every app.",
+      "needsModifier@mac": "The combination needs ⌃, ⌥, or ⌘ (except F13–F20 and ⇧F1–⇧F12). Others with only ⇧ would interfere with normal typing in every app.",
       "reserved": "{shortcut} is used by Windows or by most apps.",
+      "reserved@mac": "{shortcut} is used for common actions in macOS or most apps.",
       "taskManager": "Ctrl+Shift+Esc opens Task Manager. To have it open Argus, turn on “Replace Task Manager” in Settings → Permissions.",
       "editing": "{shortcut} is used for copy, paste and other editing."
     }

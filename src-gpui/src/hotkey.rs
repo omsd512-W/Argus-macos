@@ -8,7 +8,8 @@
 //! VK_RCONTROL never fires, Ctrl+VK_CONTROL fires on either Ctrl alone). The
 //! keys and the combinations refused are in `resources/hotkey-table.json`,
 //! which the settings page reads too; the page also warns about combinations
-//! this side accepts.
+//! this side accepts. On macOS Carbon registers them (`mac`), under the same
+//! names: `Alt` is Option there and `Super` Command.
 
 use std::sync::{LazyLock, Mutex};
 
@@ -18,6 +19,8 @@ use serde::{Deserialize, Serialize};
 mod input;
 #[cfg(windows)]
 pub(crate) use input::install_key_context;
+#[cfg(target_os = "macos")]
+pub(crate) mod mac;
 
 #[cfg(windows)]
 pub(crate) fn recording_key(down: bool) -> Option<(&'static str, [bool; 4])> {
@@ -26,12 +29,9 @@ pub(crate) fn recording_key(down: bool) -> Option<(&'static str, [bool; 4])> {
     Some((&key.code, [event.ctrl, event.alt, event.shift, event.win]))
 }
 
-/// macOS has no global hotkey registration, so the key that went down is not
-/// named for the hotkey table; the recorded keystroke stands for it.
-#[cfg(not(windows))]
+#[cfg(target_os = "macos")]
 pub(crate) fn recording_key(down: bool) -> Option<(&'static str, [bool; 4])> {
-    let _ = down;
-    None
+    mac::current(down)
 }
 
 // RegisterHotKey's modifier bits.
@@ -44,9 +44,32 @@ const WIN: u32 = 8;
 #[serde(rename_all = "camelCase")]
 struct Table {
     keys: Vec<Key>,
+    #[serde(flatten)]
+    refused: Refused,
+    /// What is refused on macOS instead.
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+    mac: Refused,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Refused {
     reserved: Vec<String>,
     task_manager: Vec<String>,
     editing: Vec<String>,
+}
+
+impl Table {
+    fn refused(&self) -> &Refused {
+        #[cfg(target_os = "macos")]
+        {
+            &self.mac
+        }
+        #[cfg(not(target_os = "macos"))]
+        {
+            &self.refused
+        }
+    }
 }
 
 #[derive(Deserialize)]
@@ -90,10 +113,25 @@ pub(crate) fn character_key(text: &str) -> Option<(String, bool)> {
     Some((code, shifted))
 }
 
-/// macOS has no global hotkey registration; characters name no key there yet.
+/// On macOS the event names the key itself (`recording_key`); a character
+/// without one is no key of the table.
 #[cfg(not(windows))]
 pub(crate) fn character_key(_text: &str) -> Option<(String, bool)> {
     None
+}
+
+/// Whether the system can register the key: Mac keyboards lack some of the
+/// table's.
+pub(crate) fn registrable(code: &str) -> bool {
+    #[cfg(target_os = "macos")]
+    {
+        mac::key_code(code).is_some()
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        let _ = code;
+        true
+    }
 }
 
 #[cfg(windows)]
@@ -123,8 +161,11 @@ pub(crate) fn character_label(code: &str) -> Option<String> {
     }
     #[cfg(not(windows))]
     {
-        // No global hotkey is registered on macOS, so the label only has to
-        // name the key: letters and digits come from their stable code.
+        #[cfg(target_os = "macos")]
+        if let Some(label) = mac::label(code) {
+            return Some(label);
+        }
+        // Letters and digits also have their place's name in a Latin layout.
         if key.group == "letter" || key.group == "digit" {
             return key.code.chars().last().map(|c| c.to_string());
         }
@@ -276,16 +317,18 @@ pub fn check(a: &Accelerator) -> Result<(), Issue> {
     match key.group.as_str() {
         "media" => return Err(Issue::Unsupported),
         "lock" => return Err(Issue::LockKey),
+        _ if !registrable(&key.code) => return Err(Issue::Unsupported),
         _ => {}
     }
+    let refused = TABLE.refused();
     let name = a.canonical();
-    if TABLE.reserved.contains(&name) {
+    if refused.reserved.contains(&name) {
         return Err(Issue::Reserved);
     }
-    if TABLE.task_manager.contains(&name) {
+    if refused.task_manager.contains(&name) {
         return Err(Issue::TaskManager);
     }
-    if TABLE.editing.contains(&name) {
+    if refused.editing.contains(&name) {
         return Err(Issue::Editing);
     }
     // With Ctrl down the keyboard sends Break, which Windows reports as
@@ -658,12 +701,11 @@ mod tests {
             assert!(codes.insert(key.code.as_str()), "{} twice", key.code);
             assert!(vks.insert(key.vk), "{:#x} twice", key.vk);
         }
-        for name in TABLE
-            .reserved
-            .iter()
-            .chain(&TABLE.task_manager)
-            .chain(&TABLE.editing)
-        {
+        let refused = [&TABLE.refused, &TABLE.mac]
+            .into_iter()
+            .flat_map(|r| [&r.reserved, &r.task_manager, &r.editing])
+            .flatten();
+        for name in refused {
             let a = parse(name).unwrap_or_else(|_| panic!("{name}"));
             assert_eq!(&a.canonical(), name, "not in stored form");
         }
@@ -679,6 +721,11 @@ mod tests {
 
     /// The cases the settings page tests too: the page refuses what is
     /// `block`, and this side must refuse exactly those, for the same reason.
+    #[cfg(not(target_os = "macos"))]
+    const CASES: &str = include_str!("../tests/hotkey-cases.json");
+    #[cfg(target_os = "macos")]
+    const CASES: &str = include_str!("../tests/hotkey-cases-mac.json");
+
     #[test]
     fn rules_match_the_settings_page() {
         #[derive(Deserialize)]
@@ -688,8 +735,7 @@ mod tests {
             #[serde(default)]
             issue: Option<String>,
         }
-        let cases: Vec<Case> =
-            serde_json::from_str(include_str!("../tests/hotkey-cases.json")).unwrap();
+        let cases: Vec<Case> = serde_json::from_str(CASES).unwrap();
         assert!(cases.len() > 20);
         for case in cases {
             let result = parse(&case.hotkey).and_then(|a| check(&a));
