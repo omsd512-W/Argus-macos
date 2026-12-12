@@ -1769,12 +1769,15 @@ impl Desktop {
             )
             .icon("DumpIcon")
             .disabled(!identity_ready || kernel);
-            items.push(if holds_credentials(&primary.name) {
-                dump.disabled(true)
-                    .detail(label("processes.menu.dumpCredentials"))
-            } else {
-                dump
-            });
+            // macOS lets no other program read a process's memory.
+            if !theme::mac() {
+                items.push(if holds_credentials(&primary.name) {
+                    dump.disabled(true)
+                        .detail(label("processes.menu.dumpCredentials"))
+                } else {
+                    dump
+                });
+            }
         }
         if let Some(window_menu) = self.process_window_menu(row) {
             items.push(window_menu);
