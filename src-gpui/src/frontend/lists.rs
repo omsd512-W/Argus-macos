@@ -442,6 +442,9 @@ fn startup_location_group(location: &str) -> &'static str {
         "userFolder" | "commonFolder" => "folder",
         "package" => "package",
         "userTask" | "commonTask" | "systemTask" | "otherTask" => "task",
+        "loginItem" => "loginItem",
+        "userAgent" | "commonAgent" => "agent",
+        "daemon" => "daemon",
         _ => "",
     }
 }

@@ -12,6 +12,7 @@
     "auto": "Automático",
     "autoDelayed": "Automático (inicio retrasado)",
     "manual": "Manual",
+    "manual@mac": "A petición",
     "disabled": "Deshabilitado",
     "boot": "Arranque",
     "system": "Sistema",
@@ -27,7 +28,8 @@
     "start": "Iniciar servicio",
     "stop": "Detener servicio",
     "restart": "Reiniciar servicio",
-    "openConsoleTitle": "Abrir la consola de Servicios de Windows"
+    "openConsoleTitle": "Abrir la consola de Servicios de Windows",
+    "openConsoleTitle@mac": "Abrir los ajustes de ítems de inicio y extensiones"
   },
   "menu": {
     "startType": "Tipo de inicio: {type}",
@@ -62,6 +64,7 @@
   "clearFilter": "Borrar filtros",
   "summary": "{running} de {total} ejecutándose",
   "manageHint": "Para gestionar la mayoría de los servicios se requiere el servicio privilegiado o permisos de administrador.",
+  "manageHint@mac": "Los servicios del sistema solo se pueden cambiar si Argus se ejecuta como root. Tus propios servicios se gestionan directamente.",
   "packaged": {
     "title": "¿Cambiar el tipo de inicio en el registro?",
     "body": "Windows ha rechazado el cambio de tipo de inicio del servicio «{name}», instalado por un paquete de aplicación. Argus puede guardar «{type}» en la clave del registro del servicio.\n\nLa lista de servicios indica si es necesario reiniciar Windows. Una actualización de la aplicación puede restaurar el tipo de inicio anterior.",
@@ -70,10 +73,12 @@
   },
   "error": {
     "accessDenied": "Permisos insuficientes para modificar el servicio «{name}». Active el servicio privilegiado en Configuración o ejecute Argus como administrador.",
+    "accessDenied@mac": "No tienes permiso para cambiar el servicio «{name}». Los servicios del sistema requieren root y los incluidos en macOS están protegidos.",
     "notFound": "No se encontró el servicio {name}.",
     "refused": "Argus no puede cambiar el servicio {name}.",
     "serviceOutdated": "No se pudo cambiar el servicio {name}: acceso denegado. La versión del servicio privilegiado no es compatible; actualice el servicio e inténtelo de nuevo.",
-    "accessDeniedPrivileged": "Windows ha rechazado el cambio en el servicio «{name}». Es posible que Windows o un programa de seguridad protejan este servicio."
+    "accessDeniedPrivileged": "Windows ha rechazado el cambio en el servicio «{name}». Es posible que Windows o un programa de seguridad protejan este servicio.",
+    "accessDeniedPrivileged@mac": "macOS ha rechazado el cambio del servicio «{name}». Es posible que el sistema lo proteja."
   },
   "failed": {
     "start": "No se pudo iniciar el servicio {name}: {error}",
@@ -83,9 +88,11 @@
   },
   "cause": {
     "accessDenied": "Permisos insuficientes. Active el servicio privilegiado en Configuración o ejecute Argus como administrador.",
+    "accessDenied@mac": "Permiso denegado. Los servicios del sistema requieren root y los incluidos en macOS están protegidos.",
     "notFound": "No se encontró el servicio.",
     "refused": "Argus no permite esta operación en el servicio.",
     "serviceOutdated": "Acceso denegado. La versión del servicio privilegiado no es compatible; actualice el servicio e inténtelo de nuevo.",
-    "accessDeniedPrivileged": "Windows ha rechazado la operación. Es posible que Windows o un programa de seguridad protejan este servicio."
+    "accessDeniedPrivileged": "Windows ha rechazado la operación. Es posible que Windows o un programa de seguridad protejan este servicio.",
+    "accessDeniedPrivileged@mac": "macOS ha rechazado esta acción. Es posible que el sistema proteja este servicio."
   }
 }

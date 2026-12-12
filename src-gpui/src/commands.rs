@@ -78,6 +78,12 @@ impl ShellPort for HostShellPort<'_> {
     }
 
     fn open_services_console(&self) -> Result<(), String> {
+        // macOS has no such console; what a user may turn off is here.
+        #[cfg(target_os = "macos")]
+        return crate::shell::open_url(
+            "x-apple.systempreferences:com.apple.LoginItems-Settings.extension",
+        );
+        #[cfg(not(target_os = "macos"))]
         std::process::Command::new("mmc.exe")
             .arg("services.msc")
             .spawn()

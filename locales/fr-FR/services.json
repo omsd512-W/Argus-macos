@@ -12,6 +12,7 @@
     "auto": "Automatique",
     "autoDelayed": "Automatique (début différé)",
     "manual": "Manuel",
+    "manual@mac": "À la demande",
     "disabled": "Désactivé",
     "boot": "Amorçage",
     "system": "Système",
@@ -27,7 +28,8 @@
     "start": "Démarrer le service",
     "stop": "Arrêter le service",
     "restart": "Redémarrer le service",
-    "openConsoleTitle": "Ouvrez la console des services Windows"
+    "openConsoleTitle": "Ouvrez la console des services Windows",
+    "openConsoleTitle@mac": "Ouvrir les réglages Ouverture et extensions"
   },
   "menu": {
     "startType": "Type de démarrage : {type}",
@@ -62,6 +64,7 @@
   "clearFilter": "Effacer les filtres",
   "summary": "{running} de {total} en cours d’exécution",
   "manageHint": "La gestion de la plupart des services nécessite le service privilégié ou des droits d’administrateur.",
+  "manageHint@mac": "Les services système ne peuvent être modifiés que si Argus s’exécute en tant que root. Vos propres services se gèrent directement.",
   "packaged": {
     "title": "Modifier le type de démarrage dans le registre ?",
     "body": "Windows a refusé de modifier le type de démarrage du service « {name} », installé par un package d’application. Argus peut enregistrer « {type} » dans la clé de registre du service.\n\nLa liste des services indique si un redémarrage de Windows est nécessaire. Une mise à jour de l’application peut rétablir le type de démarrage précédent.",
@@ -70,10 +73,12 @@
   },
   "error": {
     "accessDenied": "Droits insuffisants pour modifier le service « {name} ». Activez le service privilégié dans les paramètres ou exécutez Argus en tant qu’administrateur.",
+    "accessDenied@mac": "Vous n’êtes pas autorisé à modifier le service « {name} ». Les services système nécessitent root et ceux fournis avec macOS sont protégés.",
     "notFound": "Le service {name} est introuvable.",
     "refused": "Argus ne peut pas modifier le service {name}.",
     "serviceOutdated": "Impossible de modifier le service {name} : accès refusé. La version du service privilégié n’est pas compatible ; mettez le service à jour et réessayez.",
-    "accessDeniedPrivileged": "Windows a refusé la modification du service « {name} ». Ce service est peut-être protégé par Windows ou par un logiciel de sécurité."
+    "accessDeniedPrivileged": "Windows a refusé la modification du service « {name} ». Ce service est peut-être protégé par Windows ou par un logiciel de sécurité.",
+    "accessDeniedPrivileged@mac": "macOS a refusé la modification du service « {name} ». Le système le protège peut-être."
   },
   "failed": {
     "start": "Impossible de démarrer le service {name} : {error}",
@@ -83,9 +88,11 @@
   },
   "cause": {
     "accessDenied": "Droits insuffisants. Activez le service privilégié dans les paramètres ou exécutez Argus en tant qu’administrateur.",
+    "accessDenied@mac": "Autorisation refusée. Les services système nécessitent root et ceux fournis avec macOS sont protégés.",
     "notFound": "Le service est introuvable.",
     "refused": "Argus n’autorise pas cette opération sur le service.",
     "serviceOutdated": "Accès refusé. La version du service privilégié n’est pas compatible ; mettez le service à jour et réessayez.",
-    "accessDeniedPrivileged": "Windows a refusé l’opération. Ce service est peut-être protégé par Windows ou par un logiciel de sécurité."
+    "accessDeniedPrivileged": "Windows a refusé l’opération. Ce service est peut-être protégé par Windows ou par un logiciel de sécurité.",
+    "accessDeniedPrivileged@mac": "macOS a refusé cette action. Le système protège peut-être ce service."
   }
 }

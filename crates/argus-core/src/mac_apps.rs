@@ -1,0 +1,253 @@
+//! What macOS tells any program about the applications installed: which open
+//! at login, where one is, and who signed it.
+
+use std::{
+    ffi::{CString, OsString, c_char, c_int, c_void},
+    os::unix::ffi::{OsStrExt, OsStringExt},
+    path::{Path, PathBuf},
+};
+
+type CFTypeRef = *const c_void;
+
+#[link(name = "CoreFoundation", kind = "framework")]
+unsafe extern "C" {
+    fn CFRelease(value: CFTypeRef);
+    fn CFArrayGetCount(array: CFTypeRef) -> isize;
+    fn CFArrayGetValueAtIndex(array: CFTypeRef, index: isize) -> CFTypeRef;
+    fn CFDictionaryGetValue(dictionary: CFTypeRef, key: CFTypeRef) -> CFTypeRef;
+    fn CFStringCreateWithCString(
+        allocator: *const c_void,
+        text: *const c_char,
+        encoding: u32,
+    ) -> CFTypeRef;
+    fn CFStringGetCString(string: CFTypeRef, buffer: *mut c_char, size: isize, encoding: u32)
+    -> u8;
+    fn CFURLCreateFromFileSystemRepresentation(
+        allocator: *const c_void,
+        path: *const u8,
+        length: isize,
+        directory: u8,
+    ) -> CFTypeRef;
+    fn CFURLGetFileSystemRepresentation(
+        url: CFTypeRef,
+        resolve: u8,
+        buffer: *mut u8,
+        size: isize,
+    ) -> u8;
+}
+
+#[link(name = "CoreServices", kind = "framework")]
+unsafe extern "C" {
+    static kLSSharedFileListSessionLoginItems: CFTypeRef;
+
+    fn LSSharedFileListCreate(
+        allocator: *const c_void,
+        kind: CFTypeRef,
+        options: CFTypeRef,
+    ) -> CFTypeRef;
+    fn LSSharedFileListCopySnapshot(list: CFTypeRef, seed: *mut u32) -> CFTypeRef;
+    fn LSSharedFileListItemCopyDisplayName(item: CFTypeRef) -> CFTypeRef;
+    fn LSSharedFileListItemCopyResolvedURL(
+        item: CFTypeRef,
+        flags: u32,
+        error: *mut CFTypeRef,
+    ) -> CFTypeRef;
+    fn LSCopyApplicationURLsForBundleIdentifier(
+        identifier: CFTypeRef,
+        error: *mut CFTypeRef,
+    ) -> CFTypeRef;
+}
+
+#[link(name = "Security", kind = "framework")]
+unsafe extern "C" {
+    static kSecCodeInfoCertificates: CFTypeRef;
+
+    fn SecStaticCodeCreateWithPath(url: CFTypeRef, flags: u32, code: *mut CFTypeRef) -> c_int;
+    fn SecCodeCopySigningInformation(
+        code: CFTypeRef,
+        flags: u32,
+        information: *mut CFTypeRef,
+    ) -> c_int;
+    fn SecCertificateCopySubjectSummary(certificate: CFTypeRef) -> CFTypeRef;
+}
+
+const UTF8: u32 = 0x0800_0100;
+const PATH_MAX: usize = 1024;
+
+/// A retained object, released with its owner.
+struct Owned(CFTypeRef);
+
+impl Owned {
+    fn new(value: CFTypeRef) -> Option<Self> {
+        // Not `then_some`: it would make, and release, one of nothing.
+        (!value.is_null()).then(|| Self(value))
+    }
+
+    fn string(text: &str) -> Option<Self> {
+        let text = CString::new(text).ok()?;
+        Self::new(unsafe { CFStringCreateWithCString(std::ptr::null(), text.as_ptr(), UTF8) })
+    }
+
+    fn url(path: &Path) -> Option<Self> {
+        let bytes = path.as_os_str().as_bytes();
+        Self::new(unsafe {
+            CFURLCreateFromFileSystemRepresentation(
+                std::ptr::null(),
+                bytes.as_ptr(),
+                isize::try_from(bytes.len()).ok()?,
+                0,
+            )
+        })
+    }
+}
+
+impl Drop for Owned {
+    fn drop(&mut self) {
+        unsafe { CFRelease(self.0) };
+    }
+}
+
+fn text(string: CFTypeRef) -> Option<String> {
+    let mut buffer = [0u8; PATH_MAX];
+    let size = buffer.len() as isize;
+    let read = !string.is_null()
+        && unsafe { CFStringGetCString(string, buffer.as_mut_ptr().cast(), size, UTF8) } != 0;
+    let end = buffer.iter().position(|byte| *byte == 0)?;
+    (read && end > 0).then(|| String::from_utf8_lossy(&buffer[..end]).into_owned())
+}
+
+fn path(url: CFTypeRef) -> Option<PathBuf> {
+    let mut buffer = vec![0u8; PATH_MAX];
+    let size = buffer.len() as isize;
+    if url.is_null()
+        || unsafe { CFURLGetFileSystemRepresentation(url, 1, buffer.as_mut_ptr(), size) } == 0
+    {
+        return None;
+    }
+    buffer.truncate(buffer.iter().position(|byte| *byte == 0)?);
+    Some(PathBuf::from(OsString::from_vec(buffer)))
+}
+
+fn entries(array: &Owned) -> impl Iterator<Item = CFTypeRef> {
+    (0..unsafe { CFArrayGetCount(array.0) })
+        .map(|index| unsafe { CFArrayGetValueAtIndex(array.0, index) })
+        .filter(|entry| !entry.is_null())
+}
+
+/// What opens when this user logs in, as System Settings lists it: each
+/// application's name and place. The interface is deprecated without a
+/// successor that tells of other programs' items.
+pub(crate) fn login_items() -> Vec<(String, PathBuf)> {
+    // Neither asks the user nor mounts a volume to find an item.
+    const QUIETLY: u32 = 1 | 2;
+    let read = || {
+        let list = Owned::new(unsafe {
+            LSSharedFileListCreate(
+                std::ptr::null(),
+                kLSSharedFileListSessionLoginItems,
+                std::ptr::null(),
+            )
+        })?;
+        let mut seed = 0;
+        let items = Owned::new(unsafe { LSSharedFileListCopySnapshot(list.0, &mut seed) })?;
+        let found = entries(&items)
+            .filter_map(|item| {
+                let url = Owned::new(unsafe {
+                    LSSharedFileListItemCopyResolvedURL(item, QUIETLY, std::ptr::null_mut())
+                })?;
+                let file = path(url.0)?;
+                let name = Owned::new(unsafe { LSSharedFileListItemCopyDisplayName(item) })
+                    .and_then(|name| text(name.0))
+                    .or_else(|| Some(file.file_stem()?.to_string_lossy().into_owned()))?;
+                Some((name, file))
+            })
+            .collect();
+        Some(found)
+    };
+    read().unwrap_or_default()
+}
+
+/// Where the application with this bundle identifier is.
+pub(crate) fn application(identifier: &str) -> Option<PathBuf> {
+    let identifier = Owned::string(identifier)?;
+    let found = Owned::new(unsafe {
+        LSCopyApplicationURLsForBundleIdentifier(identifier.0, std::ptr::null_mut())
+    })?;
+    entries(&found).find_map(path)
+}
+
+/// Who signed a program or an application, by its certificate. The signature
+/// itself is not verified here, so this is who it names, no proof.
+pub(crate) fn signer(file: &Path) -> Option<String> {
+    const SIGNING_INFORMATION: u32 = 1 << 1;
+    let url = Owned::url(file)?;
+    let mut code = std::ptr::null();
+    if unsafe { SecStaticCodeCreateWithPath(url.0, 0, &mut code) } != 0 {
+        return None;
+    }
+    let code = Owned::new(code)?;
+    let mut information = std::ptr::null();
+    if unsafe { SecCodeCopySigningInformation(code.0, SIGNING_INFORMATION, &mut information) } != 0
+    {
+        return None;
+    }
+    let information = Owned::new(information)?;
+    let certificates = unsafe { CFDictionaryGetValue(information.0, kSecCodeInfoCertificates) };
+    if certificates.is_null() || unsafe { CFArrayGetCount(certificates) } == 0 {
+        return None;
+    }
+    let own = unsafe { CFArrayGetValueAtIndex(certificates, 0) };
+    let summary = Owned::new(unsafe { SecCertificateCopySubjectSummary(own) })?;
+    organization(&text(summary.0)?)
+}
+
+/// `Developer ID Application: Example Ltd (ABCDE12345)` names Example Ltd.
+fn organization(certificate: &str) -> Option<String> {
+    let (_, name) = certificate.split_once(": ")?;
+    let name = match name.rsplit_once(" (") {
+        Some((name, team)) if team.ends_with(')') => name,
+        _ => name,
+    };
+    (!name.is_empty()).then(|| name.to_owned())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn nothing_is_not_released() {
+        assert!(Owned::new(std::ptr::null()).is_none());
+    }
+
+    #[test]
+    fn a_certificate_names_its_organization() {
+        for (certificate, name) in [
+            (
+                "Developer ID Application: Example (Asia) Ltd (ABCDE12345)",
+                Some("Example (Asia) Ltd"),
+            ),
+            (
+                "Apple Development: someone@example.com (X)",
+                Some("someone@example.com"),
+            ),
+            // Apple's own, and the App Store's on the developer's behalf.
+            ("macOS Software Signing", None),
+            ("Apple Mac OS Application Signing", None),
+        ] {
+            assert_eq!(organization(certificate).as_deref(), name, "{certificate}");
+        }
+    }
+
+    #[test]
+    fn this_machines_programs_are_found_and_named() {
+        assert_eq!(signer(Path::new("/nowhere")), None);
+        let finder = application("com.apple.finder").unwrap();
+        assert!(finder.ends_with("Finder.app"), "{}", finder.display());
+        assert_eq!(application("com.example.argus.none"), None);
+        // Whatever there is, it reads without asking for permission.
+        for (name, file) in login_items() {
+            assert!(!name.is_empty() && file.is_absolute());
+        }
+    }
+}

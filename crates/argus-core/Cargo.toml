@@ -19,3 +19,6 @@ serde_json = "1.0.154"
 [target.'cfg(windows)'.dependencies]
 png = "0.18.1"
 windows = { workspace = true }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+plist = { version = "1", default-features = false }

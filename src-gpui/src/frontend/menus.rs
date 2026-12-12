@@ -1567,14 +1567,21 @@ impl Desktop {
                 )
                 .icon("TrashIcon")
                 .danger();
-                let delete = if item.location == "package" {
+                // The system keeps the list of what opens at login.
+                let delete = if matches!(item.location, "package" | "loginItem") {
                     delete
                         .disabled(true)
                         .detail(label("startup.delete.disableOnly"))
                 } else {
                     delete
                 };
-                vec![
+                let toggle = if item.blocked == Some("systemSettings") {
+                    MenuItem::new(
+                        label("services.control.openConsoleTitle"),
+                        FrontendAction::Invoke(crate::app_command::UiCommand::OpenServicesConsole),
+                    )
+                    .icon("ExternalIcon")
+                } else {
                     MenuItem::new(
                         label(if item.enabled {
                             "common.disable"
@@ -1587,7 +1594,10 @@ impl Desktop {
                             enabled: !item.enabled,
                         }),
                     )
-                    .disabled(item.blocked.is_some()),
+                    .disabled(item.blocked.is_some())
+                };
+                vec![
+                    toggle,
                     MenuItem::separator(),
                     MenuItem::new(
                         label("common.openFileLocation"),
@@ -2091,12 +2101,40 @@ impl Desktop {
                 .disabled(!service.can_stop || pending),
             MenuItem::separator(),
         ];
-        for (start_key, start_type) in [
+        // When one of launchd's jobs starts is up to its definition; it can
+        // only be turned off, and on again.
+        if cfg!(target_os = "macos") {
+            let off = current == "disabled";
+            for (text, start_type, checked) in [
+                ("common.enable", StartType::Auto, !off),
+                ("common.disable", StartType::Disabled, off),
+            ] {
+                items.push(
+                    MenuItem::new(
+                        label(text),
+                        FrontendAction::Invoke(
+                            crate::app_command::UiCommand::SetServiceStartType {
+                                name: name.to_owned(),
+                                start_type,
+                                display: (!display.is_empty()).then(|| display.to_owned()),
+                                registry_start_type_allowed: false,
+                            },
+                        ),
+                    )
+                    .checked(checked),
+                );
+            }
+        }
+        let start_types = [
             ("auto", StartType::Auto),
             ("autoDelayed", StartType::AutoDelayed),
             ("manual", StartType::Manual),
             ("disabled", StartType::Disabled),
-        ] {
+        ];
+        for (start_key, start_type) in start_types
+            .into_iter()
+            .filter(|_| !cfg!(target_os = "macos"))
+        {
             items.push(
                 MenuItem::new(
                     // `type` is a keyword, so the placeholder is passed by name.
@@ -2141,24 +2179,30 @@ impl Desktop {
             )
             .icon("CopyIcon"),
             MenuItem::separator(),
-            // Asks first. Argus's own service goes with its uninstall.
-            MenuItem::new(
-                label("common.delete"),
-                FrontendAction::Dialog(
-                    "deleteService".into(),
-                    json!({
-                        "name": name,
-                        "title": display,
-                        "path": command,
-                        "state": state,
-                    }),
-                ),
-            )
-            .icon("TrashIcon")
-            .danger()
-            .disabled(argus_service::is_own_service(name)),
-            MenuItem::separator(),
         ]);
+        // launchd deletes none: the file that defines a job is what there is
+        // to delete, and the startup page lists those.
+        if !cfg!(target_os = "macos") {
+            items.extend([
+                // Asks first. Argus's own service goes with its uninstall.
+                MenuItem::new(
+                    label("common.delete"),
+                    FrontendAction::Dialog(
+                        "deleteService".into(),
+                        json!({
+                            "name": name,
+                            "title": display,
+                            "path": command,
+                            "state": state,
+                        }),
+                    ),
+                )
+                .icon("TrashIcon")
+                .danger()
+                .disabled(argus_service::is_own_service(name)),
+                MenuItem::separator(),
+            ]);
+        }
         items
     }
     fn connection_menu(&self, row: &Row) -> Vec<MenuItem> {

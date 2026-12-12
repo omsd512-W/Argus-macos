@@ -9,7 +9,11 @@
     "userTask": "Geplante Aufgabe (aktueller Benutzer)",
     "commonTask": "Geplante Aufgabe (alle Benutzer)",
     "systemTask": "Geplante Aufgabe (SYSTEM)",
-    "otherTask": "Geplante Aufgabe (anderer Benutzer)"
+    "otherTask": "Geplante Aufgabe (anderer Benutzer)",
+    "loginItem": "Öffnet bei der Anmeldung",
+    "userAgent": "Launch-Agent (aktueller Benutzer)",
+    "commonAgent": "Launch-Agent (alle Benutzer)",
+    "daemon": "Launch-Daemon (alle Benutzer)"
   },
   "menu": {
     "copyCommand": "Befehl kopieren"
@@ -18,15 +22,18 @@
     "title": "Autostart-App {name} löschen?",
     "registry": "„{entry}“ wird aus {location} entfernt. Dies kann nicht rückgängig gemacht werden; das Programm selbst bleibt erhalten.",
     "file": "„{entry}“ in {location} wird in den Papierkorb verschoben; das Programm selbst bleibt erhalten.",
+    "file@mac": "„{entry}“ in {location} wird in den Papierkorb gelegt; das Programm selbst bleibt erhalten.",
     "program": "„{entry}“ in {location} wird in den Papierkorb verschoben. Diese Datei ist das Programm oder Skript, das beim Start ausgeführt wird.",
     "task": "Die geplante Aufgabe „{entry}“ wird aus der Aufgabenplanung entfernt. Dies kann nicht rückgängig gemacht werden; das Programm selbst bleibt erhalten.",
     "done": "Autostart-App {name} wurde gelöscht.",
     "error": {
       "accessDenied": "Zugriff verweigert: Autostart-App {name} konnte nicht gelöscht werden. Elemente für alle Benutzer erfordern, dass Argus als Administrator ausgeführt wird; andere Elemente sind möglicherweise durch Datei- oder Registry-Berechtigungen geschützt.",
+      "accessDenied@mac": "Keine Berechtigung zum Löschen des Autostart-Eintrags {name}. Einträge für alle Benutzer erfordern root.",
       "taskAccessDenied": "Zugriff verweigert: Geplante Aufgabe {name} konnte nicht gelöscht werden. Führen Sie Argus als Administrator aus und versuchen Sie es erneut.",
       "taskAccessDeniedElevated": "Zugriff verweigert: Geplante Aufgabe {name} konnte auch mit Argus als Administrator nicht gelöscht werden.",
       "notFound": "Autostarteintrag {name} wurde nicht gefunden.",
       "refused": "Autostart-App {name} kann nicht gelöscht werden. Starttasks von App-Paketen können nur deaktiviert werden.",
+      "refused@mac": "Der Autostart-Eintrag {name} kann nicht gelöscht werden. Er gehört zu einer App; deaktivieren Sie ihn dort oder in den Systemeinstellungen.",
       "generic": "Autostart-App {name} konnte nicht gelöscht werden: {error}"
     },
     "disableOnly": "Nur deaktivierbar"
@@ -48,6 +55,7 @@
     "disable": "{name} deaktivieren",
     "error": {
       "accessDenied": "Zugriff verweigert: Autostarteintrag {name} konnte nicht geändert werden. Einträge und geplante Aufgaben für alle Benutzer, andere Konten oder SYSTEM erfordern das Ausführen von Argus als Administrator.",
+      "accessDenied@mac": "Keine Berechtigung zum Ändern des Autostart-Eintrags {name}. Launch-Daemons erfordern root.",
       "taskAccessDenied": "Zugriff verweigert: Geplante Aufgabe {name} konnte nicht geändert werden. Führen Sie Argus als Administrator aus und versuchen Sie es erneut.",
       "taskAccessDeniedElevated": "Zugriff verweigert: Geplante Aufgabe {name} konnte auch mit Argus als Administrator nicht geändert werden.",
       "notFound": "Autostarteintrag {name} wurde nicht gefunden.",
@@ -56,18 +64,23 @@
   },
   "blocked": {
     "managed": "Diese App erlaubt keine manuellen Änderungen an dieser Startaufgabe.",
-    "unavailable": "Der Status dieses Autostarteintrags konnte vorübergehend nicht gelesen werden. Es wurden keine Änderungen vorgenommen."
+    "unavailable": "Der Status dieses Autostarteintrags konnte vorübergehend nicht gelesen werden. Es wurden keine Änderungen vorgenommen.",
+    "systemSettings": "Ändern Sie dies unter Systemeinstellungen → Allgemein → Anmeldeobjekte & Erweiterungen."
   },
   "stateUnavailable": "Nicht verfügbar",
   "loading": "Autostart-Apps werden gelesen…",
   "noMatch": "Keine passenden Autostart-Apps",
   "summary": "{enabled} von {total} aktiviert",
   "note": "Deaktivierte Einträge lassen sich wieder aktivieren. Änderungen an Autostarteinträgen für alle Benutzer erfordern Administratorrechte.",
+  "note@mac": "Änderungen wirken ab der nächsten Anmeldung oder dem nächsten Neustart. Bei der Anmeldung geöffnete Apps werden unter Systemeinstellungen → Allgemein → Anmeldeobjekte & Erweiterungen verwaltet.",
   "locationFilter": {
     "all": "Alle",
     "registry": "Registry",
     "folder": "Startordner",
     "package": "App-Paket",
-    "task": "Geplante Aufgabe"
+    "task": "Geplante Aufgabe",
+    "loginItem": "Anmeldeobjekte",
+    "agent": "Launch-Agents",
+    "daemon": "Launch-Daemons"
   }
 }

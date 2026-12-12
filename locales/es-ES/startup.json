@@ -9,7 +9,11 @@
     "userTask": "Tarea programada (usuario actual)",
     "commonTask": "Tarea programada (todos los usuarios)",
     "systemTask": "Tarea programada (SYSTEM)",
-    "otherTask": "Tarea programada (otro usuario)"
+    "otherTask": "Tarea programada (otro usuario)",
+    "loginItem": "Se abre al iniciar sesión",
+    "userAgent": "Agente de inicio (usuario actual)",
+    "commonAgent": "Agente de inicio (todos los usuarios)",
+    "daemon": "Daemon de inicio (todos los usuarios)"
   },
   "menu": {
     "copyCommand": "Copiar comando"
@@ -18,15 +22,18 @@
     "title": "¿Eliminar la aplicación de inicio {name}?",
     "registry": "Se quitará «{entry}» de {location}. Esta acción no se puede deshacer; el programa se conserva.",
     "file": "«{entry}» de {location} se moverá a la Papelera de reciclaje; el programa se conserva.",
+    "file@mac": "«{entry}» de {location} se moverá a la papelera; el programa se conserva.",
     "program": "«{entry}» de {location} se moverá a la Papelera de reciclaje. Este archivo es el programa o script que se ejecuta al iniciar.",
     "task": "Se quitará la tarea programada «{entry}» del Programador de tareas. Esta acción no se puede deshacer; el programa se conserva.",
     "done": "Se eliminó la aplicación de inicio {name}.",
     "error": {
       "accessDenied": "Acceso denegado: no se pudo eliminar la aplicación de inicio {name}. Los elementos para todos los usuarios requieren ejecutar Argus como administrador; los demás pueden estar protegidos por permisos de archivo o del registro.",
+      "accessDenied@mac": "No tienes permiso para eliminar el elemento de inicio {name}. Los elementos de todos los usuarios requieren root.",
       "taskAccessDenied": "Acceso denegado: no se pudo eliminar la tarea programada {name}. Ejecute Argus como administrador e inténtelo de nuevo.",
       "taskAccessDeniedElevated": "Acceso denegado: no se pudo eliminar la tarea programada {name}, ni siquiera con Argus ejecutándose como administrador.",
       "notFound": "No se encontró el elemento de inicio {name}.",
       "refused": "No se puede eliminar la aplicación de inicio {name}. Las tareas de inicio de los paquetes de aplicación solo se pueden desactivar.",
+      "refused@mac": "No se puede eliminar el elemento de inicio {name}. Lo proporciona una app; desactívalo en ella o en Ajustes del Sistema.",
       "generic": "No se pudo eliminar la aplicación de inicio {name}: {error}"
     },
     "disableOnly": "Solo se puede desactivar"
@@ -48,6 +55,7 @@
     "disable": "Desactivar {name}",
     "error": {
       "accessDenied": "Acceso denegado: no se pudo cambiar el elemento de inicio {name}. Los elementos y tareas programadas de todos los usuarios, otras cuentas o SYSTEM requieren ejecutar Argus como administrador.",
+      "accessDenied@mac": "No tienes permiso para cambiar el elemento de inicio {name}. Los daemons de inicio requieren root.",
       "taskAccessDenied": "Acceso denegado: no se pudo cambiar la tarea programada {name}. Ejecute Argus como administrador e inténtelo de nuevo.",
       "taskAccessDeniedElevated": "Acceso denegado: no se pudo cambiar la tarea programada {name}, ni siquiera con Argus ejecutándose como administrador.",
       "notFound": "No se encontró el elemento de inicio {name}.",
@@ -56,18 +64,23 @@
   },
   "blocked": {
     "managed": "Esta aplicación no permite cambios manuales en esta tarea de inicio.",
-    "unavailable": "No se pudo leer el estado de esta tarea de inicio. No se realizaron cambios."
+    "unavailable": "No se pudo leer el estado de esta tarea de inicio. No se realizaron cambios.",
+    "systemSettings": "Cámbialo en Ajustes del Sistema → General → Ítems de inicio y extensiones."
   },
   "stateUnavailable": "No disponible",
   "loading": "Leyendo aplicaciones de inicio…",
   "noMatch": "No hay aplicaciones coincidentes",
   "summary": "Habilitados: {enabled} de {total}",
   "note": "Los elementos deshabilitados pueden volver a habilitarse. Cambiar los elementos de inicio de todos los usuarios requiere permisos de administrador.",
+  "note@mac": "Los cambios se aplican en el próximo inicio de sesión o reinicio. Las apps que se abren al iniciar sesión se gestionan en Ajustes del Sistema → General → Ítems de inicio y extensiones.",
   "locationFilter": {
     "all": "Todos",
     "registry": "Registro",
     "folder": "Carpeta de inicio",
     "package": "Paquete de aplicación",
-    "task": "Tarea programada"
+    "task": "Tarea programada",
+    "loginItem": "Ítems de inicio",
+    "agent": "Agentes de inicio",
+    "daemon": "Daemons de inicio"
   }
 }

@@ -39,6 +39,16 @@ const STARTUP_FILTERS: &[ColumnFilter] = &[ColumnFilter {
         ("task", "startup.locationFilter.task"),
     ],
 }];
+const MAC_STARTUP_FILTERS: &[ColumnFilter] = &[ColumnFilter {
+    column: "location",
+    preference: "startup.locationFilter",
+    choices: &[
+        ("all", "startup.locationFilter.all"),
+        ("loginItem", "startup.locationFilter.loginItem"),
+        ("agent", "startup.locationFilter.agent"),
+        ("daemon", "startup.locationFilter.daemon"),
+    ],
+}];
 /// Protocols as the table names them: "tcp6" is TCP over IPv6.
 const CONNECTION_FILTERS: &[ColumnFilter] = &[
     ColumnFilter {
@@ -66,6 +76,7 @@ const CONNECTION_FILTERS: &[ColumnFilter] = &[
 pub(in crate::frontend) fn column_filters(page: Page) -> &'static [ColumnFilter] {
     match page {
         Page::Services => SERVICE_FILTERS,
+        Page::Startup if cfg!(target_os = "macos") => MAC_STARTUP_FILTERS,
         Page::Startup => STARTUP_FILTERS,
         Page::Network => CONNECTION_FILTERS,
         _ => &[],

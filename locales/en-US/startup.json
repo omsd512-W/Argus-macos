@@ -9,7 +9,11 @@
     "userTask": "Scheduled task (current user)",
     "commonTask": "Scheduled task (all users)",
     "systemTask": "Scheduled task (SYSTEM)",
-    "otherTask": "Scheduled task (other user)"
+    "otherTask": "Scheduled task (other user)",
+    "loginItem": "Opens at login",
+    "userAgent": "Launch agent (current user)",
+    "commonAgent": "Launch agent (all users)",
+    "daemon": "Launch daemon (all users)"
   },
   "menu": {
     "copyCommand": "Copy command"
@@ -18,15 +22,18 @@
     "title": "Delete startup app {name}?",
     "registry": "“{entry}” will be removed from {location}. This cannot be undone; the program itself is kept.",
     "file": "“{entry}” in {location} will be moved to the Recycle Bin; the program itself is kept.",
+    "file@mac": "“{entry}” in {location} will be moved to the Trash; the program itself stays.",
     "program": "“{entry}” in {location} will be moved to the Recycle Bin. This file is the program or script that runs at startup.",
     "task": "Scheduled task “{entry}” will be removed from Task Scheduler. This cannot be undone; the program itself is kept.",
     "done": "Deleted startup app {name}.",
     "error": {
       "accessDenied": "Access denied: startup app {name} could not be deleted. Items for all users need Argus running as administrator; other items may be protected by file or registry permissions.",
+      "accessDenied@mac": "You don’t have permission to delete the startup item {name}. Items for all users need root.",
       "taskAccessDenied": "Access denied: scheduled task {name} could not be deleted. Run Argus as administrator and try again.",
       "taskAccessDeniedElevated": "Access denied: scheduled task {name} could not be deleted, even with Argus running as administrator.",
       "notFound": "Startup item {name} was not found.",
       "refused": "Startup app {name} cannot be deleted. Startup tasks of app packages can only be disabled.",
+      "refused@mac": "The startup item {name} can’t be deleted. It comes with an app; turn it off in that app or in System Settings.",
       "generic": "Could not delete startup app {name}: {error}"
     },
     "disableOnly": "Can only be disabled"
@@ -48,6 +55,7 @@
     "disable": "Disable {name}",
     "error": {
       "accessDenied": "Access denied: startup item {name} could not be changed. Items and scheduled tasks for all users, other accounts or SYSTEM require running Argus as administrator.",
+      "accessDenied@mac": "You don’t have permission to change the startup item {name}. Launch daemons need root.",
       "taskAccessDenied": "Access denied: scheduled task {name} could not be changed. Run Argus as administrator and try again.",
       "taskAccessDeniedElevated": "Access denied: scheduled task {name} could not be changed, even with Argus running as administrator.",
       "notFound": "Startup item {name} was not found.",
@@ -56,18 +64,23 @@
   },
   "blocked": {
     "managed": "This app does not allow manual changes to this startup task.",
-    "unavailable": "The state of this startup task could not be read. No changes were made."
+    "unavailable": "The state of this startup task could not be read. No changes were made.",
+    "systemSettings": "Change this in System Settings → General → Login Items & Extensions."
   },
   "stateUnavailable": "Unavailable",
   "loading": "Reading startup apps…",
   "noMatch": "No matching startup apps",
   "summary": "{enabled} of {total} enabled",
   "note": "Disabled items can be enabled again. Changing an all-users startup item requires administrator rights.",
+  "note@mac": "Changes take effect at the next login or restart. Apps that open at login are managed in System Settings → General → Login Items & Extensions.",
   "locationFilter": {
     "all": "All",
     "registry": "Registry",
     "folder": "Startup folder",
     "package": "App package",
-    "task": "Scheduled task"
+    "task": "Scheduled task",
+    "loginItem": "Login items",
+    "agent": "Launch agents",
+    "daemon": "Launch daemons"
   }
 }

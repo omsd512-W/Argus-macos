@@ -1,7 +1,10 @@
 //! Programs that start at logon or boot: Run keys, Startup folders, packaged
 //! startup tasks and non-system scheduled tasks. Each source retains its own
-//! identity and Windows enabled/disabled state.
+//! identity and Windows enabled/disabled state. On macOS, login items and
+//! launchd's jobs (`launchd`).
 
+#[cfg(target_os = "macos")]
+mod launchd;
 #[cfg(windows)]
 mod packaged;
 #[cfg(windows)]
@@ -20,12 +23,14 @@ pub struct StartupItem {
     pub command: String,
     /// Executable the command runs, when it could be resolved.
     pub path: Option<String>,
-    /// Run key, Startup folder or `package`.
+    /// Run key, Startup folder or `package`; on macOS `loginItem`, `userAgent`,
+    /// `commonAgent` or `daemon`.
     pub location: &'static str,
     /// Applies to all users (needs administrator rights to change).
     pub machine: bool,
     pub enabled: bool,
-    /// `managed` or `unavailable`; None when the switch can be changed.
+    /// `managed`, `unavailable` or `systemSettings`; None when the switch can be
+    /// changed.
     pub blocked: Option<&'static str>,
     /// False when the target executable no longer exists.
     pub exists: bool,
@@ -674,6 +679,8 @@ mod native {
     }
 }
 
+#[cfg(target_os = "macos")]
+pub use launchd::{delete, list, set_enabled};
 #[cfg(windows)]
 use native::{Key, exe_from_command, expand};
 #[cfg(windows)]

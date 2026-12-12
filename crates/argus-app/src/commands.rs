@@ -25,7 +25,7 @@ use argus_core::history::{self, HistoryUsage};
 use argus_core::i18n::Locale;
 use argus_core::rules::ProcessRule;
 use argus_core::services::{ServiceAction, ServiceCatalog, ServiceInfo, StartType};
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "macos"))]
 use argus_core::startup;
 use argus_core::startup::StartupItem;
 use argus_core::{ProcessBirthMs, os_message, tr};
@@ -1446,9 +1446,9 @@ pub fn open_log_dir(shell: &dyn ShellPort, app_log_dir: &Path) -> Result<(), Str
 // ---- Services, Startup, Connections, File locks ---------------------------------
 
 pub fn list_services(services: &ServiceCatalog) -> Result<Vec<ServiceInfo>, AppActionError> {
-    #[cfg(windows)]
+    #[cfg(any(windows, target_os = "macos"))]
     let raw = services.list();
-    #[cfg(not(windows))]
+    #[cfg(not(any(windows, target_os = "macos")))]
     let raw = {
         let _ = services;
         unsupported()
@@ -1481,11 +1481,11 @@ pub fn control_service(
             Some(())
         },
         || {
-            #[cfg(windows)]
+            #[cfg(any(windows, target_os = "macos"))]
             {
                 services.control(&name, action)
             }
-            #[cfg(not(windows))]
+            #[cfg(not(any(windows, target_os = "macos")))]
             {
                 let _ = (services, &name, action);
                 unsupported()
@@ -1516,11 +1516,11 @@ pub fn set_service_start_type(
             Some(())
         },
         || {
-            #[cfg(windows)]
+            #[cfg(any(windows, target_os = "macos"))]
             {
                 services.set_start_type(&name, start_type)
             }
-            #[cfg(not(windows))]
+            #[cfg(not(any(windows, target_os = "macos")))]
             {
                 let _ = (services, &name, start_type);
                 unsupported()
@@ -1615,11 +1615,11 @@ pub fn open_services_console(shell: &dyn ShellPort) -> Result<(), String> {
 }
 
 pub fn list_startup(meta: &argus_core::MetaStore) -> Vec<StartupItem> {
-    #[cfg(windows)]
+    #[cfg(any(windows, target_os = "macos"))]
     {
         startup::list(meta)
     }
-    #[cfg(not(windows))]
+    #[cfg(not(any(windows, target_os = "macos")))]
     {
         let _ = meta;
         Vec::new()
@@ -1627,9 +1627,9 @@ pub fn list_startup(meta: &argus_core::MetaStore) -> Vec<StartupItem> {
 }
 
 pub fn set_startup_enabled(id: String, enabled: bool) -> Result<(), AppActionError> {
-    #[cfg(windows)]
+    #[cfg(any(windows, target_os = "macos"))]
     let raw = startup::set_enabled(&id, enabled);
-    #[cfg(not(windows))]
+    #[cfg(not(any(windows, target_os = "macos")))]
     let raw = {
         let _ = (id, enabled);
         unsupported()
@@ -1646,9 +1646,9 @@ pub fn set_startup_enabled(id: String, enabled: bool) -> Result<(), AppActionErr
 }
 
 pub fn delete_startup_item(id: String) -> Result<(), AppActionError> {
-    #[cfg(windows)]
+    #[cfg(any(windows, target_os = "macos"))]
     let raw = startup::delete(&id);
-    #[cfg(not(windows))]
+    #[cfg(not(any(windows, target_os = "macos")))]
     let raw = {
         let _ = id;
         unsupported()

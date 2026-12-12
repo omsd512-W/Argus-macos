@@ -9,7 +9,11 @@
     "userTask": "Tâche planifiée (utilisateur actuel)",
     "commonTask": "Tâche planifiée (tous les utilisateurs)",
     "systemTask": "Tâche planifiée (SYSTEM)",
-    "otherTask": "Tâche planifiée (autre utilisateur)"
+    "otherTask": "Tâche planifiée (autre utilisateur)",
+    "loginItem": "S’ouvre à la connexion",
+    "userAgent": "Agent de lancement (utilisateur actuel)",
+    "commonAgent": "Agent de lancement (tous les utilisateurs)",
+    "daemon": "Démon de lancement (tous les utilisateurs)"
   },
   "menu": {
     "copyCommand": "Copier la commande"
@@ -18,15 +22,18 @@
     "title": "Supprimer l’application de démarrage {name} ?",
     "registry": "« {entry} » sera supprimé de {location}. Cette action est irréversible ; le programme lui-même est conservé.",
     "file": "« {entry} » dans {location} sera placé dans la Corbeille ; le programme lui-même est conservé.",
+    "file@mac": "« {entry} » ({location}) sera placé dans la corbeille ; le programme est conservé.",
     "program": "« {entry} » dans {location} sera placé dans la Corbeille. Ce fichier est le programme ou le script exécuté au démarrage.",
     "task": "La tâche planifiée « {entry} » sera supprimée du Planificateur de tâches. Cette action est irréversible ; le programme lui-même est conservé.",
     "done": "L’application de démarrage {name} a été supprimée.",
     "error": {
       "accessDenied": "Accès refusé : impossible de supprimer l’application de démarrage {name}. Les éléments destinés à tous les utilisateurs nécessitent d’exécuter Argus en tant qu’administrateur ; les autres peuvent être protégés par des autorisations de fichier ou de registre.",
+      "accessDenied@mac": "Vous n’êtes pas autorisé à supprimer l’élément de démarrage {name}. Les éléments de tous les utilisateurs nécessitent root.",
       "taskAccessDenied": "Accès refusé : impossible de supprimer la tâche planifiée {name}. Exécutez Argus en tant qu’administrateur et réessayez.",
       "taskAccessDeniedElevated": "Accès refusé : impossible de supprimer la tâche planifiée {name}, même avec Argus exécuté en tant qu’administrateur.",
       "notFound": "L’élément de démarrage {name} est introuvable.",
       "refused": "L’application de démarrage {name} ne peut pas être supprimée. Les tâches de démarrage des packages d’application peuvent seulement être désactivées.",
+      "refused@mac": "Impossible de supprimer l’élément de démarrage {name}. Il est fourni par une app ; désactivez-le dans celle-ci ou dans Réglages Système.",
       "generic": "Impossible de supprimer l’application de démarrage {name} : {error}"
     },
     "disableOnly": "Désactivation uniquement"
@@ -48,6 +55,7 @@
     "disable": "Désactiver {name}",
     "error": {
       "accessDenied": "Accès refusé : impossible de modifier l’élément de démarrage {name}. Les éléments et tâches planifiées pour tous les utilisateurs, d’autres comptes ou SYSTEM nécessitent d’exécuter Argus en tant qu’administrateur.",
+      "accessDenied@mac": "Vous n’êtes pas autorisé à modifier l’élément de démarrage {name}. Les démons de lancement nécessitent root.",
       "taskAccessDenied": "Accès refusé : impossible de modifier la tâche planifiée {name}. Exécutez Argus en tant qu’administrateur et réessayez.",
       "taskAccessDeniedElevated": "Accès refusé : impossible de modifier la tâche planifiée {name}, même avec Argus exécuté en tant qu’administrateur.",
       "notFound": "L’élément de démarrage {name} est introuvable.",
@@ -56,18 +64,23 @@
   },
   "blocked": {
     "managed": "Cette application n’autorise pas les modifications manuelles de cette tâche de démarrage.",
-    "unavailable": "L’état de cette tâche de démarrage n’a pas pu être lu. Aucune modification n’a été apportée."
+    "unavailable": "L’état de cette tâche de démarrage n’a pas pu être lu. Aucune modification n’a été apportée.",
+    "systemSettings": "Modifiez cet élément dans Réglages Système → Général → Ouverture et extensions."
   },
   "stateUnavailable": "Indisponible",
   "loading": "Lecture des applications de démarrage…",
   "noMatch": "Aucune application correspondante",
   "summary": "Activés : {enabled} sur {total}",
   "note": "Les éléments désactivés peuvent être réactivés. Modifier un élément de démarrage pour tous les utilisateurs nécessite des droits d’administrateur.",
+  "note@mac": "Les modifications prennent effet à la prochaine connexion ou au prochain redémarrage. Les apps ouvertes à la connexion se gèrent dans Réglages Système → Général → Ouverture et extensions.",
   "locationFilter": {
     "all": "Tous",
     "registry": "Registre",
     "folder": "Dossier de démarrage",
     "package": "Package d’application",
-    "task": "Tâche planifiée"
+    "task": "Tâche planifiée",
+    "loginItem": "Éléments d’ouverture",
+    "agent": "Agents de lancement",
+    "daemon": "Démons de lancement"
   }
 }

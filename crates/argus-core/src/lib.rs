@@ -35,6 +35,12 @@ pub mod leaks;
 #[cfg(target_os = "macos")]
 pub mod mac;
 #[cfg(target_os = "macos")]
+mod mac_apps;
+#[cfg(target_os = "macos")]
+mod mac_background_items;
+#[cfg(target_os = "macos")]
+mod mac_launchd;
+#[cfg(target_os = "macos")]
 mod mac_locale;
 #[cfg(target_os = "macos")]
 pub mod mac_proc;

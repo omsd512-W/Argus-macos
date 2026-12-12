@@ -327,7 +327,10 @@ impl Desktop {
                     tr!("startup.delete.title", name = name),
                     // A shortcut leaves its program in place; any other file in
                     // the Startup folder is the program or script itself.
-                    if location.ends_with("Folder") && entry.to_lowercase().ends_with(".lnk") {
+                    // So does the definition of one of launchd's jobs.
+                    if location.ends_with("Folder") && entry.to_lowercase().ends_with(".lnk")
+                        || matches!(location, "userAgent" | "commonAgent" | "daemon")
+                    {
                         tr!("startup.delete.file", location = place, entry = entry)
                     } else if location.ends_with("Folder") {
                         tr!("startup.delete.program", location = place, entry = entry)

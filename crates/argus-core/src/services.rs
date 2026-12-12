@@ -1,4 +1,5 @@
-//! Windows services through the Service Control Manager.
+//! Windows services through the Service Control Manager; on macOS, launchd's
+//! jobs (`launchd`).
 //!
 //! Status for every service is one `EnumServicesStatusExW` call. Static
 //! configuration (start type, binary path, description) costs three RPCs per
@@ -785,17 +786,21 @@ mod native {
 
 #[cfg(windows)]
 pub use native::{ServiceCatalog, remains, sweep_caches};
-#[cfg(not(windows))]
+#[cfg(target_os = "macos")]
+mod launchd;
+#[cfg(target_os = "macos")]
+pub use launchd::{ServiceCatalog, sweep_caches};
+#[cfg(not(any(windows, target_os = "macos")))]
 #[derive(Default)]
 pub struct ServiceCatalog;
-#[cfg(not(windows))]
+#[cfg(not(any(windows, target_os = "macos")))]
 impl ServiceCatalog {
     pub fn new() -> Self {
         Self
     }
     pub fn invalidate(&self, _name: &str) {}
 }
-#[cfg(not(windows))]
+#[cfg(not(any(windows, target_os = "macos")))]
 pub fn sweep_caches() {}
 #[cfg(all(test, windows))]
 use native::{

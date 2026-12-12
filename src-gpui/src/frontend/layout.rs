@@ -1382,7 +1382,10 @@ impl Desktop {
             items.push(MenuItem::separator());
             items.extend(self.history_more_items());
         }
-        if self.nav.page == Page::Services {
+        // On macOS it is the settings of what starts at login instead.
+        if self.nav.page == Page::Services
+            || (cfg!(target_os = "macos") && self.nav.page == Page::Startup)
+        {
             items.push(
                 MenuItem::new(
                     label("services.control.openConsoleTitle"),

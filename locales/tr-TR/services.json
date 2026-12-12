@@ -12,6 +12,7 @@
     "auto": "Otomatik",
     "autoDelayed": "Otomatik (Gecikmeli Başlatma)",
     "manual": "El ile",
+    "manual@mac": "İstendiğinde",
     "disabled": "Devre dışı",
     "boot": "Önyükleme",
     "system": "Sistem",
@@ -27,7 +28,8 @@
     "start": "Hizmeti başlat",
     "stop": "Hizmeti durdur",
     "restart": "Hizmeti yeniden başlat",
-    "openConsoleTitle": "Windows Hizmetler konsolunu aç"
+    "openConsoleTitle": "Windows Hizmetler konsolunu aç",
+    "openConsoleTitle@mac": "Giriş Öğeleri ve Genişletmeler ayarlarını aç"
   },
   "menu": {
     "startType": "Başlangıç türü: {type}",
@@ -62,6 +64,7 @@
   "clearFilter": "Filtreleri temizle",
   "summary": "{total} hizmetten {running} tanesi çalışıyor",
   "manageHint": "Çoğu hizmeti yönetmek için ayrıcalıklı hizmet veya yönetici hakları gerekir.",
+  "manageHint@mac": "Sistem hizmetleri yalnızca Argus root olarak çalışırken değiştirilebilir. Kendi hizmetlerinizi doğrudan yönetebilirsiniz.",
   "packaged": {
     "title": "Başlangıç türü kayıt defterinde değiştirilsin mi?",
     "body": "Windows, paketlenmiş “{name}” hizmetinin başlangıç türü değişikliğini reddetti. Argus, “{type}” değerini hizmetin kayıt defteri anahtarına kaydedebilir.\n\nHizmetler listesi, Windows'un yeniden başlatılması gerektiğinde bunu gösterir. Bir uygulama güncellemesi önceki başlangıç türünü geri yükleyebilir.",
@@ -70,10 +73,12 @@
   },
   "error": {
     "accessDenied": "“{name}” hizmeti için izin reddedildi. Ayarlar'dan ayrıcalıklı hizmeti etkinleştirin ya da Argus'u yönetici olarak çalıştırın.",
+    "accessDenied@mac": "“{name}” hizmetini değiştirme izniniz yok. Sistem hizmetleri root gerektirir; macOS ile gelenler sistem tarafından korunur.",
     "notFound": "{name} hizmeti bulunamadı.",
     "refused": "Argus, {name} hizmetini değiştiremez.",
     "serviceOutdated": "{name} hizmeti değiştirilemedi: erişim reddedildi. Ayrıcalıklı hizmet sürümü uyumsuz; hizmeti güncelleyip tekrar deneyin.",
-    "accessDeniedPrivileged": "Windows, “{name}” hizmetindeki değişikliği reddetti. Bu hizmet Windows veya güvenlik yazılımı tarafından korunuyor olabilir."
+    "accessDeniedPrivileged": "Windows, “{name}” hizmetindeki değişikliği reddetti. Bu hizmet Windows veya güvenlik yazılımı tarafından korunuyor olabilir.",
+    "accessDeniedPrivileged@mac": "macOS, “{name}” hizmetindeki değişikliği reddetti. Hizmet sistem tarafından korunuyor olabilir."
   },
   "failed": {
     "start": "{name} hizmeti başlatılamadı: {error}",
@@ -83,9 +88,11 @@
   },
   "cause": {
     "accessDenied": "İzin reddedildi. Ayarlar'dan ayrıcalıklı hizmeti etkinleştirin ya da Argus'u yönetici olarak çalıştırın.",
+    "accessDenied@mac": "İzin yok. Sistem hizmetleri root gerektirir; macOS ile gelenler sistem tarafından korunur.",
     "notFound": "Hizmet bulunamadı.",
     "refused": "Argus, hizmet üzerinde bu işleme izin vermiyor.",
     "serviceOutdated": "Erişim reddedildi. Ayrıcalıklı hizmet sürümü uyumsuz; hizmeti güncelleyip tekrar deneyin.",
-    "accessDeniedPrivileged": "Windows işlemi reddetti. Bu hizmet Windows veya güvenlik yazılımı tarafından korunuyor olabilir."
+    "accessDeniedPrivileged": "Windows işlemi reddetti. Bu hizmet Windows veya güvenlik yazılımı tarafından korunuyor olabilir.",
+    "accessDeniedPrivileged@mac": "macOS bu işlemi reddetti. Hizmet sistem tarafından korunuyor olabilir."
   }
 }

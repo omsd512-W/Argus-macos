@@ -12,6 +12,7 @@
     "auto": "自动",
     "autoDelayed": "自动（延迟启动）",
     "manual": "手动",
+    "manual@mac": "按需",
     "disabled": "禁用",
     "boot": "引导",
     "system": "系统",
@@ -27,7 +28,8 @@
     "start": "启动服务",
     "stop": "停止服务",
     "restart": "重新启动服务",
-    "openConsoleTitle": "打开 Windows 服务管理器"
+    "openConsoleTitle": "打开 Windows 服务管理器",
+    "openConsoleTitle@mac": "打开“登录项与扩展”设置"
   },
   "menu": {
     "startType": "启动类型：{type}",
@@ -62,6 +64,7 @@
   "clearFilter": "清除筛选",
   "summary": "正在运行 {running} / 共 {total} 个服务",
   "manageHint": "管理多数服务需要特权服务或管理员权限。",
+  "manageHint@mac": "系统服务只有以 root 身份运行时才能更改；当前用户的服务可直接管理。",
   "packaged": {
     "title": "通过注册表更改启动类型？",
     "body": "Windows 拒绝了对应用包服务“{name}”启动类型的更改。可将“{type}”写入该服务的注册表项。\n\n如果需要重新启动 Windows 才能生效，服务列表会标注。更新应用后，启动类型可能恢复为原值。",
@@ -70,10 +73,12 @@
   },
   "error": {
     "accessDenied": "没有权限更改服务“{name}”。可在设置中启用特权服务，或以管理员身份运行 Argus。",
+    "accessDenied@mac": "没有权限更改服务“{name}”。系统服务需要 root 权限，macOS 自带的服务受系统保护。",
     "notFound": "未找到服务 {name}。",
     "refused": "Argus 无法更改服务 {name}。",
     "serviceOutdated": "无法更改服务 {name}：访问被拒绝。特权服务版本不兼容，请更新服务后重试。",
-    "accessDeniedPrivileged": "Windows 拒绝了对服务“{name}”的更改。该服务可能受系统或安全软件保护。"
+    "accessDeniedPrivileged": "Windows 拒绝了对服务“{name}”的更改。该服务可能受系统或安全软件保护。",
+    "accessDeniedPrivileged@mac": "macOS 拒绝了对服务“{name}”的更改。该服务可能受系统保护。"
   },
   "failed": {
     "start": "无法启动服务 {name}：{error}",
@@ -83,9 +88,11 @@
   },
   "cause": {
     "accessDenied": "没有权限。可在设置中启用特权服务，或以管理员身份运行 Argus。",
+    "accessDenied@mac": "没有权限。系统服务需要 root 权限，macOS 自带的服务受系统保护。",
     "notFound": "未找到该服务。",
     "refused": "Argus 不允许对该服务执行此操作。",
     "serviceOutdated": "访问被拒绝。特权服务版本不兼容，请更新服务后重试。",
-    "accessDeniedPrivileged": "Windows 拒绝了此操作。该服务可能受系统或安全软件保护。"
+    "accessDeniedPrivileged": "Windows 拒绝了此操作。该服务可能受系统或安全软件保护。",
+    "accessDeniedPrivileged@mac": "macOS 拒绝了此操作。该服务可能受系统保护。"
   }
 }

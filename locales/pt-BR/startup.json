@@ -9,7 +9,11 @@
     "userTask": "Tarefa agendada (usuário atual)",
     "commonTask": "Tarefa agendada (todos os usuários)",
     "systemTask": "Tarefa agendada (SYSTEM)",
-    "otherTask": "Tarefa agendada (outro usuário)"
+    "otherTask": "Tarefa agendada (outro usuário)",
+    "loginItem": "Abre ao iniciar sessão",
+    "userAgent": "Agente de inicialização (usuário atual)",
+    "commonAgent": "Agente de inicialização (todos os usuários)",
+    "daemon": "Daemon de inicialização (todos os usuários)"
   },
   "menu": {
     "copyCommand": "Copiar comando"
@@ -18,15 +22,18 @@
     "title": "Excluir item de inicialização {name}?",
     "registry": "“{entry}” será removido de {location}. Esta ação não pode ser desfeita; o programa em si será mantido.",
     "file": "“{entry}” em {location} será movido para a Lixeira; o programa em si será mantido.",
+    "file@mac": "“{entry}” em {location} será movido para o Lixo; o programa em si é mantido.",
     "program": "“{entry}” em {location} será movido para a Lixeira. Este arquivo é o programa ou script executado na inicialização.",
     "task": "A tarefa agendada “{entry}” será removida do Agendador de Tarefas. Esta ação não pode ser desfeita; o programa em si será mantido.",
     "done": "Item de inicialização {name} excluído.",
     "error": {
       "accessDenied": "Acesso negado: não foi possível excluir o item de inicialização {name}. Itens para todos os usuários exigem executar o Argus como administrador; outros itens podem estar protegidos por permissões de arquivo ou do Registro.",
+      "accessDenied@mac": "Você não tem permissão para excluir o item de inicialização {name}. Itens de todos os usuários exigem root.",
       "taskAccessDenied": "Acesso negado: não foi possível excluir a tarefa agendada {name}. Execute o Argus como administrador e tente novamente.",
       "taskAccessDeniedElevated": "Acesso negado: não foi possível excluir a tarefa agendada {name}, mesmo com o Argus em execução como administrador.",
       "notFound": "Item de inicialização {name} não encontrado.",
       "refused": "Não é possível excluir o item de inicialização {name}. Tarefas de inicialização de pacotes de aplicativos só podem ser desativadas.",
+      "refused@mac": "Não é possível excluir o item de inicialização {name}. Ele é fornecido por um app; desative-o no app ou nos Ajustes do Sistema.",
       "generic": "Não foi possível excluir o item de inicialização {name}: {error}"
     },
     "disableOnly": "Somente desativável"
@@ -48,6 +55,7 @@
     "disable": "Desativar {name}",
     "error": {
       "accessDenied": "Acesso negado: não foi possível alterar o item de inicialização {name}. Itens e tarefas agendadas para todos os usuários, outras contas ou SYSTEM exigem executar o Argus como administrador.",
+      "accessDenied@mac": "Você não tem permissão para alterar o item de inicialização {name}. Daemons de inicialização exigem root.",
       "taskAccessDenied": "Acesso negado: não foi possível alterar a tarefa agendada {name}. Execute o Argus como administrador e tente novamente.",
       "taskAccessDeniedElevated": "Acesso negado: não foi possível alterar a tarefa agendada {name}, mesmo com o Argus em execução como administrador.",
       "notFound": "Item de inicialização {name} não encontrado.",
@@ -56,18 +64,23 @@
   },
   "blocked": {
     "managed": "Este aplicativo não permite alterações manuais nesta tarefa de inicialização.",
-    "unavailable": "Não foi possível ler o estado desta tarefa de inicialização. Nenhuma alteração foi feita."
+    "unavailable": "Não foi possível ler o estado desta tarefa de inicialização. Nenhuma alteração foi feita.",
+    "systemSettings": "Altere isto em Ajustes do Sistema → Geral → Itens de Início e Extensões."
   },
   "stateUnavailable": "Indisponível",
   "loading": "Lendo itens de inicialização…",
   "noMatch": "Nenhum item de inicialização correspondente",
   "summary": "{enabled} de {total} ativados",
   "note": "Itens desativados podem ser reativados. Alterar itens de inicialização para todos os usuários requer privilégios de administrador.",
+  "note@mac": "As alterações valem a partir do próximo início de sessão ou reinício. Os apps que abrem ao iniciar sessão são gerenciados em Ajustes do Sistema → Geral → Itens de Início e Extensões.",
   "locationFilter": {
     "all": "Todos",
     "registry": "Registro",
     "folder": "Pasta de inicialização",
     "package": "Pacote de aplicativo",
-    "task": "Tarefa agendada"
+    "task": "Tarefa agendada",
+    "loginItem": "Itens de início",
+    "agent": "Agentes de inicialização",
+    "daemon": "Daemons de inicialização"
   }
 }

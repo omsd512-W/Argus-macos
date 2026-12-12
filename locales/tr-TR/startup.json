@@ -9,7 +9,11 @@
     "userTask": "Zamanlanmış görev (geçerli kullanıcı)",
     "commonTask": "Zamanlanmış görev (tüm kullanıcılar)",
     "systemTask": "Zamanlanmış görev (SYSTEM)",
-    "otherTask": "Zamanlanmış görev (diğer kullanıcı)"
+    "otherTask": "Zamanlanmış görev (diğer kullanıcı)",
+    "loginItem": "Girişte açılır",
+    "userAgent": "Başlatma aracısı (geçerli kullanıcı)",
+    "commonAgent": "Başlatma aracısı (tüm kullanıcılar)",
+    "daemon": "Başlatma arka plan programı (tüm kullanıcılar)"
   },
   "menu": {
     "copyCommand": "Komutu kopyala"
@@ -18,15 +22,18 @@
     "title": "{name} başlangıç uygulaması silinsin mi?",
     "registry": "“{entry}”, {location} konumundan kaldırılacak. Bu işlem geri alınamaz; programın kendisi korunur.",
     "file": "{location} içindeki “{entry}” Geri Dönüşüm Kutusu'na taşınacak; programın kendisi korunur.",
+    "file@mac": "{location} içindeki “{entry}” Çöp Sepeti’ne taşınacak; programın kendisi kalır.",
     "program": "{location} içindeki “{entry}” Geri Dönüşüm Kutusu'na taşınacak. Bu dosya, başlangıçta çalışan programın veya betiğin kendisidir.",
     "task": "“{entry}” zamanlanmış görevi Görev Zamanlayıcı'dan kaldırılacak. Bu işlem geri alınamaz; programın kendisi korunur.",
     "done": "{name} başlangıç uygulaması silindi.",
     "error": {
       "accessDenied": "Erişim reddedildi: {name} başlangıç uygulaması silinemedi. Tüm kullanıcılara ait öğeler için Argus'un yönetici olarak çalışması gerekir; diğer öğeler dosya veya kayıt defteri izinleriyle korunuyor olabilir.",
+      "accessDenied@mac": "{name} başlangıç öğesini silme izniniz yok. Tüm kullanıcılara ait öğeler root gerektirir.",
       "taskAccessDenied": "Erişim reddedildi: {name} zamanlanmış görevi silinemedi. Argus'u yönetici olarak çalıştırıp yeniden deneyin.",
       "taskAccessDeniedElevated": "Erişim reddedildi: {name} zamanlanmış görevi, Argus yönetici olarak çalışırken de silinemedi.",
       "notFound": "{name} başlangıç öğesi bulunamadı.",
       "refused": "{name} başlangıç uygulaması silinemez. Uygulama paketlerinin başlangıç görevleri yalnızca devre dışı bırakılabilir.",
+      "refused@mac": "{name} başlangıç öğesi silinemez. Bir uygulamayla birlikte gelir; uygulamada veya Sistem Ayarları’nda kapatın.",
       "generic": "{name} başlangıç uygulaması silinemedi: {error}"
     },
     "disableOnly": "Yalnızca devre dışı bırakılabilir"
@@ -48,6 +55,7 @@
     "disable": "{name} öğesini devre dışı bırak",
     "error": {
       "accessDenied": "Erişim reddedildi: {name} başlangıç öğesi değiştirilemedi. Tüm kullanıcılara, diğer hesaplara veya SYSTEM'e ait öğeler ve zamanlanmış görevler için Argus'un yönetici olarak çalıştırılması gerekir.",
+      "accessDenied@mac": "{name} başlangıç öğesini değiştirme izniniz yok. Başlatma arka plan programları root gerektirir.",
       "taskAccessDenied": "Erişim reddedildi: {name} zamanlanmış görevi değiştirilemedi. Argus'u yönetici olarak çalıştırıp yeniden deneyin.",
       "taskAccessDeniedElevated": "Erişim reddedildi: {name} zamanlanmış görevi, Argus yönetici olarak çalışırken de değiştirilemedi.",
       "notFound": "{name} başlangıç öğesi bulunamadı.",
@@ -56,18 +64,23 @@
   },
   "blocked": {
     "managed": "Bu uygulama, bu başlangıç görevinde elle değişiklik yapılmasına izin vermiyor.",
-    "unavailable": "Bu başlangıç görevinin durumu okunamadı. Hiçbir değişiklik yapılmadı."
+    "unavailable": "Bu başlangıç görevinin durumu okunamadı. Hiçbir değişiklik yapılmadı.",
+    "systemSettings": "Bunu Sistem Ayarları → Genel → Giriş Öğeleri ve Genişletmeler bölümünde değiştirin."
   },
   "stateUnavailable": "Kullanılamıyor",
   "loading": "Başlangıç uygulamaları okunuyor…",
   "noMatch": "Eşleşen başlangıç uygulaması yok",
   "summary": "{total} öğeden {enabled} tanesi etkin",
   "note": "Devre dışı bırakılan öğeler yeniden etkinleştirilebilir. Tüm kullanıcılara ait bir başlangıç öğesini değiştirmek için yönetici hakları gerekir.",
+  "note@mac": "Değişiklikler bir sonraki girişte veya yeniden başlatmada geçerli olur. Girişte açılan uygulamalar Sistem Ayarları → Genel → Giriş Öğeleri ve Genişletmeler bölümünde yönetilir.",
   "locationFilter": {
     "all": "Tümü",
     "registry": "Kayıt defteri",
     "folder": "Başlangıç klasörü",
     "package": "Uygulama paketi",
-    "task": "Zamanlanmış görev"
+    "task": "Zamanlanmış görev",
+    "loginItem": "Giriş öğeleri",
+    "agent": "Başlatma aracıları",
+    "daemon": "Başlatma arka plan programları"
   }
 }
