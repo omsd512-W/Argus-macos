@@ -30,6 +30,7 @@
   "cpu": {
     "coreType": "Core type",
     "coreKind": {
+      "s": "S-cores",
       "p": "P-cores",
       "e": "E-cores",
       "lp": "LP E-cores"
@@ -40,6 +41,7 @@
     },
     "filter": {
       "all": "All cores",
+      "s": "S-cores only",
       "p": "P-cores only",
       "e": "E-cores only",
       "lp": "LP E-cores only"
@@ -47,6 +49,7 @@
     "filterAll": "All",
     "filterTitle": {
       "all": "Show all logical processors",
+      "s": "Show super cores (S-cores) only",
       "p": "Show performance cores (P-cores) only",
       "e": "Show efficient cores (E-cores) only",
       "lp": "Show low-power efficient cores (LP E-cores) only"
@@ -74,6 +77,7 @@
     "kernelTime": "Kernel time",
     "showKernelTime": "Show kernel time",
     "coreTip": "Logical processor {index}, physical core {core}",
+    "coreTipS": "Logical processor {index}, physical core {core} (S-core)",
     "coreTipP": "Logical processor {index}, physical core {core} (P-core)",
     "coreTipE": "Logical processor {index}, physical core {core} (E-core)",
     "coreTipLp": "Logical processor {index}, physical core {core} (LP E-core)",
@@ -90,6 +94,7 @@
     },
     "utilization": "Utilization",
     "speed": "Speed",
+    "sCoreSpeed": "S-core speed",
     "pCoreSpeed": "P-core speed",
     "eCoreSpeed": "E-core speed",
     "lpCoreSpeed": "LP E-core speed",
@@ -102,6 +107,9 @@
     "baseSpeed": "Base speed",
     "sockets": "Sockets",
     "cores": "Cores",
+    "coresSuper": "{cores} ({fastest}S + {performance}P)",
+    "coresSuperE": "{cores} ({fastest}S + {efficiency}E)",
+    "coresSuperAll": "{cores} ({fastest}S + {performance}P + {efficiency}E)",
     "coresHybrid": "{cores} ({performance}P + {efficiency}E)",
     "coresHybridLp": "{cores} ({performance}P + {efficiency}E + {lowPower}LPE)",
     "coresHybridLpOnly": "{cores} ({performance}P + {lowPower}LPE)",
@@ -255,6 +263,7 @@
     "limitNever": "Not recorded",
     "limitHistoryHint": "Events may predate this Argus session.",
     "columnCoreType": "Type",
+    "sCore": "S-core",
     "pCore": "P-core",
     "eCore": "E-core",
     "lpCore": "LP E-core",

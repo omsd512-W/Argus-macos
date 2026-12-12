@@ -34,6 +34,7 @@
   "cpu": {
     "coreType": "Тип ядра",
     "coreKind": {
+      "s": "S-ядра",
       "p": "P-ядра",
       "e": "E-ядра",
       "lp": "LP E-ядра"
@@ -44,6 +45,7 @@
     },
     "filter": {
       "all": "Все ядра",
+      "s": "Только S-ядра",
       "p": "Только P-ядра",
       "e": "Только E-ядра",
       "lp": "Только LP E-ядра"
@@ -51,6 +53,7 @@
     "filterAll": "Все",
     "filterTitle": {
       "all": "Показать все логические процессоры",
+      "s": "Показать только суперъядра (S-ядра)",
       "p": "Показать только производительные ядра (P-ядра)",
       "e": "Показать только энергоэффективные ядра (E-ядра)",
       "lp": "Показать только энергоэффективные ядра с низким энергопотреблением (LP E-ядра)"
@@ -78,6 +81,7 @@
     "kernelTime": "Время ядра",
     "showKernelTime": "Показывать время ядра",
     "coreTip": "Логический процессор {index}, физическое ядро {core}",
+    "coreTipS": "Логический процессор {index}, физическое ядро {core} (S-ядро)",
     "coreTipP": "Логический процессор {index}, физическое ядро {core} (P-ядро)",
     "coreTipE": "Логический процессор {index}, физическое ядро {core} (E-ядро)",
     "coreTipLp": "Логический процессор {index}, физическое ядро {core} (LP E-ядро)",
@@ -94,6 +98,7 @@
     },
     "utilization": "Загрузка",
     "speed": "Частота",
+    "sCoreSpeed": "Частота S-ядер",
     "pCoreSpeed": "Частота P-ядер",
     "eCoreSpeed": "Частота E-ядер",
     "lpCoreSpeed": "Частота LP E-ядер",
@@ -106,6 +111,9 @@
     "baseSpeed": "Базовая частота",
     "sockets": "Сокеты",
     "cores": "Ядра",
+    "coresSuper": "{cores} ({fastest}S + {performance}P)",
+    "coresSuperE": "{cores} ({fastest}S + {efficiency}E)",
+    "coresSuperAll": "{cores} ({fastest}S + {performance}P + {efficiency}E)",
     "coresHybrid": "{cores} ({performance}P + {efficiency}E)",
     "coresHybridLp": "{cores} ({performance}P + {efficiency}E + {lowPower}LPE)",
     "coresHybridLpOnly": "{cores} ({performance}P + {lowPower}LPE)",
@@ -263,6 +271,7 @@
     "limitNever": "Не записано",
     "limitHistoryHint": "События могли произойти до текущего запуска Argus.",
     "columnCoreType": "Тип",
+    "sCore": "S-ядро",
     "pCore": "P-ядро",
     "eCore": "E-ядро",
     "lpCore": "LP E-ядро",

@@ -19,6 +19,9 @@
       "two": "{count} ליבות",
       "other": "{count} ליבות"
     },
+    "superP": " ({fastest} ליבות S + {performance} ליבות P)",
+    "superE": " ({fastest} ליבות S + {efficiency} ליבות E)",
+    "superAll": " ({fastest} ליבות S + {performance} ליבות P + {efficiency} ליבות E)",
     "hybrid": " ({performance} ליבות P + {efficiency} ליבות E)",
     "hybridLp": " ({performance} ליבות P + {efficiency} ליבות E + {lowPower} ליבות LP E)",
     "hybridLpOnly": " ({performance} ליבות P + {lowPower} ליבות LP E)",

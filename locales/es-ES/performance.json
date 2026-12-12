@@ -32,6 +32,7 @@
   "cpu": {
     "coreType": "Tipo de núcleo",
     "coreKind": {
+      "s": "Núcleos S",
       "p": "Núcleos P",
       "e": "Núcleos E",
       "lp": "Núcleos LP E"
@@ -42,6 +43,7 @@
     },
     "filter": {
       "all": "Todos los núcleos",
+      "s": "Solo núcleos S",
       "p": "Solo núcleos P",
       "e": "Solo núcleos E",
       "lp": "Solo núcleos LP E"
@@ -49,6 +51,7 @@
     "filterAll": "Todos",
     "filterTitle": {
       "all": "Mostrar todos los procesadores lógicos",
+      "s": "Mostrar solo supernúcleos (S)",
       "p": "Mostrar solo núcleos de rendimiento (P)",
       "e": "Mostrar solo núcleos de eficiencia (E)",
       "lp": "Mostrar solo núcleos de eficiencia de bajo consumo (LP E)"
@@ -76,6 +79,7 @@
     "kernelTime": "Tiempo del núcleo",
     "showKernelTime": "Mostrar tiempo del núcleo",
     "coreTip": "Procesador lógico {index}, núcleo físico {core}",
+    "coreTipS": "Procesador lógico {index}, núcleo físico {core} (supernúcleo)",
     "coreTipP": "Procesador lógico {index}, núcleo físico {core} (rendimiento)",
     "coreTipE": "Procesador lógico {index}, núcleo físico {core} (eficiencia)",
     "coreTipLp": "Procesador lógico {index}, núcleo físico {core} (eficiencia de bajo consumo)",
@@ -92,6 +96,7 @@
     },
     "utilization": "Uso",
     "speed": "Velocidad",
+    "sCoreSpeed": "Frecuencia de núcleos S",
     "pCoreSpeed": "Frecuencia de núcleos P",
     "eCoreSpeed": "Frecuencia de núcleos E",
     "lpCoreSpeed": "Frecuencia de núcleos LP E",
@@ -104,6 +109,9 @@
     "baseSpeed": "Velocidad de base",
     "sockets": "Sockets",
     "cores": "Núcleos",
+    "coresSuper": "{cores} ({fastest}S + {performance}P)",
+    "coresSuperE": "{cores} ({fastest}S + {efficiency}E)",
+    "coresSuperAll": "{cores} ({fastest}S + {performance}P + {efficiency}E)",
     "coresHybrid": "{cores} ({performance}P + {efficiency}E)",
     "coresHybridLp": "{cores} ({performance}P + {efficiency}E + {lowPower}LPE)",
     "coresHybridLpOnly": "{cores} ({performance}P + {lowPower}LPE)",
@@ -259,6 +267,7 @@
     "limitNever": "Sin registro",
     "limitHistoryHint": "Los eventos pueden ser anteriores al inicio de Argus.",
     "columnCoreType": "Tipo",
+    "sCore": "Núcleo S",
     "pCore": "Núcleo P",
     "eCore": "Núcleo E",
     "lpCore": "Núcleo LP E",

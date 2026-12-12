@@ -20,6 +20,9 @@
       "many": "{count} ядер",
       "other": "{count} ядра"
     },
+    "superP": " ({fastest} S-ядер + {performance} P-ядер)",
+    "superE": " ({fastest} S-ядер + {efficiency} E-ядер)",
+    "superAll": " ({fastest} S-ядер + {performance} P-ядер + {efficiency} E-ядер)",
     "hybrid": " ({performance} продуктивних ядер + {efficiency} енергоефективних ядер)",
     "hybridLp": " ({performance} P-ядер + {efficiency} E-ядер + {lowPower} енергоощадних LP E-ядер)",
     "hybridLpOnly": " ({performance} P-ядер + {lowPower} енергоощадних LP E-ядер)",

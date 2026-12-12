@@ -28,6 +28,7 @@
   "cpu": {
     "coreType": "コアタイプ",
     "coreKind": {
+      "s": "S-コア",
       "p": "P-コア",
       "e": "E-コア",
       "lp": "LP E-コア"
@@ -38,6 +39,7 @@
     },
     "filter": {
       "all": "すべてのコア",
+      "s": "S-コアのみ",
       "p": "P-コアのみ",
       "e": "E-コアのみ",
       "lp": "LP E-コアのみ"
@@ -45,6 +47,7 @@
     "filterAll": "すべて",
     "filterTitle": {
       "all": "すべての論理プロセッサを表示",
+      "s": "スーパーコア（S コア）のみを表示",
       "p": "高性能コア（P コア）のみを表示",
       "e": "高効率コア（E コア）のみを表示",
       "lp": "低消費電力の高効率コア（LP E コア）のみを表示"
@@ -72,6 +75,7 @@
     "kernelTime": "カーネル時間",
     "showKernelTime": "カーネル時間を表示",
     "coreTip": "論理プロセッサ {index}、物理コア {core}",
+    "coreTipS": "論理プロセッサ {index}、物理コア {core}（S-core）",
     "coreTipP": "論理プロセッサ {index}、物理コア {core}（P-core）",
     "coreTipE": "論理プロセッサ {index}、物理コア {core}（E-core）",
     "coreTipLp": "論理プロセッサ {index}、物理コア {core}（LP E-core）",
@@ -88,6 +92,7 @@
     },
     "utilization": "使用率",
     "speed": "速度",
+    "sCoreSpeed": "S コアの速度",
     "pCoreSpeed": "P コアの速度",
     "eCoreSpeed": "E コアの速度",
     "lpCoreSpeed": "LP E コアの速度",
@@ -100,6 +105,9 @@
     "baseSpeed": "基本速度",
     "sockets": "ソケット",
     "cores": "コア",
+    "coresSuper": "{cores}（{fastest}S + {performance}P）",
+    "coresSuperE": "{cores}（{fastest}S + {efficiency}E）",
+    "coresSuperAll": "{cores}（{fastest}S + {performance}P + {efficiency}E）",
     "coresHybrid": "{cores}（{performance}P + {efficiency}E）",
     "coresHybridLp": "{cores}（{performance}P + {efficiency}E + {lowPower}LPE）",
     "coresHybridLpOnly": "{cores}（{performance}P + {lowPower}LPE）",
@@ -251,6 +259,7 @@
     "limitNever": "記録なし",
     "limitHistoryHint": "今回の Argus の起動前の記録も含まれる場合があります。",
     "columnCoreType": "種類",
+    "sCore": "S-コア",
     "pCore": "P-コア",
     "eCore": "E-コア",
     "lpCore": "LP E-コア",

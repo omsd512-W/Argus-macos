@@ -30,6 +30,7 @@
   "cpu": {
     "coreType": "Kerntyp",
     "coreKind": {
+      "s": "S-Kerne",
       "p": "P-Kerne",
       "e": "E-Kerne",
       "lp": "LP-E-Kerne"
@@ -40,6 +41,7 @@
     },
     "filter": {
       "all": "Alle Kerne",
+      "s": "Nur S-Kerne",
       "p": "Nur P-Kerne",
       "e": "Nur E-Kerne",
       "lp": "Nur LP-E-Kerne"
@@ -47,6 +49,7 @@
     "filterAll": "Alle",
     "filterTitle": {
       "all": "Alle logischen Prozessoren anzeigen",
+      "s": "Nur Super-Kerne (S-Kerne) anzeigen",
       "p": "Nur Leistungskerne (P-Kerne) anzeigen",
       "e": "Nur effiziente Kerne (E-Kerne) anzeigen",
       "lp": "Nur stromsparende effiziente Kerne (LP-E-Kerne) anzeigen"
@@ -74,6 +77,7 @@
     "kernelTime": "Kernelzeit",
     "showKernelTime": "Kernelzeit anzeigen",
     "coreTip": "Logischer Prozessor {index}, physischer Kern {core}",
+    "coreTipS": "Logischer Prozessor {index}, physischer Kern {core} (S-Kern)",
     "coreTipP": "Logischer Prozessor {index}, physischer Kern {core} (P-Kern)",
     "coreTipE": "Logischer Prozessor {index}, physischer Kern {core} (E-Kern)",
     "coreTipLp": "Logischer Prozessor {index}, physischer Kern {core} (LP-E-Kern)",
@@ -90,6 +94,7 @@
     },
     "utilization": "Auslastung",
     "speed": "Geschwindigkeit",
+    "sCoreSpeed": "S-Kern-Takt",
     "pCoreSpeed": "P-Kern-Takt",
     "eCoreSpeed": "E-Kern-Takt",
     "lpCoreSpeed": "LP-E-Kern-Takt",
@@ -102,6 +107,9 @@
     "baseSpeed": "Basistakt",
     "sockets": "Sockel",
     "cores": "Kerne",
+    "coresSuper": "{cores} ({fastest}S + {performance}P)",
+    "coresSuperE": "{cores} ({fastest}S + {efficiency}E)",
+    "coresSuperAll": "{cores} ({fastest}S + {performance}P + {efficiency}E)",
     "coresHybrid": "{cores} ({performance}P + {efficiency}E)",
     "coresHybridLp": "{cores} ({performance}P + {efficiency}E + {lowPower}LPE)",
     "coresHybridLpOnly": "{cores} ({performance}P + {lowPower}LPE)",
@@ -255,6 +263,7 @@
     "limitNever": "Nicht aufgezeichnet",
     "limitHistoryHint": "Die Ereignisse können vor diesem Start von Argus liegen.",
     "columnCoreType": "Typ",
+    "sCore": "S-Kern",
     "pCore": "P-Kern",
     "eCore": "E-Kern",
     "lpCore": "LP-E-Kern",

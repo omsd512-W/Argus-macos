@@ -18,6 +18,9 @@
       "one": "{count} Kern",
       "other": "{count} Kerne"
     },
+    "superP": " ({fastest} S-Kerne + {performance} P-Kerne)",
+    "superE": " ({fastest} S-Kerne + {efficiency} E-Kerne)",
+    "superAll": " ({fastest} S-Kerne + {performance} P-Kerne + {efficiency} E-Kerne)",
     "hybrid": " ({performance} P-Kerne + {efficiency} E-Kerne)",
     "hybridLp": " ({performance} P-Kerne + {efficiency} E-Kerne + {lowPower} LP-E-Kerne)",
     "hybridLpOnly": " ({performance} P-Kerne + {lowPower} LP-E-Kerne)",

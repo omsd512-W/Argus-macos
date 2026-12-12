@@ -24,6 +24,7 @@
   "cpu": {
     "coreType": "核心類型",
     "coreKind": {
+      "s": "超級核心",
       "p": "效能核心",
       "e": "效率核心",
       "lp": "低功耗效率核心"
@@ -34,6 +35,7 @@
     },
     "filter": {
       "all": "全部核心",
+      "s": "僅超級核心",
       "p": "僅效能核心",
       "e": "僅效率核心",
       "lp": "僅低功耗效率核心"
@@ -41,6 +43,7 @@
     "filterAll": "全部",
     "filterTitle": {
       "all": "顯示所有邏輯處理器",
+      "s": "只顯示超級核心（S 核心）",
       "p": "只顯示效能核心（P 核心）",
       "e": "只顯示效率核心（E 核心）",
       "lp": "只顯示低功耗效率核心（LP E 核心）"
@@ -68,6 +71,7 @@
     "kernelTime": "核心時間",
     "showKernelTime": "顯示核心時間",
     "coreTip": "邏輯處理器 {index}，實體核心 {core}",
+    "coreTipS": "邏輯處理器 {index}，實體核心 {core}（超級核心）",
     "coreTipP": "邏輯處理器 {index}，實體核心 {core}（效能核心）",
     "coreTipE": "邏輯處理器 {index}，實體核心 {core}（效率核心）",
     "coreTipLp": "邏輯處理器 {index}，實體核心 {core}（低功耗效率核心）",
@@ -84,6 +88,7 @@
     },
     "utilization": "使用率",
     "speed": "速度",
+    "sCoreSpeed": "超級核心時脈",
     "pCoreSpeed": "效能核心時脈",
     "eCoreSpeed": "效率核心時脈",
     "lpCoreSpeed": "低功耗效率核心時脈",
@@ -96,6 +101,9 @@
     "baseSpeed": "基準速度",
     "sockets": "插槽",
     "cores": "核心",
+    "coresSuper": "{cores}（{fastest} 超級核心 + {performance} 效能核心）",
+    "coresSuperE": "{cores}（{fastest} 超級核心 + {efficiency} 效率核心）",
+    "coresSuperAll": "{cores}（{fastest} 超級核心 + {performance} 效能核心 + {efficiency} 效率核心）",
     "coresHybrid": "{cores}（{performance} 效能核心 + {efficiency} 效率核心）",
     "coresHybridLp": "{cores}（{performance} 效能核心 + {efficiency} 效率核心 + {lowPower} 低功耗效率核心）",
     "coresHybridLpOnly": "{cores}（{performance} 效能核心 + {lowPower} 低功耗效率核心）",
@@ -243,6 +251,7 @@
     "limitNever": "無記錄",
     "limitHistoryHint": "記錄可能早於本次啟動 Argus。",
     "columnCoreType": "類型",
+    "sCore": "S 核心",
     "pCore": "P 核心",
     "eCore": "E 核心",
     "lpCore": "LP E 核心",

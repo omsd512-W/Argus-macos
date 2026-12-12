@@ -165,3 +165,58 @@ fn the_processes_together_use_what_the_machine_does() {
         system.cpu, system.cpu_kernel
     );
 }
+
+#[test]
+fn the_chips_sensors_are_in_range_and_its_parts_add_up() {
+    let mut collector = Collector::new(MetaStore::inactive());
+    std::thread::sleep(Duration::from_secs(1));
+    let snapshot = collector.sample();
+    let hardware = &snapshot.hardware;
+    let cpu = &hardware.cpu;
+    // A virtual machine has neither the sensors nor the clocks.
+    if !cpu.vendor.starts_with("Apple") || hardware.cpu_mhz.is_none() {
+        return;
+    }
+    assert_eq!(hardware.core_mhz.len(), cpu.logical as usize);
+    // Every core that worked has a clock.
+    for (index, usage) in snapshot.system.cores.iter().enumerate() {
+        let clock = hardware.core_mhz[index];
+        assert!(clock <= 6000, "processor {index} at {clock} MHz");
+        assert!(
+            usage.unwrap_or(0.) < 2. || clock >= 500,
+            "processor {index} at {clock} MHz with {usage:?} % load"
+        );
+    }
+    let sensors = hardware.cpu_sensors.as_ref().unwrap();
+    let celsius = sensors.package_celsius.unwrap();
+    assert!((15. ..110.).contains(&celsius), "{celsius} °C");
+    let power = &hardware.power;
+    if let (Some(package), Some(cores)) = (power.package, power.cores) {
+        assert!((0. ..500.).contains(&package), "{package} W");
+        assert!(cores < package, "cores {cores} W of {package} W");
+    }
+    let kinds = cpu.super_cores + cpu.performance_cores + cpu.efficiency_cores;
+    assert_eq!(kinds, cpu.cores);
+    println!(
+        "{} at {:?} MHz, {celsius:.1} °C, {:?} W; per core {:?}",
+        cpu.name, hardware.cpu_mhz, power.package, hardware.core_mhz
+    );
+}
+
+#[test]
+fn the_processes_gpu_shares_stay_within_the_adapters() {
+    let mut collector = Collector::new(MetaStore::inactive());
+    std::thread::sleep(Duration::from_secs(2));
+    let snapshot = collector.sample();
+    let shares: Vec<(&str, f32)> = snapshot
+        .processes
+        .iter()
+        .filter(|row| row.gpu > 0.)
+        .map(|row| (row.name.as_ref(), row.gpu))
+        .collect();
+    assert!(shares.iter().all(|(_, share)| *share <= 100.));
+    println!(
+        "adapter {:.0} %, processes {shares:?}",
+        snapshot.hardware.gpus.first().map_or(0., |gpu| gpu.util)
+    );
+}

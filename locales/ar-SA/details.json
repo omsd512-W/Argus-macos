@@ -22,6 +22,9 @@
       "many": "{count} نواة",
       "other": "{count} نواة"
     },
+    "superP": " ({fastest} أنوية S + {performance} أنوية P)",
+    "superE": " ({fastest} أنوية S + {efficiency} أنوية E)",
+    "superAll": " ({fastest} أنوية S + {performance} أنوية P + {efficiency} أنوية E)",
     "hybrid": " ({performance} أنوية P + {efficiency} أنوية E)",
     "hybridLp": " ({performance} أنوية P + {efficiency} أنوية E + {lowPower} أنوية LP E)",
     "hybridLpOnly": " ({performance} أنوية P + {lowPower} أنوية LP E)",

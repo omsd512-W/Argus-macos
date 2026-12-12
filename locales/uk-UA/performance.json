@@ -34,6 +34,7 @@
   "cpu": {
     "coreType": "Тип ядра",
     "coreKind": {
+      "s": "S-ядра",
       "p": "P-ядра",
       "e": "E-ядра",
       "lp": "LP E-ядра"
@@ -44,6 +45,7 @@
     },
     "filter": {
       "all": "Усі ядра",
+      "s": "Лише S-ядра",
       "p": "Лише P-ядра",
       "e": "Лише E-ядра",
       "lp": "Лише LP E-ядра"
@@ -51,6 +53,7 @@
     "filterAll": "Усі",
     "filterTitle": {
       "all": "Показати всі логічні процесори",
+      "s": "Показувати лише суперядра (S-ядра)",
       "p": "Показувати лише продуктивні ядра (P-ядра)",
       "e": "Показувати лише енергоефективні ядра (E-ядра)",
       "lp": "Показувати лише енергоощадні ядра з низьким споживанням (LP E-ядра)"
@@ -78,6 +81,7 @@
     "kernelTime": "Час роботи в ядрі",
     "showKernelTime": "Показувати час у режимі ядра",
     "coreTip": "Логічний процесор {index}, фізичне ядро {core}",
+    "coreTipS": "Логічний процесор {index}, фізичне ядро {core} (S-ядро)",
     "coreTipP": "Логічний процесор {index}, фізичне ядро {core} (P-ядро)",
     "coreTipE": "Логічний процесор {index}, фізичне ядро {core} (E-ядро)",
     "coreTipLp": "Логічний процесор {index}, фізичне ядро {core} (LP E-ядро)",
@@ -94,6 +98,7 @@
     },
     "utilization": "Використання",
     "speed": "Швидкість",
+    "sCoreSpeed": "Частота S-ядер",
     "pCoreSpeed": "Частота P-ядер",
     "eCoreSpeed": "Частота E-ядер",
     "lpCoreSpeed": "Частота LP E-ядер",
@@ -106,6 +111,9 @@
     "baseSpeed": "Базова частота",
     "sockets": "Сокети",
     "cores": "Ядра",
+    "coresSuper": "{cores} ({fastest}S + {performance}P)",
+    "coresSuperE": "{cores} ({fastest}S + {efficiency}E)",
+    "coresSuperAll": "{cores} ({fastest}S + {performance}P + {efficiency}E)",
     "coresHybrid": "{cores} ({performance}P + {efficiency}E)",
     "coresHybridLp": "{cores} ({performance}P + {efficiency}E + {lowPower}LPE)",
     "coresHybridLpOnly": "{cores} ({performance}P + {lowPower}LPE)",
@@ -263,6 +271,7 @@
     "limitNever": "Не записувалося",
     "limitHistoryHint": "Події можуть передувати поточному сеансу Argus.",
     "columnCoreType": "Тип",
+    "sCore": "S-ядро",
     "pCore": "P-ядро",
     "eCore": "E-ядро",
     "lpCore": "LP E-ядро",

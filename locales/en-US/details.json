@@ -18,6 +18,9 @@
       "one": "{count} core",
       "other": "{count} cores"
     },
+    "superP": " ({fastest} S-cores + {performance} P-cores)",
+    "superE": " ({fastest} S-cores + {efficiency} E-cores)",
+    "superAll": " ({fastest} S-cores + {performance} P-cores + {efficiency} E-cores)",
     "hybrid": " ({performance} P-cores + {efficiency} E-cores)",
     "hybridLp": " ({performance} P-cores + {efficiency} E-cores + {lowPower} LP E-cores)",
     "hybridLpOnly": " ({performance} P-cores + {lowPower} LP E-cores)",

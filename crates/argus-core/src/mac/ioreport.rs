@@ -1,15 +1,20 @@
-//! The power the chip's parts draw, from the energy counters of IOReport,
-//! the private library behind `powermetrics`, which any user may read.
+//! The power the chip's parts draw and the clocks they run at, from the
+//! counters of IOReport, the private library behind `powermetrics`, which any
+//! user may read.
 //!
-//! Counters come from three places. macOS 27 keeps its best ones in the
+//! Energies come from three places. macOS 27 keeps its best ones in the
 //! AppleCLPC driver (`clpc`); `Energy Model` is the one every version has,
 //! but there its counters may stand still; and the `PMP` histograms tell how
 //! long each processor cluster drew how much, which takes longer to read and
 //! is only asked without the first. An energy that did not change
 //! over an interval is no reading rather than zero watts, unless a counter
 //! of the same source moved.
+//!
+//! The clocks come from how long each core was in each of its states, with
+//! the tables of `cpu` telling what clock a state is.
 
 use std::{
+    collections::BTreeMap,
     ffi::{c_int, c_void},
     time::Instant,
 };
@@ -17,7 +22,7 @@ use std::{
 use super::{
     CFArrayGetCount, CFArrayGetValueAtIndex, CFArrayRef, CFDictionaryRef, CFMutableDictionaryRef,
     CFRelease, CFStringRef, CFTypeRef, IOObjectRelease, IORegistryEntryGetRegistryEntryID,
-    cf_string, clpc, dictionary, property_string, services, string, sysctl_string,
+    cf_string, clpc, cpu, dictionary, property_string, services, string, sysctl_string,
 };
 use crate::hardware::CpuPower;
 
@@ -82,6 +87,8 @@ const SINT64: c_int = 4;
 const CHANNELS: &str = "IOReportChannels";
 const CLPC: &str = "CLPC";
 const ENERGY_MODEL: &str = "Energy Model";
+const CORES: (&str, &str) = ("CPU Stats", "CPU Core Performance States");
+const GRAPHICS: (&str, &str) = ("GPU Stats", "GPU Performance States");
 
 /// A retained CoreFoundation object, released with its owner.
 struct Owned(CFTypeRef);
@@ -231,9 +238,11 @@ impl Channel {
 
     /// Whether this module reads it, the histograms only `without_clpc`.
     fn wanted(self, without_clpc: bool) -> bool {
-        match self.group().as_str() {
-            ENERGY_MODEL => Domain::of(&self.name()).is_some(),
-            group => without_clpc && is_cluster_power(group, &self.subgroup(), &self.name()),
+        let (group, subgroup) = (self.group(), self.subgroup());
+        match (group.as_str(), subgroup.as_str()) {
+            (ENERGY_MODEL, _) => Domain::of(&self.name()).is_some(),
+            CORES | GRAPHICS => true,
+            (group, subgroup) => without_clpc && is_cluster_power(group, subgroup, &self.name()),
         }
     }
 }
@@ -294,6 +303,37 @@ fn clpc_channel(driver: u64, report: u64, name: &str) -> Option<Owned> {
 #[derive(Debug, Clone, Default)]
 pub(super) struct Activity {
     pub(super) power: CpuPower,
+    /// By processor; those that did not run are left out.
+    pub(super) cores: Vec<(u32, cpu::Clock)>,
+    pub(super) graphics: Option<cpu::Clock>,
+}
+
+/// What the states of the residency channels mean on this chip.
+struct Clocks {
+    /// The steps of each core's channel, with the processor it is.
+    cores: BTreeMap<String, (u32, Vec<u32>)>,
+    graphics: Vec<u32>,
+}
+
+impl Clocks {
+    fn read(all: &Owned) -> Self {
+        let names: Vec<String> = channels(all)
+            .filter(|channel| channel.group() == CORES.0 && channel.subgroup() == CORES.1)
+            .map(Channel::name)
+            .collect();
+        let (places, tables) = (cpu::places(), cpu::Tables::read());
+        let cores = cpu::channel_processors(&names, &places)
+            .into_iter()
+            .filter_map(|(name, processor)| {
+                let steps = tables.cluster(*places.get(&processor)?)?.to_vec();
+                Some((name, (processor, steps)))
+            })
+            .collect();
+        Self {
+            cores,
+            graphics: tables.graphics().unwrap_or_default().to_vec(),
+        }
+    }
 }
 
 /// The counters above, with the last sample to compare the next one with.
@@ -301,6 +341,7 @@ pub(super) struct IoReport {
     subscription: Owned,
     channels: Owned,
     before: Option<(Owned, Instant)>,
+    clocks: Clocks,
 }
 
 impl IoReport {
@@ -335,9 +376,15 @@ impl IoReport {
             subscription,
             channels: Owned::new(subscribed).unwrap_or(asked),
             before: None,
+            clocks: Clocks::read(&all),
         };
         report.before = report.read();
         Some(report)
+    }
+
+    /// The fastest step of the graphics cores, MHz.
+    pub(super) fn graphics_max(&self) -> Option<u32> {
+        self.clocks.graphics.last().copied()
     }
 
     fn read(&self) -> Option<(Owned, Instant)> {
@@ -368,21 +415,31 @@ impl IoReport {
         let delta =
             Owned::new(unsafe { IOReportCreateSamplesDelta(before.0, now.0, std::ptr::null()) });
         match delta {
-            Some(delta) if seconds > 0. => activity(&delta, seconds, system_watts),
+            Some(delta) if seconds > 0. => activity(&delta, seconds, system_watts, &self.clocks),
             _ => Activity::default(),
         }
     }
 }
 
-fn activity(delta: &Owned, seconds: f64, system_watts: Option<f32>) -> Activity {
+fn activity(delta: &Owned, seconds: f64, system_watts: Option<f32>, clocks: &Clocks) -> Activity {
+    let mut cores = Vec::new();
+    let mut graphics = None;
     let (mut clpc, mut model) = (Meter::default(), Meter::default());
     let mut clusters: Vec<(String, Option<f32>)> = Vec::new();
     for channel in channels(delta) {
-        let (group, name) = (channel.group(), channel.name());
-        match group.as_str() {
-            CLPC => clpc.add(&name, channel.value(), &channel.unit()),
-            ENERGY_MODEL => model.add(&name, channel.value(), &channel.unit()),
-            _ if is_cluster_power(&group, &channel.subgroup(), &name) => {
+        let (group, subgroup, name) = (channel.group(), channel.subgroup(), channel.name());
+        match (group.as_str(), subgroup.as_str()) {
+            CORES => {
+                if let Some((processor, steps)) = clocks.cores.get(&name)
+                    && let Some(clock) = cpu::clock(&channel.residencies(), steps)
+                {
+                    cores.push((*processor, clock));
+                }
+            }
+            GRAPHICS => graphics = cpu::clock(&channel.residencies(), &clocks.graphics),
+            (CLPC, _) => clpc.add(&name, channel.value(), &channel.unit()),
+            (ENERGY_MODEL, _) => model.add(&name, channel.value(), &channel.unit()),
+            _ if is_cluster_power(&group, &subgroup, &name) => {
                 clusters.push((group, histogram_watts(&channel.residencies())));
             }
             _ => {}
@@ -399,6 +456,8 @@ fn activity(delta: &Owned, seconds: f64, system_watts: Option<f32>) -> Activity 
             graphics: clpc.graphics.or(model.graphics),
             memory: clpc.memory.or(model.memory),
         },
+        cores,
+        graphics,
     }
 }
 

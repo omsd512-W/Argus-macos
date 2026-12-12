@@ -19,6 +19,9 @@
       "many": "{count} cœurs",
       "other": "{count} cœurs"
     },
+    "superP": " ({fastest} cœurs S + {performance} cœurs P)",
+    "superE": " ({fastest} cœurs S + {efficiency} cœurs E)",
+    "superAll": " ({fastest} cœurs S + {performance} cœurs P + {efficiency} cœurs E)",
     "hybrid": " ({performance} cœurs P + {efficiency} cœurs E)",
     "hybridLp": " ({performance} cœurs P + {efficiency} cœurs E + {lowPower} cœurs LP E)",
     "hybridLpOnly": " ({performance} cœurs P + {lowPower} cœurs LP E)",

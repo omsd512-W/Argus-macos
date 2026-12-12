@@ -45,6 +45,8 @@ pub struct CpuInfo {
     pub(crate) hybrid: bool,
     pub sockets: u32,
     pub cores: u32,
+    /// Apple's fastest cores, above the performance ones where a chip has both.
+    pub super_cores: u32,
     /// Physical performance cores when more than one core type is present.
     pub performance_cores: u32,
     /// Physical efficiency cores, excluding the low-power ones, on hybrid CPUs.
@@ -78,6 +80,7 @@ struct CpuInfoWire {
     base_source: Option<String>,
     sockets: u32,
     cores: u32,
+    super_cores: u32,
     performance_cores: u32,
     efficiency_cores: u32,
     low_power_cores: u32,
@@ -111,6 +114,7 @@ impl<'de> serde::Deserialize<'de> for CpuInfo {
             hybrid: false,
             sockets: w.sockets,
             cores: w.cores,
+            super_cores: w.super_cores,
             performance_cores: w.performance_cores,
             efficiency_cores: w.efficiency_cores,
             low_power_cores: w.low_power_cores,
@@ -132,6 +136,8 @@ pub struct CpuThread {
     pub processor: u8,
     /// Physical core it belongs to (hyper-threads share one).
     pub core: u32,
+    /// One of Apple's super cores.
+    pub super_core: bool,
     /// An efficiency core of a hybrid CPU (Intel E-core or LP E-core).
     pub efficient: bool,
     /// A low-power efficiency core (Intel LP E-core); also `efficient`.

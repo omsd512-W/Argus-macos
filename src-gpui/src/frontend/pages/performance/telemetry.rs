@@ -855,7 +855,14 @@ impl Desktop {
     ) -> AnyElement {
         let p = self.nav.palette;
         let columns = columns_of(&CORE_COLUMNS, cores, &self.charts.sensor_layout);
-        let hybrid = cores.iter().any(|core| core.efficient);
+        let threads = self
+            .snapshot
+            .as_deref()
+            .map(|snap| snap.hardware.cpu.threads.as_slice())
+            .unwrap_or(&[]);
+        // Apple's super cores come with performance cores alone on some chips.
+        let hybrid = cores.iter().any(|core| core.efficient)
+            || threads.iter().any(|thread| thread.super_core);
         let limit_flags = cores.iter().any(|core| {
             !core.limits.is_empty() || self.charts.sensor_layout.has_core_field("limits")
         });
@@ -879,11 +886,6 @@ impl Desktop {
             header.push(self.head_cell(label("performance.cpu.thermalThrottle"), None));
         }
         let plain = |value: String| div().child(value).into_any_element();
-        let threads = self
-            .snapshot
-            .as_deref()
-            .map(|snap| snap.hardware.cpu.threads.as_slice())
-            .unwrap_or(&[]);
         let rows = cores
             .iter()
             .map(|core| {
@@ -893,19 +895,23 @@ impl Desktop {
                 ))];
                 if hybrid {
                     // The sensors name efficiency cores only; the topology
-                    // tells which of them are low-power ones.
-                    let low_power = threads.iter().any(|thread| {
-                        thread.low_power
-                            && thread.group == core.group
-                            && thread.processor == core.processor
+                    // tells which of them are low-power ones, and which of
+                    // the others are super cores.
+                    let thread = threads.iter().find(|thread| {
+                        thread.group == core.group && thread.processor == core.processor
                     });
-                    row.push(plain(label(if !core.efficient {
-                        "performance.cpu.pCore"
-                    } else if low_power {
-                        "performance.cpu.lpCore"
-                    } else {
-                        "performance.cpu.eCore"
-                    })));
+                    let low_power = thread.is_some_and(|thread| thread.low_power);
+                    row.push(plain(label(
+                        if thread.is_some_and(|thread| thread.super_core) {
+                            "performance.cpu.sCore"
+                        } else if !core.efficient {
+                            "performance.cpu.pCore"
+                        } else if low_power {
+                            "performance.cpu.lpCore"
+                        } else {
+                            "performance.cpu.eCore"
+                        },
+                    )));
                 }
                 for column in &columns {
                     row.push(plain(cell(core, column)));

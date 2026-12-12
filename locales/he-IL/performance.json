@@ -32,6 +32,7 @@
   "cpu": {
     "coreType": "סוג ליבה",
     "coreKind": {
+      "s": "ליבות S",
       "p": "ליבות P",
       "e": "ליבות E",
       "lp": "ליבות LP E"
@@ -42,6 +43,7 @@
     },
     "filter": {
       "all": "כל הליבות",
+      "s": "ליבות S בלבד",
       "p": "ליבות P בלבד",
       "e": "ליבות E בלבד",
       "lp": "ליבות LP E בלבד"
@@ -49,6 +51,7 @@
     "filterAll": "הכל",
     "filterTitle": {
       "all": "הצג את כל המעבדים הלוגיים",
+      "s": "הצג ליבות-על (ליבות S) בלבד",
       "p": "הצג ליבות ביצועים (ליבות P) בלבד",
       "e": "הצג ליבות יעילות (ליבות E) בלבד",
       "lp": "הצג ליבות יעילות בהספק נמוך (ליבות LP E) בלבד"
@@ -76,6 +79,7 @@
     "kernelTime": "זמן ליבת מערכת",
     "showKernelTime": "הצג זמן ליבת מערכת",
     "coreTip": "מעבד לוגי {index}, ליבה פיזית {core}",
+    "coreTipS": "מעבד לוגי {index}, ליבה פיזית {core} (ליבת S)",
     "coreTipP": "מעבד לוגי {index}, ליבה פיזית {core} (ליבת P)",
     "coreTipE": "מעבד לוגי {index}, ליבה פיזית {core} (ליבת E)",
     "coreTipLp": "מעבד לוגי {index}, ליבה פיזית {core} (ליבת LP E)",
@@ -92,6 +96,7 @@
     },
     "utilization": "ניצול",
     "speed": "מהירות",
+    "sCoreSpeed": "מהירות ליבת S",
     "pCoreSpeed": "מהירות ליבת P",
     "eCoreSpeed": "מהירות ליבת E",
     "lpCoreSpeed": "מהירות ליבת LP E",
@@ -104,6 +109,9 @@
     "baseSpeed": "מהירות בסיס",
     "sockets": "שקעים",
     "cores": "ליבות",
+    "coresSuper": "{cores} ({fastest}S + {performance}P)",
+    "coresSuperE": "{cores} ({fastest}S + {efficiency}E)",
+    "coresSuperAll": "{cores} ({fastest}S + {performance}P + {efficiency}E)",
     "coresHybrid": "{cores} ({performance}P + {efficiency}E)",
     "coresHybridLp": "{cores} ({performance}P + {efficiency}E + {lowPower}LPE)",
     "coresHybridLpOnly": "{cores} ({performance}P + {lowPower}LPE)",
@@ -259,6 +267,7 @@
     "limitNever": "לא תועד",
     "limitHistoryHint": "ייתכן שהאירועים קודמים להפעלה זו של Argus.",
     "columnCoreType": "סוג",
+    "sCore": "ליבת S",
     "pCore": "ליבת P",
     "eCore": "ליבת E",
     "lpCore": "ליבת LP E",

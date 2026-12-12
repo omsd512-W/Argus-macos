@@ -19,6 +19,9 @@
       "many": "{count} núcleos",
       "other": "{count} núcleos"
     },
+    "superP": " ({fastest} núcleos S + {performance} núcleos P)",
+    "superE": " ({fastest} núcleos S + {efficiency} núcleos E)",
+    "superAll": " ({fastest} núcleos S + {performance} núcleos P + {efficiency} núcleos E)",
     "hybrid": " ({performance} núcleos P + {efficiency} núcleos E)",
     "hybridLp": " ({performance} núcleos P + {efficiency} núcleos E + {lowPower} núcleos LP E)",
     "hybridLpOnly": " ({performance} núcleos P + {lowPower} núcleos LP E)",

@@ -17,6 +17,9 @@
     "cores": {
       "other": "{count} コア"
     },
+    "superP": "（{fastest} S-コア + {performance} P-コア）",
+    "superE": "（{fastest} S-コア + {efficiency} E-コア）",
+    "superAll": "（{fastest} S-コア + {performance} P-コア + {efficiency} E-コア）",
     "hybrid": "（{performance} P-コア + {efficiency} E-コア）",
     "hybridLp": "（{performance} P-コア + {efficiency} E-コア + {lowPower} LP E-コア）",
     "hybridLpOnly": "（{performance} P-コア + {lowPower} LP E-コア）",

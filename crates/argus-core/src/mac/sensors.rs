@@ -1,5 +1,5 @@
 //! The chip's sensors: temperatures and fans from the system management
-//! controller (`smc`), power from IOReport (`ioreport`). The controller
+//! controller (`smc`), power and clocks from IOReport (`ioreport`). The controller
 //! answers some hundred keys one by one, tens of milliseconds in all, so they
 //! are read on a thread of their own.
 
@@ -16,12 +16,19 @@ use crate::{
 pub(super) struct Readings {
     pub(super) cpu: CpuSensors,
     pub(super) power: CpuPower,
+    /// The average over all cores while they ran.
+    pub(super) cpu_mhz: Option<u32>,
+    /// By processor; zero for one that did not run.
+    pub(super) core_mhz: Vec<u32>,
     pub(super) gpu_celsius: Option<f32>,
+    pub(super) gpu_mhz: Option<f32>,
+    pub(super) gpu_max_mhz: Option<f32>,
 }
 
 struct Sources {
     smc: Option<Smc>,
     report: Option<IoReport>,
+    processors: usize,
 }
 
 impl Sources {
@@ -30,6 +37,7 @@ impl Sources {
         let sources = Self {
             smc: Smc::open(),
             report: IoReport::open(),
+            processors: std::thread::available_parallelism().map_or(0, usize::from),
         };
         (sources.smc.is_some() || sources.report.is_some()).then_some(sources)
     }
@@ -41,6 +49,18 @@ impl Sources {
             .as_mut()
             .map(|report| report.sample(smc.and_then(Smc::system_watts)))
             .unwrap_or_default();
+        let mut core_mhz = vec![0; self.processors];
+        let (mut cycles, mut active) = (0., 0.);
+        for (processor, clock) in &activity.cores {
+            if let Some(mhz) = core_mhz.get_mut(*processor as usize) {
+                *mhz = clock.mhz.round() as u32;
+            }
+            cycles += clock.mhz * clock.active;
+            active += clock.active;
+        }
+        if activity.cores.is_empty() {
+            core_mhz.clear();
+        }
         let mut power = activity.power;
         power.memory = power.memory.or_else(|| smc?.memory_watts());
         Readings {
@@ -54,7 +74,15 @@ impl Sources {
                 ..CpuSensors::default()
             },
             power,
+            cpu_mhz: (active > 0.).then(|| (cycles / active).round() as u32),
+            core_mhz,
             gpu_celsius: smc.and_then(Smc::gpu_celsius),
+            gpu_mhz: activity.graphics.map(|clock| clock.mhz as f32),
+            gpu_max_mhz: self
+                .report
+                .as_ref()
+                .and_then(IoReport::graphics_max)
+                .map(|mhz| mhz as f32),
         }
     }
 }

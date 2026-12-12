@@ -24,6 +24,7 @@
   "cpu": {
     "coreType": "코어 유형",
     "coreKind": {
+      "s": "슈퍼 코어",
       "p": "성능 코어",
       "e": "효율 코어",
       "lp": "저전력 효율 코어"
@@ -34,6 +35,7 @@
     },
     "filter": {
       "all": "모든 코어",
+      "s": "S 코어만",
       "p": "P 코어만",
       "e": "E 코어만",
       "lp": "LP E 코어만"
@@ -41,6 +43,7 @@
     "filterAll": "전체",
     "filterTitle": {
       "all": "모든 논리 프로세서 표시",
+      "s": "슈퍼 코어(S 코어)만 표시",
       "p": "성능 코어(P 코어)만 표시",
       "e": "효율 코어(E 코어)만 표시",
       "lp": "저전력 효율 코어(LP E 코어)만 표시"
@@ -68,6 +71,7 @@
     "kernelTime": "커널 시간",
     "showKernelTime": "커널 시간 표시",
     "coreTip": "논리 프로세서 {index}, 물리 코어 {core}",
+    "coreTipS": "논리 프로세서 {index}, 물리 코어 {core} (S 코어)",
     "coreTipP": "논리 프로세서 {index}, 물리 코어 {core} (P 코어)",
     "coreTipE": "논리 프로세서 {index}, 물리 코어 {core} (E 코어)",
     "coreTipLp": "논리 프로세서 {index}, 물리 코어 {core} (LP E 코어)",
@@ -84,6 +88,7 @@
     },
     "utilization": "사용률",
     "speed": "속도",
+    "sCoreSpeed": "S 코어 클럭",
     "pCoreSpeed": "P 코어 클럭",
     "eCoreSpeed": "E 코어 클럭",
     "lpCoreSpeed": "LP E 코어 클럭",
@@ -96,6 +101,9 @@
     "baseSpeed": "기본 속도",
     "sockets": "소켓",
     "cores": "코어",
+    "coresSuper": "{cores} (S 코어 {fastest}개 + P 코어 {performance}개)",
+    "coresSuperE": "{cores} (S 코어 {fastest}개 + E 코어 {efficiency}개)",
+    "coresSuperAll": "{cores} (S 코어 {fastest}개 + P 코어 {performance}개 + E 코어 {efficiency}개)",
     "coresHybrid": "{cores} (P 코어 {performance}개 + E 코어 {efficiency}개)",
     "coresHybridLp": "{cores} (P 코어 {performance}개 + E 코어 {efficiency}개 + LP E 코어 {lowPower}개)",
     "coresHybridLpOnly": "{cores} (P 코어 {performance}개 + LP E 코어 {lowPower}개)",
@@ -243,6 +251,7 @@
     "limitNever": "기록 없음",
     "limitHistoryHint": "이번에 Argus를 실행하기 전에 발생한 기록도 포함될 수 있습니다.",
     "columnCoreType": "유형",
+    "sCore": "S 코어",
     "pCore": "P 코어",
     "eCore": "E 코어",
     "lpCore": "LP E 코어",

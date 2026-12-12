@@ -38,6 +38,7 @@
   "cpu": {
     "coreType": "نوع النواة",
     "coreKind": {
+      "s": "أنوية S",
       "p": "أنوية P",
       "e": "أنوية E",
       "lp": "أنوية LP E"
@@ -48,6 +49,7 @@
     },
     "filter": {
       "all": "كل الأنوية",
+      "s": "أنوية S فقط",
       "p": "أنوية P فقط",
       "e": "أنوية E فقط",
       "lp": "أنوية LP E فقط"
@@ -55,6 +57,7 @@
     "filterAll": "الكل",
     "filterTitle": {
       "all": "إظهار كل المعالجات المنطقية",
+      "s": "إظهار الأنوية الفائقة (أنوية S) فقط",
       "p": "إظهار أنوية الأداء (أنوية P) فقط",
       "e": "إظهار الأنوية الموفرة للطاقة (أنوية E) فقط",
       "lp": "إظهار الأنوية الموفرة للطاقة منخفضة الاستهلاك (أنوية LP E) فقط"
@@ -82,6 +85,7 @@
     "kernelTime": "وقت النواة",
     "showKernelTime": "إظهار وقت النواة",
     "coreTip": "المعالج المنطقي {index}، النواة الفعلية {core}",
+    "coreTipS": "المعالج المنطقي {index}، النواة الفعلية {core} (نواة S)",
     "coreTipP": "المعالج المنطقي {index}، النواة الفعلية {core} (نواة P)",
     "coreTipE": "المعالج المنطقي {index}، النواة الفعلية {core} (نواة E)",
     "coreTipLp": "المعالج المنطقي {index}، النواة الفعلية {core} (نواة LP E)",
@@ -98,6 +102,7 @@
     },
     "utilization": "الاستخدام",
     "speed": "السرعة",
+    "sCoreSpeed": "سرعة نواة S",
     "pCoreSpeed": "سرعة نواة P",
     "eCoreSpeed": "سرعة نواة E",
     "lpCoreSpeed": "سرعة نواة LP E",
@@ -110,6 +115,9 @@
     "baseSpeed": "السرعة الأساسية",
     "sockets": "المقابس",
     "cores": "الأنوية",
+    "coresSuper": "{cores} ({fastest}S + {performance}P)",
+    "coresSuperE": "{cores} ({fastest}S + {efficiency}E)",
+    "coresSuperAll": "{cores} ({fastest}S + {performance}P + {efficiency}E)",
     "coresHybrid": "{cores} ({performance}P + {efficiency}E)",
     "coresHybridLp": "{cores} ({performance}P + {efficiency}E + {lowPower}LPE)",
     "coresHybridLpOnly": "{cores} ({performance}P + {lowPower}LPE)",
@@ -271,6 +279,7 @@
     "limitNever": "غير مسجَّل",
     "limitHistoryHint": "قد تسبق الأحداث جلسة Argus هذه.",
     "columnCoreType": "النوع",
+    "sCore": "نواة S",
     "pCore": "نواة P",
     "eCore": "نواة E",
     "lpCore": "نواة LP E",

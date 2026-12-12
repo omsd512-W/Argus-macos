@@ -1690,7 +1690,27 @@ impl Desktop {
         let performance = cpu.performance_cores as u64;
         let efficiency = cpu.efficiency_cores as u64;
         let low_power = cpu.low_power_cores as u64;
-        if performance > 0 {
+        let fastest = cpu.super_cores as u64;
+        if fastest > 0 {
+            cores.push_str(&match (performance > 0, efficiency > 0) {
+                (true, true) => tr!(
+                    "details.overview.superAll",
+                    fastest = fastest,
+                    performance = performance,
+                    efficiency = efficiency
+                ),
+                (false, true) => tr!(
+                    "details.overview.superE",
+                    fastest = fastest,
+                    efficiency = efficiency
+                ),
+                (_, false) => tr!(
+                    "details.overview.superP",
+                    fastest = fastest,
+                    performance = performance
+                ),
+            });
+        } else if performance > 0 {
             cores.push_str(&match (efficiency > 0, low_power > 0) {
                 (true, true) => tr!(
                     "details.overview.hybridLp",

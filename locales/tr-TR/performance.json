@@ -30,6 +30,7 @@
   "cpu": {
     "coreType": "Çekirdek türü",
     "coreKind": {
+      "s": "S çekirdekleri",
       "p": "P çekirdekleri",
       "e": "E çekirdekleri",
       "lp": "LP E çekirdekleri"
@@ -40,6 +41,7 @@
     },
     "filter": {
       "all": "Tüm çekirdekler",
+      "s": "Yalnızca S çekirdekleri",
       "p": "Yalnızca P çekirdekleri",
       "e": "Yalnızca E çekirdekleri",
       "lp": "Yalnızca LP E çekirdekleri"
@@ -47,6 +49,7 @@
     "filterAll": "Tümü",
     "filterTitle": {
       "all": "Tüm mantıksal işlemcileri göster",
+      "s": "Yalnızca süper çekirdekleri (S çekirdekleri) göster",
       "p": "Yalnızca performans çekirdeklerini (P çekirdekleri) göster",
       "e": "Yalnızca verimli çekirdekleri (E çekirdekleri) göster",
       "lp": "Yalnızca düşük güçlü verimli çekirdekleri (LP E çekirdekleri) göster"
@@ -74,6 +77,7 @@
     "kernelTime": "Çekirdek süresi",
     "showKernelTime": "Çekirdek süresini göster",
     "coreTip": "Mantıksal işlemci {index}, fiziksel çekirdek {core}",
+    "coreTipS": "Mantıksal işlemci {index}, fiziksel çekirdek {core} (S çekirdeği)",
     "coreTipP": "Mantıksal işlemci {index}, fiziksel çekirdek {core} (P çekirdeği)",
     "coreTipE": "Mantıksal işlemci {index}, fiziksel çekirdek {core} (E çekirdeği)",
     "coreTipLp": "Mantıksal işlemci {index}, fiziksel çekirdek {core} (LP E çekirdeği)",
@@ -90,6 +94,7 @@
     },
     "utilization": "Kullanım",
     "speed": "Hız",
+    "sCoreSpeed": "S çekirdeği hızı",
     "pCoreSpeed": "P çekirdeği hızı",
     "eCoreSpeed": "E çekirdeği hızı",
     "lpCoreSpeed": "LP E çekirdeği hızı",
@@ -102,6 +107,9 @@
     "baseSpeed": "Temel hız",
     "sockets": "Yuvalar",
     "cores": "Çekirdekler",
+    "coresSuper": "{cores} ({fastest}S + {performance}P)",
+    "coresSuperE": "{cores} ({fastest}S + {efficiency}E)",
+    "coresSuperAll": "{cores} ({fastest}S + {performance}P + {efficiency}E)",
     "coresHybrid": "{cores} ({performance}P + {efficiency}E)",
     "coresHybridLp": "{cores} ({performance}P + {efficiency}E + {lowPower}LPE)",
     "coresHybridLpOnly": "{cores} ({performance}P + {lowPower}LPE)",
@@ -255,6 +263,7 @@
     "limitNever": "Kaydedilmedi",
     "limitHistoryHint": "Olaylar bu Argus oturumundan önceye ait olabilir.",
     "columnCoreType": "Tür",
+    "sCore": "S çekirdeği",
     "pCore": "P çekirdeği",
     "eCore": "E çekirdeği",
     "lpCore": "LP E çekirdeği",

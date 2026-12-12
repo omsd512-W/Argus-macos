@@ -33,6 +33,8 @@ struct CardCaption {
 /// tell it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(in crate::frontend::pages::performance) enum CoreKind {
+    /// Apple's fastest cores, above the performance ones.
+    Super,
     Performance,
     Efficient,
     /// Intel's LP E-cores: efficiency cores outside the shared L3 cache.
@@ -44,6 +46,7 @@ impl CoreKind {
         thread: Option<&argus_core::hardware::CpuThread>,
     ) -> Self {
         match thread {
+            Some(thread) if thread.super_core => Self::Super,
             Some(thread) if thread.low_power => Self::LowPower,
             Some(thread) if thread.efficient => Self::Efficient,
             _ => Self::Performance,
@@ -53,11 +56,16 @@ impl CoreKind {
     /// The core types of `cpu` in the order they are named; none unless it is
     /// hybrid.
     pub(super) fn present(cpu: &argus_core::hardware::CpuInfo) -> Vec<Self> {
-        let kinds = [Self::Performance, Self::Efficient, Self::LowPower]
-            .into_iter()
-            .filter(|kind| kind.cores(cpu) > 0)
-            .collect::<Vec<_>>();
-        if kinds.first() == Some(&Self::Performance) && kinds.len() > 1 {
+        let kinds = [
+            Self::Super,
+            Self::Performance,
+            Self::Efficient,
+            Self::LowPower,
+        ]
+        .into_iter()
+        .filter(|kind| kind.cores(cpu) > 0)
+        .collect::<Vec<_>>();
+        if matches!(kinds.first(), Some(Self::Super | Self::Performance)) && kinds.len() > 1 {
             kinds
         } else {
             Vec::new()
@@ -67,6 +75,7 @@ impl CoreKind {
     /// How many of `cpu`'s cores are of this type.
     fn cores(self, cpu: &argus_core::hardware::CpuInfo) -> u64 {
         u64::from(match self {
+            Self::Super => cpu.super_cores,
             Self::Performance => cpu.performance_cores,
             Self::Efficient => cpu.efficiency_cores,
             Self::LowPower => cpu.low_power_cores,
@@ -76,6 +85,7 @@ impl CoreKind {
     /// Its part of the catalog keys, and its value of the `coreFilter` preference.
     pub(super) fn key(self) -> &'static str {
         match self {
+            Self::Super => "s",
             Self::Performance => "p",
             Self::Efficient => "e",
             Self::LowPower => "lp",
@@ -85,6 +95,7 @@ impl CoreKind {
     /// The letters on its processors' cards.
     fn badge(self) -> &'static str {
         match self {
+            Self::Super => "S",
             Self::Performance => "P",
             Self::Efficient => "E",
             Self::LowPower => "LP",
@@ -93,6 +104,8 @@ impl CoreKind {
 
     fn color(self, p: Palette) -> Hsla {
         match self {
+            // Apple chips have no low-power cores whose colour it could match.
+            Self::Super => p.cpu_lp,
             Self::Performance => p.cpu,
             Self::Efficient => p.cpu_e,
             Self::LowPower => p.cpu_lp,
@@ -263,6 +276,7 @@ impl Desktop {
         if hybrid {
             for kind in &kinds {
                 let title = match kind {
+                    CoreKind::Super => "performance.cpu.sCoreSpeed",
                     CoreKind::Performance => "performance.cpu.pCoreSpeed",
                     CoreKind::Efficient => "performance.cpu.eCoreSpeed",
                     CoreKind::LowPower => "performance.cpu.lpCoreSpeed",
@@ -346,6 +360,29 @@ impl Desktop {
             count(CoreKind::LowPower) > 0,
         ) {
             (false, ..) => cpu.cores.to_string(),
+            (true, efficient, _) if count(CoreKind::Super) > 0 => {
+                match (count(CoreKind::Performance) > 0, efficient) {
+                    (true, true) => tr!(
+                        "performance.cpu.coresSuperAll",
+                        cores = cpu.cores,
+                        fastest = count(CoreKind::Super),
+                        performance = count(CoreKind::Performance),
+                        efficiency = count(CoreKind::Efficient)
+                    ),
+                    (false, true) => tr!(
+                        "performance.cpu.coresSuperE",
+                        cores = cpu.cores,
+                        fastest = count(CoreKind::Super),
+                        efficiency = count(CoreKind::Efficient)
+                    ),
+                    (_, false) => tr!(
+                        "performance.cpu.coresSuper",
+                        cores = cpu.cores,
+                        fastest = count(CoreKind::Super),
+                        performance = count(CoreKind::Performance)
+                    ),
+                }
+            }
             (true, true, true) => tr!(
                 "performance.cpu.coresHybridLp",
                 cores = cpu.cores,
@@ -393,11 +430,14 @@ impl Desktop {
                 tr!("performance.cpu.cache", level = 2),
                 plain(fmt_cache(cpu.l2 as f64)),
             ),
-            (
+        ];
+        // An Apple chip has no third level that a core could call its own.
+        if cpu.l3 > 0 || cpu.vendor != "Apple" {
+            specs.push((
                 tr!("performance.cpu.cache", level = 3),
                 plain(fmt_cache(cpu.l3 as f64)),
-            ),
-        ];
+            ));
+        }
         if let Some(metric) = self.charts.sensor_layout.current().and_then(|sensors| {
             sensors
                 .metrics
@@ -1319,6 +1359,9 @@ impl CoreTip {
         let hybrid = cpu.is_some_and(|cpu| !CoreKind::present(cpu).is_empty());
         let mut tip = match (hybrid, CoreKind::of(thread)) {
             (false, _) => tr!("performance.cpu.coreTip", index = index, core = core),
+            (_, CoreKind::Super) => {
+                tr!("performance.cpu.coreTipS", index = index, core = core)
+            }
             (_, CoreKind::Performance) => {
                 tr!("performance.cpu.coreTipP", index = index, core = core)
             }

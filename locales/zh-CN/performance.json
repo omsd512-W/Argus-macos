@@ -24,6 +24,7 @@
   "cpu": {
     "coreType": "核心类型",
     "coreKind": {
+      "s": "超级核",
       "p": "性能核",
       "e": "能效核",
       "lp": "低功耗能效核"
@@ -34,6 +35,7 @@
     },
     "filter": {
       "all": "全部核心",
+      "s": "仅超级核",
       "p": "仅性能核",
       "e": "仅能效核",
       "lp": "仅低功耗能效核"
@@ -41,6 +43,7 @@
     "filterAll": "全部",
     "filterTitle": {
       "all": "显示所有逻辑处理器",
+      "s": "只显示超级核（S 核）",
       "p": "只显示性能核（P 核）",
       "e": "只显示能效核（E 核）",
       "lp": "只显示低功耗能效核（LP E 核）"
@@ -68,6 +71,7 @@
     "kernelTime": "内核时间",
     "showKernelTime": "显示内核时间",
     "coreTip": "逻辑处理器 {index}，物理核心 {core}",
+    "coreTipS": "逻辑处理器 {index}，物理核心 {core}（超级核）",
     "coreTipP": "逻辑处理器 {index}，物理核心 {core}（性能核）",
     "coreTipE": "逻辑处理器 {index}，物理核心 {core}（能效核）",
     "coreTipLp": "逻辑处理器 {index}，物理核心 {core}（低功耗能效核）",
@@ -84,6 +88,7 @@
     },
     "utilization": "利用率",
     "speed": "速度",
+    "sCoreSpeed": "超级核频率",
     "pCoreSpeed": "性能核频率",
     "eCoreSpeed": "能效核频率",
     "lpCoreSpeed": "低功耗能效核频率",
@@ -96,6 +101,9 @@
     "baseSpeed": "基准速度",
     "sockets": "插槽",
     "cores": "内核",
+    "coresSuper": "{cores}（{fastest} 超级核 + {performance} 性能核）",
+    "coresSuperE": "{cores}（{fastest} 超级核 + {efficiency} 能效核）",
+    "coresSuperAll": "{cores}（{fastest} 超级核 + {performance} 性能核 + {efficiency} 能效核）",
     "coresHybrid": "{cores}（{performance} 性能核 + {efficiency} 能效核）",
     "coresHybridLp": "{cores}（{performance} 性能核 + {efficiency} 能效核 + {lowPower} 低功耗能效核）",
     "coresHybridLpOnly": "{cores}（{performance} 性能核 + {lowPower} 低功耗能效核）",
@@ -243,6 +251,7 @@
     "limitNever": "无记录",
     "limitHistoryHint": "记录可能早于本次启动 Argus。",
     "columnCoreType": "类型",
+    "sCore": "S 核",
     "pCore": "P 核",
     "eCore": "E 核",
     "lpCore": "LP E 核",

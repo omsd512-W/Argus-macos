@@ -18,6 +18,9 @@
       "one": "{count} çekirdek",
       "other": "{count} çekirdek"
     },
+    "superP": " ({fastest} S çekirdeği + {performance} P çekirdeği)",
+    "superE": " ({fastest} S çekirdeği + {efficiency} E çekirdeği)",
+    "superAll": " ({fastest} S çekirdeği + {performance} P çekirdeği + {efficiency} E çekirdeği)",
     "hybrid": " ({performance} P çekirdeği + {efficiency} E çekirdeği)",
     "hybridLp": " ({performance} P çekirdeği + {efficiency} E çekirdeği + {lowPower} LP E çekirdeği)",
     "hybridLpOnly": " ({performance} P çekirdeği + {lowPower} LP E çekirdeği)",

@@ -32,6 +32,7 @@
   "cpu": {
     "coreType": "Type de cœur",
     "coreKind": {
+      "s": "Cœurs S",
       "p": "Cœurs P",
       "e": "Cœurs E",
       "lp": "Cœurs LP E"
@@ -42,6 +43,7 @@
     },
     "filter": {
       "all": "Tous les cœurs",
+      "s": "Cœurs S uniquement",
       "p": "Cœurs P uniquement",
       "e": "Cœurs E uniquement",
       "lp": "Cœurs LP E uniquement"
@@ -49,6 +51,7 @@
     "filterAll": "Tous",
     "filterTitle": {
       "all": "Afficher tous les processeurs logiques",
+      "s": "Afficher uniquement les super-cœurs (cœurs S)",
       "p": "Afficher uniquement les cœurs de performances (cœurs P)",
       "e": "Afficher uniquement les cœurs efficaces (cœurs E)",
       "lp": "Afficher uniquement les cœurs efficaces basse consommation (cœurs LP E)"
@@ -76,6 +79,7 @@
     "kernelTime": "Temps du noyau",
     "showKernelTime": "Afficher le temps du noyau",
     "coreTip": "Processeur logique {index}, cœur physique {core}",
+    "coreTipS": "Processeur logique {index}, cœur physique {core} (cœur S)",
     "coreTipP": "Processeur logique {index}, cœur physique {core} (cœur P)",
     "coreTipE": "Processeur logique {index}, cœur physique {core} (cœur E)",
     "coreTipLp": "Processeur logique {index}, cœur physique {core} (cœur LP E)",
@@ -92,6 +96,7 @@
     },
     "utilization": "Utilisation",
     "speed": "Vitesse",
+    "sCoreSpeed": "Fréquence des cœurs S",
     "pCoreSpeed": "Fréquence des cœurs P",
     "eCoreSpeed": "Fréquence des cœurs E",
     "lpCoreSpeed": "Fréquence des cœurs LP E",
@@ -104,6 +109,9 @@
     "baseSpeed": "Vitesse de base",
     "sockets": "Sockets",
     "cores": "Cœurs",
+    "coresSuper": "{cores} ({fastest}S + {performance}P)",
+    "coresSuperE": "{cores} ({fastest}S + {efficiency}E)",
+    "coresSuperAll": "{cores} ({fastest}S + {performance}P + {efficiency}E)",
     "coresHybrid": "{cores} ({performance}P + {efficiency}E)",
     "coresHybridLp": "{cores} ({performance}P + {efficiency}E + {lowPower}LPE)",
     "coresHybridLpOnly": "{cores} ({performance}P + {lowPower}LPE)",
@@ -259,6 +267,7 @@
     "limitNever": "Non enregistré",
     "limitHistoryHint": "Les événements peuvent être antérieurs au démarrage d’Argus.",
     "columnCoreType": "Type",
+    "sCore": "Cœur S",
     "pCore": "Cœur P",
     "eCore": "Cœur E",
     "lpCore": "Cœur LP E",

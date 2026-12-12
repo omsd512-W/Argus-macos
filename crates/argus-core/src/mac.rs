@@ -7,6 +7,7 @@
 //! Windows compression store have no macOS source here.
 
 mod clpc;
+mod cpu;
 mod foreign;
 mod gpu;
 mod ioreport;
@@ -28,7 +29,7 @@ use crate::{
     collector::{HardwareSource, ProcessSource as _, SystemSource},
     gpu_process::GpuAdapters,
     hardware::{
-        CpuInfo, CpuThread, DiskInfo, DiskStats, GpuInfo, GpuPowerSource, GpuStats, Hardware,
+        CpuCoreSensors, CpuInfo, DiskInfo, DiskStats, GpuInfo, GpuPowerSource, GpuStats, Hardware,
         MemoryInfo, NicInfo, NicStats,
     },
     sessions::LogonSession,
@@ -636,7 +637,7 @@ struct NicPrev {
 
 impl MacHardware {
     pub fn new() -> Self {
-        let cpu = Arc::new(cpu_info());
+        let cpu = Arc::new(cpu::cpu_info());
         let memory = Arc::new(MemoryInfo {
             installed: sysctl_u64("hw.memsize").unwrap_or(0),
             ..MemoryInfo::default()
@@ -865,14 +866,31 @@ impl HardwareSource for MacHardware {
         let disks = self.disks(now);
         let nics = self.nics(now);
         let mut gpus = self.gpus();
-        let readings = self.sensors.finish();
+        let mut readings = self.sensors.finish();
+        readings.cpu.cores = self
+            .cpu
+            .threads
+            .iter()
+            .zip(&readings.core_mhz)
+            .map(|(thread, mhz)| CpuCoreSensors {
+                core: thread.core,
+                processor: thread.processor,
+                efficient: thread.efficient,
+                clock_mhz: (*mhz > 0).then_some(*mhz as f32),
+                ..CpuCoreSensors::default()
+            })
+            .collect();
         // The chip's graphics cores are the only ones its sensors cover.
         if let [gpu] = gpus.as_mut_slice() {
             gpu.temperature = readings.gpu_celsius;
             gpu.board_power = readings.power.graphics;
             gpu.power_source = gpu.board_power.map(|_| GpuPowerSource::IoReport);
+            gpu.clock_mhz = readings.gpu_mhz;
+            gpu.clock_max_mhz = readings.gpu_max_mhz;
         }
         Hardware {
+            cpu_mhz: readings.cpu_mhz,
+            core_mhz: readings.core_mhz,
             power: readings.power,
             cpu_sensors: Some(readings.cpu),
             cpu: self.cpu.clone(),
@@ -907,55 +925,6 @@ fn interface_kind(name: &str) -> &'static str {
         "virtual"
     } else {
         "other"
-    }
-}
-
-fn cpu_info() -> CpuInfo {
-    let name = sysctl_string("machdep.cpu.brand_string")
-        .or_else(|| sysctl_string("hw.model"))
-        .unwrap_or_default();
-    let apple = name.starts_with("Apple");
-    let vendor = if apple {
-        "Apple".to_owned()
-    } else {
-        sysctl_string("machdep.cpu.vendor").unwrap_or_default()
-    };
-    let logical = sysctl_u64("hw.logicalcpu").unwrap_or(1) as u32;
-    let cores = sysctl_u64("hw.physicalcpu").unwrap_or(1) as u32;
-    let performance = sysctl_u64("hw.perflevel0.physicalcpu").unwrap_or(0) as u32;
-    let efficiency = sysctl_u64("hw.perflevel1.physicalcpu").unwrap_or(0) as u32;
-    let cache = |name: &str| sysctl_u64(name).unwrap_or(0);
-    let threads = (0..logical)
-        .map(|index| CpuThread {
-            group: 0,
-            processor: u8::try_from(index).unwrap_or(0),
-            core: if cores == 0 { index } else { index % cores },
-            // Performance levels list the performance cores first.
-            efficient: performance > 0 && index >= performance,
-            low_power: false,
-        })
-        .collect();
-    CpuInfo {
-        name,
-        vendor,
-        family: sysctl_u64("machdep.cpu.family").unwrap_or(0) as u32,
-        model: sysctl_u64("machdep.cpu.model").unwrap_or(0) as u32,
-        stepping: sysctl_u64("machdep.cpu.stepping").unwrap_or(0) as u32,
-        base_mhz: sysctl_u64("hw.cpufrequency")
-            .map(|hz| (hz / 1_000_000).min(u64::from(u32::MAX)) as u32)
-            .unwrap_or(0),
-        hybrid: efficiency > 0,
-        sockets: 1,
-        cores,
-        performance_cores: performance,
-        efficiency_cores: efficiency,
-        logical,
-        l1: cache("hw.l1dcachesize"),
-        l2: cache("hw.l2cachesize"),
-        l3: cache("hw.l3cachesize"),
-        threads,
-        virtualization: sysctl_u64("kern.hv_support").is_some_and(|value| value == 1),
-        ..CpuInfo::default()
     }
 }
 
@@ -997,6 +966,9 @@ unsafe extern "C" {
     fn CFArrayGetTypeID() -> usize;
     fn CFArrayGetCount(array: CFArrayRef) -> isize;
     fn CFArrayGetValueAtIndex(array: CFArrayRef, index: isize) -> CFTypeRef;
+    fn CFDataGetTypeID() -> usize;
+    fn CFDataGetLength(data: CFTypeRef) -> isize;
+    fn CFDataGetBytePtr(data: CFTypeRef) -> *const u8;
     fn CFRelease(value: CFTypeRef);
 }
 
@@ -1167,6 +1139,25 @@ fn property_number(entry: IoObject, name: &str) -> Option<i64> {
     let result = number(value);
     release(value);
     result
+}
+
+/// The bytes of a property of the device tree.
+fn property_data(entry: IoObject, name: &str) -> Option<Vec<u8>> {
+    let value = property(entry, name);
+    if value.is_null() {
+        return None;
+    }
+    let data = (unsafe { CFGetTypeID(value) == CFDataGetTypeID() }).then(|| {
+        let length = usize::try_from(unsafe { CFDataGetLength(value) }).unwrap_or(0);
+        let bytes = unsafe { CFDataGetBytePtr(value) };
+        if bytes.is_null() {
+            Vec::new()
+        } else {
+            unsafe { std::slice::from_raw_parts(bytes, length) }.to_vec()
+        }
+    });
+    release(value);
+    data
 }
 
 fn property_boolean(entry: IoObject, name: &str) -> Option<bool> {
@@ -1491,15 +1482,6 @@ mod tests {
         };
         let memory = Memory::of(&vm, 4096, 100 * 4096);
         assert_eq!((memory.used, memory.cached), (40 * 4096, 40 * 4096));
-    }
-
-    #[test]
-    fn cpu_identity_reads_this_machine() {
-        let cpu = cpu_info();
-        assert!(!cpu.name.is_empty());
-        assert_eq!(cpu.sockets, 1);
-        assert!(cpu.logical >= cpu.cores);
-        assert_eq!(cpu.threads.len(), cpu.logical as usize);
     }
 
     #[test]
