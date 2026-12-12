@@ -38,11 +38,16 @@ macOS 版使用同一套界面、采样调度与历史记录，只支持 Apple �
 | 句柄查询、连接列表、断开连接 | macOS 没有对等的系统接口 |
 | CPU 电压 | 尚未接入 macOS |
 | 更改系统服务、删除服务 | 需要 root；Argus 不附带以 root 运行的组件 |
-| 桌面与任务栏监控、全局快捷键、替换系统任务管理器、安装更新 | 尚未接入 macOS |
+| 桌面与任务栏监控、全局快捷键、替换系统任务管理器、安装更新、AI 访问 | 尚未接入 macOS |
+| I/O 优先级、内存优先级 | 系统只允许进程更改自己的 |
 
 设置、组件与首次引导不列出在 macOS 上不起作用的项目：两个页面的分区由各自的 `SECTIONS` 决定，卡片由 `section_rail.rs` 的 `NOT_ON_MACOS` 决定，首次引导的步骤由 `onboarding.rs` 的 `MACOS_STEPS` 决定。上游发布的安装包只适用于 Windows，macOS 构建不检查更新。
 
 进程操作按同一用户的权限执行：结束、挂起、恢复与优先级经 `kill` 和 `setpriority`，修改前核对 PID 与启动时间；没有权限时返回“拒绝访问”。结束访达（Finder）由 launchd 重新启动，与资源管理器的“重新启动”走同一条流程。菜单栏图标显示 CPU 占用，单击显示或隐藏主窗口；关闭窗口按设置隐藏到菜单栏或退出。再次启动经 Unix 域套接字转交给已运行的实例。登录时启动写入用户的 LaunchAgent。窗口位置与大小保存在 `preferences.json`，按 AppKit 的屏幕坐标恢复。
+
+效率模式是内核的后台策略（`PRIO_DARWIN_BG`）：进程改在较慢的核心上以低频运行，磁盘与网络让位于其他进程，优先级不变。只能更改当前用户的进程，是否开启从 `proc_pidinfo` 的标志读取。规则由 `argus-service-mac` 的 `rules.rs` 在单独的线程中执行。
+
+设置、界面偏好与历史记录保存在 `~/Library/Application Support/<标识>`，日志在 `~/Library/Logs/<标识>`。历史记录不放在 `~/Library/Caches`：磁盘空间不足时系统会清空它。
 
 进程名单取自 `KERN_PROC` sysctl，包含全部账户的进程与 `kernel_task`。内核只向本账户开放 libproc 的计数器，其他账户的进程（约占三分之一）改由系统自带的 setuid 工具读取（`mac/foreign.rs`），Argus 自身不需要更高权限：每次采样运行一次 `ps` 取 CPU 时间，常驻一个 `top` 每 5 秒取一次内存与线程数，`top` 在 Argus 退出后随管道关闭而结束。这些进程的磁盘读写没有来源，显示为未知。
 
