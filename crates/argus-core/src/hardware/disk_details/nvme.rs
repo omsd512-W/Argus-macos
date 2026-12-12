@@ -77,8 +77,8 @@ pub struct NvmeThermalManagement {
     pub threshold2_seconds: u32,
 }
 
-#[cfg(any(windows, test))]
-pub(super) fn identify(data: &[u8]) -> Option<NvmeIdentity> {
+#[cfg(any(windows, test, target_os = "macos"))]
+pub(crate) fn identify(data: &[u8]) -> Option<NvmeIdentity> {
     if data.len() < 4096 || data.iter().all(|b| *b == 0) || data.iter().all(|b| *b == 255) {
         return None;
     }
@@ -99,8 +99,8 @@ pub(super) fn identify(data: &[u8]) -> Option<NvmeIdentity> {
     })
 }
 
-#[cfg(any(windows, test))]
-pub(super) fn health(data: &[u8], version: Option<NvmeVersion>) -> Option<NvmeHealth> {
+#[cfg(any(windows, test, target_os = "macos"))]
+pub(crate) fn health(data: &[u8], version: Option<NvmeVersion>) -> Option<NvmeHealth> {
     if data.len() < 512 || data.iter().all(|b| *b == 0) || data.iter().all(|b| *b == 255) {
         return None;
     }
@@ -147,7 +147,7 @@ pub(super) fn health(data: &[u8], version: Option<NvmeVersion>) -> Option<NvmeHe
     })
 }
 
-#[cfg(any(windows, test))]
+#[cfg(any(windows, test, target_os = "macos"))]
 fn temperature(kelvin: u16) -> NvmeTemperature {
     NvmeTemperature {
         kelvin,
@@ -155,7 +155,7 @@ fn temperature(kelvin: u16) -> NvmeTemperature {
     }
 }
 
-#[cfg(any(windows, test))]
+#[cfg(any(windows, test, target_os = "macos"))]
 pub(super) fn text(bytes: &[u8]) -> Option<String> {
     let end = bytes.iter().position(|b| *b == 0).unwrap_or(bytes.len());
     let value = String::from_utf8_lossy(&bytes[..end]);
@@ -163,12 +163,12 @@ pub(super) fn text(bytes: &[u8]) -> Option<String> {
     (!value.is_empty() && !value.chars().any(char::is_control)).then(|| value.to_owned())
 }
 
-#[cfg(any(windows, test))]
+#[cfg(any(windows, test, target_os = "macos"))]
 fn u16_at(data: &[u8], offset: usize) -> u16 {
     u16::from_le_bytes(data[offset..offset + 2].try_into().expect("bounded u16"))
 }
 
-#[cfg(any(windows, test))]
+#[cfg(any(windows, test, target_os = "macos"))]
 fn u32_at(data: &[u8], offset: usize) -> u32 {
     u32::from_le_bytes(data[offset..offset + 4].try_into().expect("bounded u32"))
 }

@@ -193,15 +193,18 @@ impl Desktop {
                 label("performance.disk.type"),
                 plain(if kind.is_empty() { missing() } else { kind }),
             ),
-            (
+        ];
+        // macOS does not tell which volumes are on a disk yet.
+        if !(theme::mac() && volumes.is_empty()) {
+            rows.push((
                 label("performance.disk.volumes"),
                 plain(if volumes.is_empty() {
                     label("common.none")
                 } else {
                     volumes
                 }),
-            ),
-        ];
+            ));
+        }
         if info.removable {
             rows.push((
                 label("performance.disk.removable"),

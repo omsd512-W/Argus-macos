@@ -9,6 +9,7 @@
 mod applications;
 mod clpc;
 mod cpu;
+pub mod disk_health;
 mod foreign;
 mod gpu;
 mod ioreport;
@@ -21,9 +22,10 @@ use std::{
     collections::{HashMap, HashSet},
     ffi::{CStr, CString, c_char, c_int, c_void},
     sync::{Arc, Mutex, MutexGuard},
-    time::{Instant, SystemTime, UNIX_EPOCH},
+    time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
 
+use disk_health::Smart;
 use sensors::Sensors;
 
 use crate::{
@@ -633,8 +635,34 @@ pub struct MacHardware {
     sensors: Sensors,
 }
 
+/// The drive reads its sensor for every query, and it warms slowly.
+const DISK_TEMPERATURE_EVERY: Duration = Duration::from_secs(10);
+
 struct DiskPrev {
     counters: Option<((u64, u64, u64), Instant)>,
+    temperature: Option<f32>,
+    temperature_warning: Option<f32>,
+    /// When it is due again; none for a drive that does not answer.
+    temperature_due: Option<Instant>,
+}
+
+impl DiskPrev {
+    fn new(driver: IoObject, now: Instant) -> Self {
+        let smart = Smart::open(driver);
+        Self {
+            counters: None,
+            temperature: None,
+            temperature_warning: smart.as_ref().and_then(Smart::warning_celsius),
+            temperature_due: smart.map(|_| now),
+        }
+    }
+
+    fn read_temperature(&mut self, driver: IoObject, now: Instant) {
+        if self.temperature_due.is_some_and(|due| now >= due) {
+            self.temperature = Smart::open(driver).and_then(|smart| smart.celsius());
+            self.temperature_due = Some(now + DISK_TEMPERATURE_EVERY);
+        }
+    }
 }
 
 struct NicPrev {
@@ -684,22 +712,23 @@ impl MacHardware {
             if let Some(statistics) = statistics {
                 release(statistics);
             }
-            let identity = disk_identity(driver);
-            release_object(driver);
-            let Some(identity) = identity else {
+            let Some(identity) = disk_identity(driver) else {
+                release_object(driver);
                 continue;
             };
-            collected.push((identity, (bytes_read, bytes_written, busy_ns)));
+            collected.push((driver, identity, (bytes_read, bytes_written, busy_ns)));
         }
         let mut stats = Vec::with_capacity(collected.len());
-        for (index, ((model, size, bus, ssd, removable), counters)) in
+        for (index, (driver, (model, size, bus, ssd, removable), counters)) in
             collected.into_iter().enumerate()
         {
             let key = format!("{index}:{model}:{size}");
             let previous = self
                 .disks
                 .entry(key.clone())
-                .or_insert(DiskPrev { counters: None });
+                .or_insert_with(|| DiskPrev::new(driver, now));
+            previous.read_temperature(driver, now);
+            release_object(driver);
             let (read, write, active) = match previous.counters.replace((counters, now)) {
                 Some(((before_read, before_write, before_busy), at)) => {
                     let dt = now.duration_since(at).as_secs_f64().max(0.001);
@@ -732,6 +761,8 @@ impl MacHardware {
                 active,
                 read,
                 write,
+                temperature: previous.temperature,
+                temperature_warning: previous.temperature_warning,
                 ..DiskStats::default()
             });
         }

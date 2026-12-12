@@ -361,3 +361,21 @@ fn a_processs_watts_are_within_what_the_processor_draws() {
         }
     });
 }
+
+#[test]
+fn the_drives_come_with_their_temperature() {
+    let mut collector = Collector::new(MetaStore::inactive());
+    let started = std::time::Instant::now();
+    let snapshot = collector.sample();
+    println!("sampled in {:?}", started.elapsed());
+    for disk in &snapshot.hardware.disks {
+        println!(
+            "{} ({}): {:?} °C, warns from {:?}",
+            disk.info.model, disk.info.bus, disk.temperature, disk.temperature_warning
+        );
+        assert!(
+            disk.temperature
+                .is_none_or(|celsius| (10. ..90.).contains(&celsius))
+        );
+    }
+}

@@ -34,25 +34,9 @@ pub fn find_handle_lockers(_paths: Vec<String>) -> argus_core::handles::HandleRe
     argus_core::handles::HandleReport::default()
 }
 
-/// The details page reports that no service can answer, rather than an empty
-/// set of readings that would read as a successful query.
+/// macOS answers any account, without a service.
 pub fn disk_details(index: u32) -> argus_core::hardware::disk_details::DiskDetails {
-    use argus_core::hardware::disk_details::{
-        DiskDetails, DiskQuery, DiskQueryState, DiskQueryStatus,
-    };
-    let queried_at = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map_or(0, |elapsed| elapsed.as_millis() as u64);
-    DiskDetails {
-        index,
-        queried_at,
-        queries: vec![DiskQueryStatus {
-            query: DiskQuery::Open,
-            state: DiskQueryState::ServiceUnavailable,
-            win32_error: None,
-        }],
-        ..DiskDetails::default()
-    }
+    argus_core::mac::disk_health::query(index)
 }
 
 // ---- Service installation state -------------------------------------------
@@ -1312,21 +1296,7 @@ pub const MAX_SENSOR_POLL: u32 = 0;
 mod tests {
     use super::*;
     use argus_core::filelock::LockReport;
-    use argus_core::hardware::disk_details::{DiskQuery, DiskQueryState};
 
-    #[test]
-    fn disk_details_report_that_no_service_can_answer() {
-        let details = disk_details(3);
-        assert_eq!(details.index, 3);
-        assert!(details.identity.is_none() && details.nvme_health.is_none());
-        assert!(
-            details
-                .queries
-                .iter()
-                .any(|status| status.query == DiskQuery::Open
-                    && status.state == DiskQueryState::ServiceUnavailable)
-        );
-    }
 
     #[test]
     fn a_locker_search_fails_instead_of_reporting_no_lockers() {

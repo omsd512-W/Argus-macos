@@ -20,6 +20,8 @@ pub use legacy::{SmartHealth, SmartSource};
 pub use scsi::{ScsiCounter, ScsiIdentity};
 
 pub use nvme::{NvmeHealth, NvmeIdentity, NvmeTemperature, NvmeThermalManagement, NvmeVersion};
+#[cfg(target_os = "macos")]
+pub(crate) use nvme::{health as nvme_health, identify as nvme_identify};
 pub use pcie::{PcieLink, PcieLinkRate};
 
 /// NVMe counters are 128-bit. Decimal strings survive JSON and UI round trips.
@@ -52,7 +54,7 @@ pub struct DiskDetails {
     pub solid_state: Option<bool>,
     pub logical_sector_bytes: Option<u32>,
     pub physical_sector_bytes: Option<u32>,
-    /// Windows storage-stack TRIM support, independent of the NVMe capability bit.
+    /// The system's TRIM support for the drive, independent of the NVMe capability bit.
     pub trim_enabled: Option<bool>,
     pub pcie_link: Option<PcieLink>,
     pub nvme_identity: Option<NvmeIdentity>,
