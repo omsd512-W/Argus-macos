@@ -200,14 +200,12 @@ pub(super) fn process_fields(
                 } else {
                     preferences.set_width(column.key).unwrap_or(column.width)
                 }),
-                end: !matches!(
-                    column.format,
-                    Format::Name
-                        | Format::Text
-                        | Format::Timestamp
-                        | Format::Boolean
-                        | Format::Power
-                ),
+                end: match column.format {
+                    Format::Name | Format::Text | Format::Timestamp | Format::Boolean => false,
+                    // A level, but a figure on macOS.
+                    Format::Power => cfg!(target_os = "macos"),
+                    _ => true,
+                },
             }
         })
         .collect()
