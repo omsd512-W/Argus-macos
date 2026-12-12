@@ -170,9 +170,10 @@ impl Desktop {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> AnyElement {
+        let refresh = motion::frame_period(motion::Mode::Fluid, window.refresh_interval(cx));
         let fps = |mode| {
-            (1. / motion::frame_period(mode, window.refresh_interval(cx)).as_secs_f64()).round()
-                as u32
+            let every = f64::from(motion::refreshes(mode, refresh));
+            (1. / (refresh.as_secs_f64() * every)).round() as u32
         };
         let modes = ["fluid", "balanced", "pixel", "off"];
         let current = self

@@ -102,6 +102,24 @@ pub(super) fn frame_period(mode: Mode, refresh: Option<Duration>) -> Duration {
         refresh
     }
 }
+
+/// How many refreshes of the display apart the frames of moving curves are.
+///
+/// On macOS the window server composes the screen again for every frame,
+/// however little of the window changed, so the fluid mode stays within 60
+/// frames a second and the balanced one within 30.
+pub(super) fn refreshes(mode: Mode, refresh: Duration) -> u32 {
+    let hz = 1. / refresh.as_secs_f64();
+    // Displays report 59.94 or 60.01 Hz for 60.
+    let at_most = |target: f64| (hz / target - 0.05).ceil();
+    let every = match mode {
+        Mode::Fluid if cfg!(target_os = "macos") => at_most(60.),
+        Mode::Balanced if cfg!(target_os = "macos") => at_most(30.),
+        _ => (frame_period(mode, Some(refresh)).as_secs_f64() * hz).round(),
+    };
+    every.clamp(1., 16.) as u32
+}
+
 #[cfg(test)]
 mod tests {
     use super::{Clock, Mode};
@@ -128,5 +146,19 @@ mod tests {
             500. - super::config()["chartLagIntervals"].as_f64().unwrap() * 1000.
                 - super::config()["chartLagSlackMs"].as_f64().unwrap()
         );
+    }
+    #[test]
+    fn frames_are_as_far_apart_as_the_mode_says() {
+        let every = |mode| {
+            [59.94, 60.01, 120., 144., 240.]
+                .map(|hz| super::refreshes(mode, Duration::from_secs_f64(1. / hz)))
+        };
+        if cfg!(target_os = "macos") {
+            assert_eq!(every(Mode::Fluid), [1, 1, 2, 3, 4]);
+            assert_eq!(every(Mode::Balanced), [2, 2, 4, 5, 8]);
+        } else {
+            assert_eq!(every(Mode::Fluid), [1; 5]);
+            assert_eq!(every(Mode::Balanced), [1, 1, 2, 2, 4]);
+        }
     }
 }

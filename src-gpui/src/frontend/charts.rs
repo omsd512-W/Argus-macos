@@ -2158,17 +2158,14 @@ impl Desktop {
             layer.update(cx, |layer, _| layer.pixel_timer = None);
         }
 
-        let every = (motion::frame_period(mode, Some(refresh)).as_secs_f64()
-            / refresh.as_secs_f64())
-        .round()
-        .clamp(1., 16.) as u8;
+        let every = motion::refreshes(mode, refresh);
         let vblanks = if every > 1 {
             self.charts
                 .layer
                 .as_ref()
                 .and_then(|layer| layer.read(cx).last_balanced_at)
                 .map_or(1, |last| {
-                    let target = refresh * u32::from(every);
+                    let target = refresh * every;
                     let remaining = target.saturating_sub(last.elapsed());
                     ((remaining.as_secs_f64() / refresh.as_secs_f64())
                         .round()
@@ -2186,10 +2183,7 @@ impl Desktop {
                 let mode = this.charts.clock.borrow().mode;
                 let refresh =
                     motion::frame_period(motion::Mode::Fluid, window.refresh_interval(cx));
-                let every = (motion::frame_period(mode, Some(refresh)).as_secs_f64()
-                    / refresh.as_secs_f64())
-                .round()
-                .clamp(1., 16.) as u32;
+                let every = motion::refreshes(mode, refresh);
                 let due = if every > 1 {
                     let now = Instant::now();
                     this.charts
