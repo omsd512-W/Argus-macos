@@ -95,7 +95,7 @@ open target/release/bundle/Argus.app
 | 任务栏监控、托盘图标样式 | macOS 没有任务栏；菜单栏图标只显示 CPU 占用 |
 | 应用内更新 | 尚未实现，界面中不列出 |
 
-采集方式、统计口径与限制的依据见[架构文档的“macOS 移植”一节](../docs/architecture/README.md#macos-移植)。
+采集方式、统计口径与限制的依据见[架构文档的“macOS 移植”](../docs/architecture/macos.md)。
 
 ## 快捷键
 

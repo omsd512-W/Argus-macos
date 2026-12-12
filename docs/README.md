@@ -73,6 +73,7 @@
 - [特权服务](architecture/privileged-service.md)：安装、授权边界、IPC 与验证
 - [管理员启动](architecture/administrator-startup.md)：启动通道、权限切换与迁移
 - [系统任务管理器替换](architecture/task-manager.md)：启动路径、开启与恢复、更新和卸载
+- [macOS 移植](architecture/macos.md)：不可用的能力、采集方式与口径、窗口与打包
 
 ## 设计
 
