@@ -94,5 +94,7 @@
     "unsupportedTitle": "Não é possível ler a temperatura da CPU neste processador",
     "chosenOff": "As leituras com esta marca mostram “{word}” até que os sensores do kernel sejam ativados.",
     "chosenFailing": "Os sensores do kernel estão indisponíveis; as leituras com esta marca mostram “{word}”."
-  }
+  },
+  "followSystem": "Igual ao sistema",
+  "systemFont": "Fonte do sistema"
 }

@@ -75,5 +75,22 @@
     "rule3": "Büyük güç, büyük sorumluluk getirir.",
     "identityWithPrivileges": "{identity} · Tüm ayrıcalıklar",
     "confirm": "Yine de çalıştır"
+  },
+  "finder": {
+    "title": "Finder'ı Yeniden Başlat",
+    "restart": "Yeniden başlat",
+    "confirm": "Finder kapanıp otomatik olarak yeniden açılır; masaüstü simgeleri ve Finder pencereleri kısa süreliğine kaybolur.",
+    "restarting": "Finder yeniden başlatılıyor…",
+    "done": "Finder yeniden başlatıldı.",
+    "recover": "Finder'ı Aç",
+    "error": {
+      "stale": "Finder kapandı veya değişti; listeyi yenileyip tekrar deneyin.",
+      "unsupported": "Bu Finder güvenli şekilde yeniden başlatılamıyor; çalışır durumda bırakıldı.",
+      "permission": "Bu kullanıcının Finder'ı sonlandırılamadı; yeniden başlatma yapılmadı.",
+      "prepare": "Finder yeniden başlatmaya hazırlanamadı; çalışır durumda bırakıldı.",
+      "shutdown": "Finder kapanmayı tamamlamadı; kısa süre sonra tekrar deneyin.",
+      "restore": "Finder geri gelmedi; açmak için “Finder'ı Aç” seçeneğini kullanın.",
+      "busy": "Finder yeniden başlatılıyor; kısa süre sonra tekrar deneyin."
+    }
   }
 }

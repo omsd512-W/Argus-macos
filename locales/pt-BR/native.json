@@ -52,7 +52,8 @@
     "show": "Mostrar Argus",
     "quit": "Sair",
     "update": "Atualizar para {version}…",
-    "tooltip": "CPU {cpu}%  Memória {memory}%"
+    "tooltip": "CPU {cpu}%  Memória {memory}%",
+    "title": "CPU {cpu}%"
   },
   "startup": {
     "managed": "Este aplicativo não permite alterações manuais nesta tarefa de inicialização.",
@@ -70,7 +71,8 @@
     "pickTask": "Escolha um aplicativo ou arquivo para executar",
     "pickFailed": "Não foi possível abrir a caixa de diálogo para escolher um arquivo ou pasta.",
     "invalidInterval": "Este intervalo de atualização não é suportado",
-    "autostartNotInstalled": "Esta janela foi aberta pela substituição do Gerenciador de Tarefas e nenhuma instalação do Argus foi encontrada, portanto não é possível ativar a inicialização automática aqui. Feche o Argus, execute-o diretamente e ative esta opção."
+    "autostartNotInstalled": "Esta janela foi aberta pela substituição do Gerenciador de Tarefas e nenhuma instalação do Argus foi encontrada, portanto não é possível ativar a inicialização automática aqui. Feche o Argus, execute-o diretamente e ative esta opção.",
+    "noHomeFolder": "A pasta pessoal não foi encontrada; não é possível alterar a abertura ao iniciar a sessão."
   },
   "updater": {
     "devBuild": "Versões de desenvolvimento não verificam atualizações.",
@@ -96,7 +98,8 @@
     "noDataFolder": "Não foi possível encontrar a pasta para atualizações baixadas",
     "saveFailed": "Não foi possível salvar a atualização baixada: {error}",
     "keptChanged": "O pacote de atualização baixado foi modificado ou removido; ele será baixado novamente.",
-    "cancelled": "A autorização de administrador foi cancelada; a atualização não foi instalada."
+    "cancelled": "A autorização de administrador foi cancelada; a atualização não foi instalada.",
+    "unsupported": "A instalação de atualizações ainda não é compatível com o macOS."
   },
   "core": {
     "connections": {
@@ -304,5 +307,17 @@
     "notReady": "A autorização de inicialização como administrador não está pronta.",
     "taskRejected": "O Agendador de Tarefas do Windows não conseguiu criar a tarefa de inicialização como administrador, portanto esse modo não foi ativado. A proteção de tarefas agendadas em softwares de segurança, como o 360, pode ser a causa. Verifique o registro de bloqueios correspondente; se ele identificar uma operação do Argus, permita esta alteração e tente novamente. Se não houver registro correspondente, forneça o log de diagnóstico do Argus.",
     "revokedRestartFailed": "A autorização de inicialização como administrador foi revogada. Este processo ainda está sendo executado com privilégios de administrador; feche e abra o Argus novamente para executá-lo com permissões de usuário padrão."
+  },
+  "menu": {
+    "about": "Sobre o {app}",
+    "settings": "Ajustes…",
+    "hide": "Ocultar {app}",
+    "hideOthers": "Ocultar Outros",
+    "showAll": "Mostrar Tudo",
+    "quit": "Encerrar {app}",
+    "edit": "Editar",
+    "minimize": "Minimizar",
+    "zoom": "Zoom",
+    "close": "Fechar Janela"
   }
 }

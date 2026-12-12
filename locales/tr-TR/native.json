@@ -51,7 +51,8 @@
     "show": "Argus'u göster",
     "quit": "Çık",
     "update": "{version} sürümüne güncelle…",
-    "tooltip": "CPU {cpu}%  Bellek {memory}%"
+    "tooltip": "CPU {cpu}%  Bellek {memory}%",
+    "title": "CPU %{cpu}"
   },
   "startup": {
     "managed": "Bu uygulama, bu başlangıç görevinde elle değişiklik yapılmasına izin vermiyor.",
@@ -69,7 +70,8 @@
     "pickTask": "Çalıştırılacak uygulamayı veya dosyayı seçin",
     "pickFailed": "Dosya veya klasör seçme iletişim kutusu açılamadı.",
     "invalidInterval": "Bu yenileme aralığı desteklenmiyor",
-    "autostartNotInstalled": "Bu pencere Görev Yöneticisi değiştirmesi tarafından açıldı ve yüklü bir Argus bulunamadı; bu yüzden oturum açılınca başlatma buradan açılamıyor. Argus'tan çıkın, doğrudan çalıştırın, ardından bunu açın."
+    "autostartNotInstalled": "Bu pencere Görev Yöneticisi değiştirmesi tarafından açıldı ve yüklü bir Argus bulunamadı; bu yüzden oturum açılınca başlatma buradan açılamıyor. Argus'tan çıkın, doğrudan çalıştırın, ardından bunu açın.",
+    "noHomeFolder": "Ana klasör bulunamadı; girişte başlatma ayarı değiştirilemiyor."
   },
   "updater": {
     "devBuild": "Geliştirme derlemeleri güncellemeleri denetlemez.",
@@ -95,7 +97,8 @@
     "noDataFolder": "İndirilen güncellemelerin klasörü bulunamadı",
     "saveFailed": "İndirilen güncelleme kaydedilemedi: {error}",
     "keptChanged": "İndirilen güncelleme değiştirildi veya kaldırıldı; yeniden indirilecek.",
-    "cancelled": "Yönetici izni reddedildi; güncelleme yüklenmedi."
+    "cancelled": "Yönetici izni reddedildi; güncelleme yüklenmedi.",
+    "unsupported": "macOS'ta güncelleme yükleme henüz desteklenmiyor."
   },
   "core": {
     "connections": {
@@ -303,5 +306,17 @@
     "notReady": "Yönetici başlatma yetkilendirmesi hazır değil.",
     "taskRejected": "Windows Görev Zamanlayıcı yönetici başlatma görevini oluşturamadığından yönetici başlatması etkinleştirilmedi. Bunun nedeni 360 gibi güvenlik yazılımlarındaki zamanlanmış görev koruması olabilir. İlgili engelleme günlüğünü denetleyin; bir Argus işlemini belirtiyorsa bu değişikliğe izin verip yeniden deneyin. Eşleşen bir kayıt yoksa Argus tanılama günlüğünü sağlayın.",
     "revokedRestartFailed": "Yönetici başlatma yetkilendirmesi iptal edildi. Bu işlem hâlâ yönetici izinlerine sahip; standart izinlerle çalışmak için Argus'tan çıkıp yeniden açın."
+  },
+  "menu": {
+    "about": "{app} Hakkında",
+    "settings": "Ayarlar…",
+    "hide": "{app} Uygulamasını Gizle",
+    "hideOthers": "Diğerlerini Gizle",
+    "showAll": "Tümünü Göster",
+    "quit": "{app} Uygulamasından Çık",
+    "edit": "Düzen",
+    "minimize": "Simge Durumuna Küçült",
+    "zoom": "Yakınlaştır",
+    "close": "Pencereyi Kapat"
   }
 }

@@ -94,5 +94,7 @@
     "unsupportedTitle": "Bu işlemcide CPU sıcaklığı okunamıyor",
     "chosenOff": "Bu işareti taşıyan değerler, çekirdek sensörleri etkinleştirilene kadar “{word}” olarak gösterilir.",
     "chosenFailing": "Çekirdek sensörleri kullanılamıyor; bu işareti taşıyan değerler “{word}” olarak gösterilir."
-  }
+  },
+  "followSystem": "Sistemle aynı",
+  "systemFont": "Sistem Yazı Tipi"
 }

@@ -75,5 +75,22 @@
     "rule3": "Com grandes poderes vêm grandes responsabilidades.",
     "identityWithPrivileges": "{identity} · Todos os privilégios",
     "confirm": "Executar mesmo assim"
+  },
+  "finder": {
+    "title": "Reiniciar o Finder",
+    "restart": "Reiniciar",
+    "confirm": "O Finder será encerrado e reaberto automaticamente; os ícones da mesa e as janelas do Finder desaparecem por alguns instantes.",
+    "restarting": "Reiniciando o Finder…",
+    "done": "Finder reiniciado.",
+    "recover": "Abrir o Finder",
+    "error": {
+      "stale": "O Finder foi encerrado ou mudou; atualize a lista e tente novamente.",
+      "unsupported": "Este Finder não pode ser reiniciado com segurança; ele continua em execução.",
+      "permission": "Não foi possível encerrar o Finder deste usuário; nada foi reiniciado.",
+      "prepare": "Não foi possível preparar o Finder para reiniciar; ele continua em execução.",
+      "shutdown": "O Finder não terminou de encerrar; tente novamente em instantes.",
+      "restore": "O Finder não voltou; use “Abrir o Finder” para abri-lo.",
+      "busy": "O Finder está reiniciando; tente novamente em instantes."
+    }
   }
 }
