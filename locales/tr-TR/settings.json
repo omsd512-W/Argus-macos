@@ -358,6 +358,7 @@
     "history": {
       "title": "Geçmişi kaydet",
       "on": "Genellikle her 5 saniyede bir kaynak kullanımını ve en yoğun işlemleri kaydeder. Veriler bu bilgisayarda kalır.",
+      "on@mac": "Genellikle her 5 saniyede bir kaynak kullanımını ve en yoğun işlemleri kaydeder. Veriler bu Mac'te kalır.",
       "off": "Kapalı. Mevcut kayıtlar yine saklama sınırlarına göre kaldırılır veya şimdi temizlenebilir.",
       "error": "Geçmiş ayarı değiştirilemedi: {error}",
       "saved": "Kayıtlı geçmiş",
@@ -657,6 +658,7 @@
     "log": {
       "title": "Günlük",
       "desc": "Tanılama günlükleri bu bilgisayarda kalır; komut satırlarını, kimlik bilgilerini ve dosya içeriklerini içermez. Sorun bildirirken günlüğü ekleyin; herkese açık paylaşmadan önce yollarında kullanıcı adı olup olmadığını denetleyin.",
+      "desc@mac": "Tanılama günlükleri bu Mac'te kalır; komut satırlarını, kimlik bilgilerini ve dosya içeriklerini içermez. Sorun bildirirken günlüğü ekleyin; herkese açık paylaşmadan önce yollarında kullanıcı adı olup olmadığını denetleyin.",
       "open": "Günlük klasörünü aç"
     },
     "diagnostics": {

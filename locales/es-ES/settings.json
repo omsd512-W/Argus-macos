@@ -358,6 +358,7 @@
     "history": {
       "title": "Registrar historial",
       "on": "Normalmente registra el uso de recursos y los procesos de mayor consumo cada 5 segundos. Los datos se guardan solo en este equipo.",
+      "on@mac": "Normalmente registra el uso de recursos y los procesos de mayor consumo cada 5 segundos. Los datos se guardan solo en este Mac.",
       "off": "Desactivado. Los registros existentes se siguen eliminando según los límites de conservación y también pueden borrarse ahora.",
       "error": "No se pudo cambiar la configuración del historial: {error}",
       "saved": "Historial guardado",
@@ -666,6 +667,7 @@
     "log": {
       "title": "Registro",
       "desc": "Los registros de diagnóstico se guardan solo en este equipo y omiten líneas de comando, credenciales y contenido de archivos. Adjunte el registro al informar de un problema; antes de publicarlo, revise si sus rutas contienen nombres de usuario.",
+      "desc@mac": "Los registros de diagnóstico se guardan solo en este Mac y omiten líneas de comando, credenciales y contenido de archivos. Adjunte el registro al informar de un problema; antes de publicarlo, revise si sus rutas contienen nombres de usuario.",
       "open": "Abrir carpeta de registro"
     },
     "diagnostics": {

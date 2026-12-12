@@ -45,6 +45,7 @@
     "hotkey": "Argus'u göstermek veya gizlemek için istediğiniz zaman {hotkey} tuşlarına basın; bu, Ayarlar'dan değiştirilebilir.",
     "hotkeyOff": "Argus'u gösterme veya gizleme kısayolu kapalı. Ayarlar'dan yeniden açılabilir.",
     "hotkeyTaken": "{shortcut}, Windows veya başka bir uygulama (muhtemelen çalışan başka bir Argus) tarafından kullanılıyor. Ayarlar'dan farklı bir tuş bileşimi seçin.",
+    "hotkeyTaken@mac": "{shortcut}, macOS veya başka bir uygulama (muhtemelen çalışan başka bir Argus) tarafından kullanılıyor. Ayarlar'dan farklı bir tuş bileşimi seçin.",
     "hotkeyProblem": "{problem} Kısayol Ayarlar'dan değiştirilebilir."
   },
   "components": {

@@ -310,6 +310,7 @@
     "move": "Geçmiş taşınamadı. Hedefte aynı adlı dosyalar olup olmadığını ve iki klasörün erişim haklarını denetleyin.",
     "save": "Geçmiş ayarları kaydedilemedi.",
     "open": "Geçmiş klasörü Dosya Gezgini'nde açılamadı.",
+    "open@mac": "Geçmiş klasörü Finder'da açılamadı.",
     "clear": "Geçmiş temizlenemedi. Klasörün izinlerini ve dosyalarının kullanımda olup olmadığını denetleyin."
   },
   "picker": {

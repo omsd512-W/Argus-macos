@@ -10,6 +10,7 @@
   "run": "Exécuter",
   "running": "Démarrage…",
   "waiting": "En attente de la fin du démarrage ou de l’autorisation par Windows.",
+  "waiting@mac": "En attente de la fin du démarrage ou de l’autorisation par macOS.",
   "started": "Nouvelle tâche soumise.",
   "code": "Code d’erreur : {code}",
   "explorer": {
@@ -36,13 +37,15 @@
     "cancelled": "L’autorisation Windows a été annulée. La tâche n’a pas été démarrée.",
     "notFound": "L’application ou le chemin d’accès est introuvable. Vérifiez l’entrée ou choisissez Parcourir.",
     "accessDenied": "Windows a refusé le lancement. Vérifiez les autorisations d’accès.",
+    "accessDenied@mac": "macOS a refusé le lancement. Vérifiez les autorisations d’accès.",
     "logonFailed": "Le nom d’utilisateur ou le mot de passe est incorrect, ou le compte ne peut pas ouvrir de session interactive.",
     "identityUnavailable": "Impossible d’obtenir un jeton pour l’identité système sélectionnée. Vérifiez que le service Windows associé n’est pas désactivé.",
     "standardUnavailable": "L’environnement de lancement avec autorisation standard n’a pas pu être préparé.",
     "elevationRequired": "Cette application nécessite des autorisations d’administrateur. Sélectionnez Exécuter en tant qu’administrateur et réessayez.",
     "noAssociation": "Aucune application n’est associée à cet élément.",
     "busy": "Une autre demande de lancement est toujours en cours. Réessayez sous peu.",
-    "os": "Windows n’a pas pu démarrer cette tâche."
+    "os": "Windows n’a pas pu démarrer cette tâche.",
+    "os@mac": "macOS n’a pas pu démarrer cette tâche."
   },
   "identity": {
     "label": "Exécuter en tant que",

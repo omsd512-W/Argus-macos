@@ -358,6 +358,7 @@
     "history": {
       "title": "Verlauf aufzeichnen",
       "on": "Zeichnet die Ressourcennutzung und die am stärksten ausgelasteten Prozesse normalerweise alle 5 Sekunden auf. Die Daten bleiben ausschließlich auf diesem PC.",
+      "on@mac": "Zeichnet die Ressourcennutzung und die am stärksten ausgelasteten Prozesse normalerweise alle 5 Sekunden auf. Die Daten bleiben ausschließlich auf diesem Mac.",
       "off": "Aus. Vorhandene Datensätze werden weiterhin nach den Aufbewahrungsgrenzen entfernt oder können jetzt gelöscht werden.",
       "error": "Die Verlaufseinstellung konnte nicht geändert werden: {error}",
       "saved": "Gespeicherter Verlauf",
@@ -657,6 +658,7 @@
     "log": {
       "title": "Protokoll",
       "desc": "Diagnoseprotokolle bleiben auf diesem PC und enthalten keine Befehlszeilen, Anmeldeinformationen oder Dateiinhalte. Fügen Sie das Protokoll einem Fehlerbericht bei; prüfen Sie vor dem Veröffentlichen, ob die Pfade darin Benutzernamen enthalten.",
+      "desc@mac": "Diagnoseprotokolle bleiben auf diesem Mac und enthalten keine Befehlszeilen, Anmeldeinformationen oder Dateiinhalte. Fügen Sie das Protokoll einem Fehlerbericht bei; prüfen Sie vor dem Veröffentlichen, ob die Pfade darin Benutzernamen enthalten.",
       "open": "Protokollordner öffnen"
     },
     "diagnostics": {

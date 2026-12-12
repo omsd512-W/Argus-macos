@@ -45,6 +45,7 @@
     "hotkey": "{hotkey} で Argus を表示または非表示にできます。ショートカットは設定で変更できます。",
     "hotkeyOff": "Argus を表示または非表示にするショートカットは無効です。設定で有効にできます。",
     "hotkeyTaken": "{shortcut} は Windows または別のアプリが使用しています。別の Argus インスタンスが使用している場合もあります。設定で別の組み合わせを選択してください。",
+    "hotkeyTaken@mac": "{shortcut} は macOS または別のアプリが使用しています。別の Argus インスタンスが使用している場合もあります。設定で別の組み合わせを選択してください。",
     "hotkeyProblem": "{problem} ショートカットは設定で変更できます。"
   },
   "components": {

@@ -45,6 +45,7 @@
     "hotkey": "Pressione {hotkey} a qualquer momento para exibir ou ocultar o Argus; o atalho pode ser alterado em Configurações.",
     "hotkeyOff": "O atalho global para exibir ou ocultar o Argus está desativado. Ele pode ser reativado em Configurações.",
     "hotkeyTaken": "{shortcut} já está em uso pelo Windows ou por outro aplicativo (inclusive outra instância do Argus). Escolha outra combinação em Configurações.",
+    "hotkeyTaken@mac": "{shortcut} já está em uso pelo macOS ou por outro aplicativo (inclusive outra instância do Argus). Escolha outra combinação em Configurações.",
     "hotkeyProblem": "{problem} O atalho pode ser alterado em Configurações."
   },
   "components": {

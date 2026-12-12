@@ -314,6 +314,7 @@
     "move": "Impossible de déplacer l’historique. Vérifiez si la destination contient des fichiers du même nom, ainsi que les droits d’accès des deux dossiers.",
     "save": "Impossible d’enregistrer les paramètres de l’historique.",
     "open": "Impossible d’ouvrir le dossier de l’historique dans l’Explorateur de fichiers.",
+    "open@mac": "Impossible d’ouvrir le dossier de l’historique dans le Finder.",
     "clear": "Impossible d’effacer l’historique. Vérifiez les autorisations du dossier et si des fichiers sont en cours d’utilisation."
   },
   "picker": {

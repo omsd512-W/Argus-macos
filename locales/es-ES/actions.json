@@ -11,6 +11,7 @@
       "accessDeniedPrivileged": "Windows rechazó la operación, incluso con permisos de administrador. Es posible que Windows o un programa de seguridad protejan este proceso.",
       "notFound": "El proceso ya ha finalizado.",
       "critical": "Es un proceso crítico del sistema. Finalizarlo provocaría un fallo de Windows, por lo que se ha bloqueado la operación.",
+      "critical@mac": "Es un proceso crítico del sistema. Finalizarlo provocaría un fallo de macOS, por lo que se ha bloqueado la operación.",
       "refused": "Argus no permite finalizar este proceso.",
       "serviceOutdated": "Acceso denegado. La versión del servicio privilegiado no es compatible; actualice el servicio y vuelva a intentarlo.",
       "criticalityUnknown": "Argus no pudo comprobar si es un proceso crítico del sistema, por lo que se ha bloqueado la operación."
@@ -143,8 +144,10 @@
       "accessDenied@mac": "Acceso denegado. macOS solo permite a Argus actuar sobre los procesos del usuario actual.",
       "accessDeniedPrivileged": "Windows rechazó la operación, incluso con permisos de administrador. Es posible que Windows o un programa de seguridad protejan este proceso.",
       "refused": "Es un proceso del sistema, está congelado por Windows o, si se suspende, la pantalla o Argus dejarían de responder.",
+      "refused@mac": "Es un proceso del sistema, está congelado por macOS o, si se suspende, la pantalla o Argus dejarían de responder.",
       "serviceOutdated": "Acceso denegado. La versión del servicio privilegiado no es compatible; actualice el servicio y vuelva a intentarlo.",
       "critical": "{name} es un proceso crítico del sistema. Suspenderlo haría que Windows dejara de responder, por lo que se ha bloqueado la operación.",
+      "critical@mac": "{name} es un proceso crítico del sistema. Suspenderlo haría que macOS dejara de responder, por lo que se ha bloqueado la operación.",
       "stillSuspended": "Es posible que {name} siga suspendido: no se pudieron reanudar algunos subprocesos o leer su estado. Inténtelo de nuevo."
     },
     "on": {

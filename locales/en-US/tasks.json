@@ -10,6 +10,7 @@
   "run": "Run",
   "running": "Starting…",
   "waiting": "Waiting for Windows to finish starting the task or request authorization.",
+  "waiting@mac": "Waiting for macOS to finish starting the task or request authorization.",
   "started": "New task submitted.",
   "code": "Error code: {code}",
   "explorer": {
@@ -36,13 +37,15 @@
     "cancelled": "Windows authorization was canceled. The task was not started.",
     "notFound": "The app or path could not be found. Check the input or choose Browse.",
     "accessDenied": "Windows denied the launch. Check the access permissions.",
+    "accessDenied@mac": "macOS denied the launch. Check the access permissions.",
     "logonFailed": "The user name or password is incorrect, or the account cannot sign in interactively.",
     "identityUnavailable": "Could not obtain a token for the selected system identity. Make sure its Windows service is not disabled.",
     "standardUnavailable": "The standard-permission launch environment could not be prepared.",
     "elevationRequired": "This app requires administrator permissions. Select Run as administrator and retry.",
     "noAssociation": "No application is associated with this item.",
     "busy": "Another launch request is still in progress. Try again shortly.",
-    "os": "Windows could not start this task."
+    "os": "Windows could not start this task.",
+    "os@mac": "macOS could not start this task."
   },
   "identity": {
     "label": "Run as",

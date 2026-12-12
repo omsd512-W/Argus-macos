@@ -358,6 +358,7 @@
     "history": {
       "title": "Record history",
       "on": "Usually records resource usage and the top processes every 5 seconds. The data stays on this PC.",
+      "on@mac": "Usually records resource usage and the top processes every 5 seconds. The data stays on this Mac.",
       "off": "Off. Existing records are still removed by the retention limits, or can be cleared now.",
       "error": "Couldn't change the history setting: {error}",
       "saved": "Saved history",
@@ -657,6 +658,7 @@
     "log": {
       "title": "Log",
       "desc": "Diagnostic logs stay on this PC and omit command lines, credentials and file contents. Attach the log when reporting a problem; before sharing it publicly, check its paths for user names.",
+      "desc@mac": "Diagnostic logs stay on this Mac and omit command lines, credentials and file contents. Attach the log when reporting a problem; before sharing it publicly, check its paths for user names.",
       "open": "Open log folder"
     },
     "diagnostics": {

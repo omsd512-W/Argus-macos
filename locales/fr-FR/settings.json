@@ -358,6 +358,7 @@
     "history": {
       "title": "Enregistrer l’historique",
       "on": "Enregistre normalement toutes les 5 secondes les ressources utilisées et les processus les plus chargés. Les données restent uniquement sur ce PC.",
+      "on@mac": "Enregistre normalement toutes les 5 secondes les ressources utilisées et les processus les plus chargés. Les données restent uniquement sur ce Mac.",
       "off": "Désactivé. Les enregistrements existants sont toujours supprimés selon les limites de conservation, ou peuvent être effacés maintenant.",
       "error": "Impossible de modifier le paramètre d’historique : {error}",
       "saved": "Historique enregistré",
@@ -666,6 +667,7 @@
     "log": {
       "title": "Journal",
       "desc": "Les journaux de diagnostic restent sur ce PC et ne contiennent ni lignes de commande, ni informations d’identification, ni contenu de fichiers. Joignez le journal à tout rapport de problème ; avant de le publier, vérifiez si ses chemins contiennent des noms d’utilisateur.",
+      "desc@mac": "Les journaux de diagnostic restent sur ce Mac et ne contiennent ni lignes de commande, ni informations d’identification, ni contenu de fichiers. Joignez le journal à tout rapport de problème ; avant de le publier, vérifiez si ses chemins contiennent des noms d’utilisateur.",
       "open": "Ouvrir le dossier des journaux"
     },
     "diagnostics": {

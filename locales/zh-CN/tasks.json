@@ -10,6 +10,7 @@
   "run": "运行",
   "running": "正在启动…",
   "waiting": "正在等待 Windows 完成启动或授权。",
+  "waiting@mac": "正在等待 macOS 完成启动或授权。",
   "started": "已提交新任务。",
   "code": "错误码：{code}",
   "explorer": {
@@ -36,13 +37,15 @@
     "cancelled": "已取消 Windows 授权，任务未启动。",
     "notFound": "找不到指定的程序或路径，请检查输入或通过“浏览”选择。",
     "accessDenied": "Windows 拒绝了本次启动，请检查访问权限。",
+    "accessDenied@mac": "macOS 拒绝了本次启动，请检查访问权限。",
     "logonFailed": "用户名或密码不正确，或目标账户当前不允许交互登录。",
     "identityUnavailable": "无法获取所选系统身份的令牌，请确认相关系统服务未被禁用。",
     "standardUnavailable": "无法准备普通权限的启动环境。",
     "elevationRequired": "此程序需要管理员权限，可勾选“以管理员身份运行”后重试。",
     "noAssociation": "没有可打开此项目的关联应用。",
     "busy": "另一项启动请求仍在进行，请稍后再试。",
-    "os": "Windows 未能启动此任务。"
+    "os": "Windows 未能启动此任务。",
+    "os@mac": "macOS 未能启动此任务。"
   },
   "identity": {
     "label": "运行身份",

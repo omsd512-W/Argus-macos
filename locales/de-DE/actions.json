@@ -11,6 +11,7 @@
       "accessDeniedPrivileged": "Windows hat den Vorgang auch mit Administratorrechten abgelehnt. Möglicherweise schützt Windows oder eine Sicherheitssoftware diesen Prozess.",
       "notFound": "Der Prozess wurde bereits beendet.",
       "critical": "Es handelt sich um einen kritischen Systemprozess. Das Beenden würde Windows zum Absturz bringen; die Aktion wurde blockiert.",
+      "critical@mac": "Es handelt sich um einen kritischen Systemprozess. Das Beenden würde macOS zum Absturz bringen; die Aktion wurde blockiert.",
       "refused": "Argus lässt das Beenden dieses Prozesses nicht zu.",
       "serviceOutdated": "Zugriff verweigert. Die Version des privilegierten Dienstes ist nicht kompatibel; aktualisieren Sie den Dienst und versuchen Sie es erneut.",
       "criticalityUnknown": "Argus konnte nicht prüfen, ob es sich um einen kritischen Systemprozess handelt; die Aktion wurde blockiert."
@@ -132,8 +133,10 @@
       "accessDenied@mac": "Zugriff verweigert. Unter macOS kann Argus nur auf Prozesse des aktuellen Benutzers einwirken.",
       "accessDeniedPrivileged": "Windows hat den Vorgang auch mit Administratorrechten abgelehnt. Möglicherweise schützt Windows oder eine Sicherheitssoftware diesen Prozess.",
       "refused": "Es handelt sich um einen Systemprozess, Windows hat ihn eingefroren, oder beim Anhalten würden der Bildschirm oder Argus nicht mehr reagieren.",
+      "refused@mac": "Es handelt sich um einen Systemprozess, macOS hat ihn eingefroren, oder beim Anhalten würden der Bildschirm oder Argus nicht mehr reagieren.",
       "serviceOutdated": "Zugriff verweigert. Die Version des privilegierten Dienstes ist nicht kompatibel; aktualisieren Sie den Dienst und versuchen Sie es erneut.",
       "critical": "{name} ist ein kritischer Systemprozess. Das Anhalten würde Windows einfrieren; die Aktion wurde blockiert.",
+      "critical@mac": "{name} ist ein kritischer Systemprozess. Das Anhalten würde macOS einfrieren; die Aktion wurde blockiert.",
       "stillSuspended": "{name} ist möglicherweise noch angehalten: Einige Threads konnten nicht fortgesetzt oder ihr Zustand nicht gelesen werden. Versuchen Sie es erneut."
     },
     "on": {

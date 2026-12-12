@@ -314,6 +314,7 @@
     "move": "No se pudo mover el historial. Compruebe si el destino tiene archivos con el mismo nombre y los permisos de acceso de ambas carpetas.",
     "save": "No se pudo guardar la configuración del historial.",
     "open": "No se pudo abrir la carpeta del historial en el Explorador de archivos.",
+    "open@mac": "No se pudo abrir la carpeta del historial en el Finder.",
     "clear": "No se pudo borrar el historial. Compruebe los permisos de la carpeta y si hay archivos en uso."
   },
   "picker": {

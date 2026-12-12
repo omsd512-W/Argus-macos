@@ -11,6 +11,7 @@
       "accessDeniedPrivileged": "Windows, yönetici haklarıyla bile işlemi reddetti. Bu işlem Windows veya güvenlik yazılımı tarafından korunuyor olabilir.",
       "notFound": "İşlem zaten sonlanmış.",
       "critical": "Bu, kritik bir sistem işlemi. Sonlandırılması Windows'un çökmesine yol açacağından eylem engellendi.",
+      "critical@mac": "Bu, kritik bir sistem işlemi. Sonlandırılması macOS'un çökmesine yol açacağından eylem engellendi.",
       "refused": "Argus bu işlemin sonlandırılmasına izin vermiyor.",
       "serviceOutdated": "Erişim reddedildi. Ayrıcalıklı hizmet sürümü uyumsuz; hizmeti güncelleyip tekrar deneyin.",
       "criticalityUnknown": "Argus bunun kritik bir sistem işlemi olup olmadığını denetleyemediği için eylem engellendi."
@@ -132,8 +133,10 @@
       "accessDenied@mac": "Erişim reddedildi. macOS, Argus'un yalnızca geçerli kullanıcının işlemleri üzerinde işlem yapmasına izin verir.",
       "accessDeniedPrivileged": "Windows, yönetici haklarıyla bile işlemi reddetti. Bu işlem Windows veya güvenlik yazılımı tarafından korunuyor olabilir.",
       "refused": "Bu bir sistem işlemi, Windows tarafından dondurulmuş bir işlem ya da askıya alınması ekranın veya Argus'un yanıt vermemesine yol açacak bir işlem.",
+      "refused@mac": "Bu bir sistem işlemi, macOS tarafından dondurulmuş bir işlem ya da askıya alınması ekranın veya Argus'un yanıt vermemesine yol açacak bir işlem.",
       "serviceOutdated": "Erişim reddedildi. Ayrıcalıklı hizmet sürümü uyumsuz; hizmeti güncelleyip tekrar deneyin.",
       "critical": "{name} kritik bir sistem işlemi. Askıya alınması Windows'un yanıt vermemesine yol açacağından eylem engellendi.",
+      "critical@mac": "{name} kritik bir sistem işlemi. Askıya alınması macOS'un yanıt vermemesine yol açacağından eylem engellendi.",
       "stillSuspended": "{name} hâlâ askıda olabilir: bazı iş parçacıkları sürdürülemedi ya da durumları okunamadı. Tekrar deneyin."
     },
     "on": {

@@ -11,6 +11,7 @@
       "accessDeniedPrivileged": "Windows a refusé l’opération, même avec les droits d’administrateur. Ce processus est peut-être protégé par Windows ou par un logiciel de sécurité.",
       "notFound": "Le processus est déjà terminé.",
       "critical": "Il s’agit d’un processus système critique. Son arrêt ferait planter Windows ; l’opération a été bloquée.",
+      "critical@mac": "Il s’agit d’un processus système critique. Son arrêt ferait planter macOS ; l’opération a été bloquée.",
       "refused": "Argus n’autorise pas l’arrêt de ce processus.",
       "serviceOutdated": "Accès refusé. La version du service privilégié est incompatible ; mettez le service à jour et réessayez.",
       "criticalityUnknown": "Argus n’a pas pu vérifier s’il s’agit d’un processus système critique ; l’opération a été bloquée."
@@ -143,8 +144,10 @@
       "accessDenied@mac": "Accès refusé. macOS n’autorise Argus à agir que sur les processus de l’utilisateur actuel.",
       "accessDeniedPrivileged": "Windows a refusé l’opération, même avec les droits d’administrateur. Ce processus est peut-être protégé par Windows ou par un logiciel de sécurité.",
       "refused": "Il s’agit d’un processus système, d’un processus gelé par Windows, ou d’un processus dont la suspension empêcherait l’écran ou Argus de répondre.",
+      "refused@mac": "Il s’agit d’un processus système, d’un processus gelé par macOS, ou d’un processus dont la suspension empêcherait l’écran ou Argus de répondre.",
       "serviceOutdated": "Accès refusé. La version du service privilégié est incompatible ; mettez le service à jour et réessayez.",
       "critical": "{name} est un processus système critique. Le suspendre bloquerait Windows ; l’opération a été bloquée.",
+      "critical@mac": "{name} est un processus système critique. Le suspendre bloquerait macOS ; l’opération a été bloquée.",
       "stillSuspended": "{name} est peut-être encore suspendu : certains threads n’ont pas pu être repris ou leur état n’a pas pu être lu. Réessayez."
     },
     "on": {

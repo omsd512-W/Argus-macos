@@ -10,6 +10,7 @@
   "run": "Executar",
   "running": "Iniciando…",
   "waiting": "Aguardando o Windows concluir a inicialização ou solicitar autorização.",
+  "waiting@mac": "Aguardando o macOS concluir a inicialização ou solicitar autorização.",
   "started": "Nova tarefa enviada.",
   "code": "Código de erro: {code}",
   "explorer": {
@@ -36,13 +37,15 @@
     "cancelled": "A autorização do Windows foi cancelada. A tarefa não foi iniciada.",
     "notFound": "Não foi possível encontrar o aplicativo ou caminho especificado. Verifique a entrada ou escolha Procurar.",
     "accessDenied": "O Windows negou a inicialização. Verifique as permissões de acesso.",
+    "accessDenied@mac": "O macOS negou a inicialização. Verifique as permissões de acesso.",
     "logonFailed": "O nome de usuário ou a senha está incorreto, ou a conta não tem permissão para logon interativo.",
     "identityUnavailable": "Não foi possível obter um token para a identidade do sistema selecionada. Verifique se o serviço do Windows relacionado não está desabilitado.",
     "standardUnavailable": "Não foi possível preparar o ambiente de inicialização com permissões padrão.",
     "elevationRequired": "Este aplicativo requer privilégios de administrador. Selecione “Executar como administrador” e tente novamente.",
     "noAssociation": "Nenhum aplicativo está associado a este item.",
     "busy": "Outra solicitação de inicialização ainda está em andamento. Tente novamente em instantes.",
-    "os": "O Windows não pôde iniciar esta tarefa."
+    "os": "O Windows não pôde iniciar esta tarefa.",
+    "os@mac": "O macOS não pôde iniciar esta tarefa."
   },
   "identity": {
     "label": "Executar como",

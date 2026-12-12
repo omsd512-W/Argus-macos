@@ -310,6 +310,7 @@
     "move": "Could not move the history. Check whether the destination has files with the same names, and the access rights of both folders.",
     "save": "Could not save the history settings.",
     "open": "Could not open the history folder in File Explorer.",
+    "open@mac": "Could not open the history folder in Finder.",
     "clear": "Could not clear the history. Check the folder’s permissions and whether its files are in use."
   },
   "picker": {

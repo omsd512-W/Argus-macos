@@ -358,6 +358,7 @@
     "history": {
       "title": "Gravar histórico",
       "on": "Normalmente grava o uso de recursos e os processos com maior consumo a cada 5 segundos. Os dados permanecem apenas neste computador.",
+      "on@mac": "Normalmente grava o uso de recursos e os processos com maior consumo a cada 5 segundos. Os dados permanecem apenas neste Mac.",
       "off": "Desativado. Os registros existentes continuam sendo removidos conforme os limites de retenção, ou podem ser limpos agora.",
       "error": "Não foi possível alterar a configuração de histórico: {error}",
       "saved": "Histórico salvo",
@@ -666,6 +667,7 @@
     "log": {
       "title": "Logs",
       "desc": "Os logs de diagnóstico ficam apenas neste computador e não incluem linhas de comando, credenciais nem conteúdo de arquivos. Antes de compartilhar um log publicamente, verifique se os caminhos contêm nomes de usuário.",
+      "desc@mac": "Os logs de diagnóstico ficam apenas neste Mac e não incluem linhas de comando, credenciais nem conteúdo de arquivos. Antes de compartilhar um log publicamente, verifique se os caminhos contêm nomes de usuário.",
       "open": "Abrir pasta de logs"
     },
     "diagnostics": {

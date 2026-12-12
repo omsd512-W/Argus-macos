@@ -45,6 +45,7 @@
     "hotkey": "Pulse {hotkey} para mostrar u ocultar Argus. Puede cambiar el atajo en Configuración.",
     "hotkeyOff": "El atajo para mostrar u ocultar Argus está desactivado. Puede volver a activarlo en Configuración.",
     "hotkeyTaken": "{shortcut} está en uso por Windows u otra aplicación, posiblemente otra instancia de Argus. Elija otro atajo en Configuración.",
+    "hotkeyTaken@mac": "{shortcut} está en uso por macOS u otra aplicación, posiblemente otra instancia de Argus. Elija otro atajo en Configuración.",
     "hotkeyProblem": "{problem} Puede cambiar el atajo de teclado en Configuración."
   },
   "components": {

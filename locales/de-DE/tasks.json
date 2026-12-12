@@ -10,6 +10,7 @@
   "run": "Ausführen",
   "running": "Wird gestartet…",
   "waiting": "Warten auf den Abschluss des Starts oder der Freigabe durch Windows.",
+  "waiting@mac": "Warten auf den Abschluss des Starts oder der Freigabe durch macOS.",
   "started": "Neue Aufgabe übermittelt.",
   "code": "Fehlercode: {code}",
   "explorer": {
@@ -36,13 +37,15 @@
     "cancelled": "Windows-Autorisierung wurde abgebrochen. Die Aufgabe wurde nicht gestartet.",
     "notFound": "Die App oder der Pfad konnte nicht gefunden werden. Überprüfen Sie die Eingabe oder wählen Sie Durchsuchen.",
     "accessDenied": "Windows hat den Start verweigert. Überprüfen Sie die Zugriffsberechtigungen.",
+    "accessDenied@mac": "macOS hat den Start verweigert. Überprüfen Sie die Zugriffsberechtigungen.",
     "logonFailed": "Der Benutzername oder das Kennwort ist falsch, oder das Konto darf sich nicht interaktiv anmelden.",
     "identityUnavailable": "Für die ausgewählte Systemidentität konnte kein Token abgerufen werden. Stellen Sie sicher, dass der zugehörige Windows-Dienst nicht deaktiviert ist.",
     "standardUnavailable": "Die Startumgebung mit Standardberechtigungen konnte nicht vorbereitet werden.",
     "elevationRequired": "Diese App erfordert Administratorrechte. Wählen Sie „Als Administrator ausführen“ und versuchen Sie es erneut.",
     "noAssociation": "Diesem Element ist keine Anwendung zum Öffnen zugeordnet.",
     "busy": "Eine weitere Startanfrage ist noch in Bearbeitung. Versuchen Sie es in Kürze noch einmal.",
-    "os": "Windows konnte diese Aufgabe nicht starten."
+    "os": "Windows konnte diese Aufgabe nicht starten.",
+    "os@mac": "macOS konnte diese Aufgabe nicht starten."
   },
   "identity": {
     "label": "Ausführen als",

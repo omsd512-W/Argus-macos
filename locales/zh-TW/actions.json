@@ -11,6 +11,7 @@
       "accessDeniedPrivileged": "即使以系統管理員權限執行，Windows 仍拒絕了此操作。該處理程序可能受到系統或安全性軟體保護。",
       "notFound": "該處理程序已經結束。",
       "critical": "該處理程序是系統關鍵處理程序，結束它會導致系統當機，操作已封鎖。",
+      "critical@mac": "該處理程序是系統關鍵處理程序，結束它會導致系統當機，操作已封鎖。",
       "refused": "Argus 不允許結束此處理程序。",
       "serviceOutdated": "沒有權限。特殊權限服務版本不相容，請更新服務後重試。",
       "criticalityUnknown": "未能確認該處理程序是否為系統關鍵處理程序，操作已封鎖。"
@@ -99,8 +100,10 @@
       "accessDenied@mac": "沒有權限。macOS 只允許 Argus 操作目前使用者的處理程序。",
       "accessDeniedPrivileged": "即使以系統管理員權限執行，Windows 仍拒絕了此操作。該處理程序可能受到系統或安全性軟體保護。",
       "refused": "此處理程序為系統處理程序、已由 Windows 凍結，或暫停後畫面或 Argus 會停止回應。",
+      "refused@mac": "此處理程序為系統處理程序、已由 macOS 凍結，或暫停後畫面或 Argus 會停止回應。",
       "serviceOutdated": "沒有權限。特殊權限服務版本不相容，請更新服務後重試。",
       "critical": "{name} 是系統關鍵處理程序，暫停該處理程序會使 Windows 停止回應，操作已封鎖。",
+      "critical@mac": "{name} 是系統關鍵處理程序，暫停該處理程序會使 macOS 停止回應，操作已封鎖。",
       "stillSuspended": "{name} 可能仍處於暫停狀態：部分執行緒未能繼續，或無法讀取其狀態。請重試。"
     },
     "on": {

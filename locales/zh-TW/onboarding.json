@@ -45,6 +45,7 @@
     "hotkey": "按 {hotkey} 可隨時顯示或隱藏 Argus，可在設定中變更。",
     "hotkeyOff": "顯示或隱藏 Argus 的全域快速鍵已停用，可在設定中重新開啟。",
     "hotkeyTaken": "{shortcut} 已被 Windows 或其他程式（包括另一個執行中的 Argus）佔用，可在設定中更換組合鍵。",
+    "hotkeyTaken@mac": "{shortcut} 已被 macOS 或其他程式（包括另一個執行中的 Argus）佔用，可在設定中更換組合鍵。",
     "hotkeyProblem": "{problem}可在設定中變更快速鍵。"
   },
   "components": {

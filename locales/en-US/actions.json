@@ -11,6 +11,7 @@
       "accessDeniedPrivileged": "Windows denied the operation, even with administrator rights. Windows or security software may protect this process.",
       "notFound": "The process has already exited.",
       "critical": "This is a critical system process. Ending it would crash Windows, so the action was blocked.",
+      "critical@mac": "This is a critical system process. Ending it would crash macOS, so the action was blocked.",
       "refused": "Argus doesn't allow ending this process.",
       "serviceOutdated": "Access denied. The privileged service version is incompatible; update the service and try again.",
       "criticalityUnknown": "Argus couldn't check whether this is a critical system process, so the action was blocked."
@@ -132,8 +133,10 @@
       "accessDenied@mac": "Access denied. macOS lets Argus act on the processes of the current user only.",
       "accessDeniedPrivileged": "Windows denied the operation, even with administrator rights. Windows or security software may protect this process.",
       "refused": "It is a system process, frozen by Windows, or one whose suspension would stop the screen or Argus from responding.",
+      "refused@mac": "It is a system process, frozen by macOS, or one whose suspension would stop the screen or Argus from responding.",
       "serviceOutdated": "Access denied. The privileged service version is incompatible; update the service and try again.",
       "critical": "{name} is a critical system process. Suspending it would make Windows stop responding, so the action was blocked.",
+      "critical@mac": "{name} is a critical system process. Suspending it would make macOS stop responding, so the action was blocked.",
       "stillSuspended": "{name} may still be suspended: some threads couldn't be resumed, or their state couldn't be read. Try again."
     },
     "on": {

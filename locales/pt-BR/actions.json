@@ -11,6 +11,7 @@
       "accessDeniedPrivileged": "O Windows negou a operação, mesmo com privilégios de administrador. Este processo pode estar protegido pelo Windows ou por um software de segurança.",
       "notFound": "O processo já foi encerrado.",
       "critical": "Este é um processo crítico do sistema. Finalizá-lo causaria uma falha no Windows, portanto a ação foi bloqueada.",
+      "critical@mac": "Este é um processo crítico do sistema. Finalizá-lo causaria uma falha no macOS, portanto a ação foi bloqueada.",
       "refused": "O Argus não permite finalizar este processo.",
       "serviceOutdated": "Acesso negado. A versão do serviço privilegiado é incompatível; atualize o serviço e tente novamente.",
       "criticalityUnknown": "Não foi possível verificar se este é um processo crítico do sistema, portanto a ação foi bloqueada."
@@ -143,8 +144,10 @@
       "accessDenied@mac": "Acesso negado. O macOS só permite que o Argus atue nos processos do usuário atual.",
       "accessDeniedPrivileged": "O Windows negou a operação, mesmo com privilégios de administrador. Este processo pode estar protegido pelo Windows ou por um software de segurança.",
       "refused": "É um processo do sistema, congelado pelo Windows ou cuja suspensão faria a tela ou o Argus parar de responder.",
+      "refused@mac": "É um processo do sistema, congelado pelo macOS ou cuja suspensão faria a tela ou o Argus parar de responder.",
       "serviceOutdated": "Acesso negado. A versão do serviço privilegiado é incompatível; atualize o serviço e tente novamente.",
       "critical": "{name} é um processo crítico do sistema. Suspendê-lo faria o Windows parar de responder, portanto a ação foi bloqueada.",
+      "critical@mac": "{name} é um processo crítico do sistema. Suspendê-lo faria o macOS parar de responder, portanto a ação foi bloqueada.",
       "stillSuspended": "{name} ainda pode estar suspenso: algumas threads não puderam ser retomadas ou não foi possível ler seu estado. Tente novamente."
     },
     "on": {

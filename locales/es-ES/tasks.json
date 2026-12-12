@@ -10,6 +10,7 @@
   "run": "Ejecutar",
   "running": "Iniciando…",
   "waiting": "Esperando a que Windows complete el inicio o la autorización.",
+  "waiting@mac": "Esperando a que macOS complete el inicio o la autorización.",
   "started": "Nueva tarea enviada.",
   "code": "Código de error: {code}",
   "explorer": {
@@ -36,13 +37,15 @@
     "cancelled": "Se ha cancelado la autorización de Windows. La tarea no se ha iniciado.",
     "notFound": "No se pudo encontrar la aplicación o la ruta. Verifique la entrada o elija Examinar.",
     "accessDenied": "Windows negó el lanzamiento. Verifique los permisos de acceso.",
+    "accessDenied@mac": "macOS negó el lanzamiento. Verifique los permisos de acceso.",
     "logonFailed": "El nombre de usuario o la contraseña no son correctos, o la cuenta no puede iniciar sesión de forma interactiva.",
     "identityUnavailable": "No se pudo obtener un token para la identidad del sistema seleccionada. Asegúrese de que su servicio de Windows no esté deshabilitado.",
     "standardUnavailable": "No se pudo preparar el entorno de lanzamiento con permiso estándar.",
     "elevationRequired": "Esta aplicación requiere permisos de administrador. Seleccione Ejecutar como administrador y vuelva a intentarlo.",
     "noAssociation": "No hay ninguna aplicación asociada con este elemento.",
     "busy": "Hay otra solicitud de inicio en curso. Vuelva a intentarlo más tarde.",
-    "os": "Windows no pudo iniciar esta tarea."
+    "os": "Windows no pudo iniciar esta tarea.",
+    "os@mac": "macOS no pudo iniciar esta tarea."
   },
   "identity": {
     "label": "Ejecutar como",

@@ -310,6 +310,7 @@
     "move": "Der Verlauf konnte nicht verschoben werden. Prüfen Sie, ob das Ziel Dateien mit gleichem Namen enthält, und die Zugriffsrechte beider Ordner.",
     "save": "Die Verlaufseinstellungen konnten nicht gespeichert werden.",
     "open": "Der Verlaufsordner konnte nicht im Datei-Explorer geöffnet werden.",
+    "open@mac": "Der Verlaufsordner konnte nicht im Finder geöffnet werden.",
     "clear": "Der Verlauf konnte nicht gelöscht werden. Prüfen Sie die Ordnerberechtigungen und ob Dateien verwendet werden."
   },
   "picker": {

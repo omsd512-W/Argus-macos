@@ -45,6 +45,7 @@
     "hotkey": "Press {hotkey} anytime to show or hide Argus; it can be changed in Settings.",
     "hotkeyOff": "The shortcut for showing or hiding Argus is turned off. It can be turned back on in Settings.",
     "hotkeyTaken": "{shortcut} is in use by Windows or another app (possibly another running Argus). Choose a different combination in Settings.",
+    "hotkeyTaken@mac": "{shortcut} is in use by macOS or another app (possibly another running Argus). Choose a different combination in Settings.",
     "hotkeyProblem": "{problem} The shortcut can be changed in Settings."
   },
   "components": {
