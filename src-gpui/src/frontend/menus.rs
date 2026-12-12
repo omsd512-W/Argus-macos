@@ -2260,20 +2260,24 @@ impl Desktop {
         };
         let closable = conn.protocol == "tcp" && !v6 && conn.state == Some("established");
         let remote = conn.remote_address.as_deref();
-        vec![
-            reveal,
-            end,
-            MenuItem::new(
-                label("connections.menu.close"),
-                FrontendAction::Invoke(crate::app_command::UiCommand::CloseConnection {
-                    local_address: conn.local_address.clone(),
-                    local_port: conn.local_port,
-                    remote_address: remote.unwrap_or_default().to_owned(),
-                    remote_port: conn.remote_port.unwrap_or(0),
-                }),
-            )
-            .icon("DismissIcon")
-            .disabled(!closable),
+        let mut items = vec![reveal, end];
+        // macOS lets no program end another's connection.
+        if !theme::mac() {
+            items.push(
+                MenuItem::new(
+                    label("connections.menu.close"),
+                    FrontendAction::Invoke(crate::app_command::UiCommand::CloseConnection {
+                        local_address: conn.local_address.clone(),
+                        local_port: conn.local_port,
+                        remote_address: remote.unwrap_or_default().to_owned(),
+                        remote_port: conn.remote_port.unwrap_or(0),
+                    }),
+                )
+                .icon("DismissIcon")
+                .disabled(!closable),
+            );
+        }
+        items.extend([
             MenuItem::separator(),
             MenuItem::new(
                 label("connections.column.localAddress"),
@@ -2294,7 +2298,8 @@ impl Desktop {
             )
             .disabled(remote.is_none()),
             MenuItem::separator(),
-        ]
+        ]);
+        items
     }
     /// Pin and note items, kept under the row's mark key.
     fn mark_menu(&self, row: &Row) -> Vec<MenuItem> {

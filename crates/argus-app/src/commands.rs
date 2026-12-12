@@ -14,7 +14,7 @@ use argus_core::actions::{ActionError, IoPriority, MemoryPriority, Priority, Tre
 #[cfg(windows)]
 use argus_core::app_windows;
 use argus_core::app_windows::WindowAction;
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "macos"))]
 use argus_core::connections;
 use argus_core::connections::Connection;
 use argus_core::details::{self, ProcessDetails};
@@ -1661,11 +1661,11 @@ pub fn delete_startup_item(id: String) -> Result<(), AppActionError> {
 }
 
 pub fn list_connections() -> Vec<Connection> {
-    #[cfg(windows)]
+    #[cfg(any(windows, target_os = "macos"))]
     {
         connections::list()
     }
-    #[cfg(not(windows))]
+    #[cfg(not(any(windows, target_os = "macos")))]
     {
         Vec::new()
     }

@@ -1,8 +1,9 @@
-//! TCP and UDP endpoints with their owning process (what `netstat -ano` shows).
+//! TCP and UDP endpoints with their owning process (what `netstat -ano` shows
+//! on Windows).
 
 use serde::{Deserialize, Serialize};
 
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Hash, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Connection {
     /// `tcp` | `udp`
@@ -10,7 +11,8 @@ pub struct Connection {
     pub ipv6: bool,
     pub local_address: String,
     pub local_port: u16,
-    /// None for listening TCP sockets and for UDP.
+    /// None for listening TCP sockets and for UDP; on macOS, UDP sockets that
+    /// talk to one address only (QUIC) have it.
     pub remote_address: Option<String>,
     pub remote_port: Option<u16>,
     /// TCP only: `listen` | `established` | `synSent` | `synReceived` | `finWait1` |
@@ -298,3 +300,7 @@ mod native {
 
 #[cfg(windows)]
 pub use native::*;
+#[cfg(target_os = "macos")]
+mod nettop;
+#[cfg(target_os = "macos")]
+pub use nettop::list;
