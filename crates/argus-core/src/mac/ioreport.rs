@@ -95,7 +95,8 @@ struct Owned(CFTypeRef);
 
 impl Owned {
     fn new(value: CFTypeRef) -> Option<Self> {
-        (!value.is_null()).then_some(Self(value))
+        // Not `then_some`: it would make, and release, one of nothing.
+        (!value.is_null()).then(|| Self(value))
     }
 
     fn string(text: &str) -> Option<Self> {
@@ -560,6 +561,11 @@ fn cluster_total(clusters: &[(String, Option<f32>)]) -> Option<f32> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn nothing_is_not_released() {
+        assert!(Owned::new(std::ptr::null()).is_none());
+    }
 
     fn states(states: &[(&str, i64)]) -> Vec<(String, i64)> {
         states
