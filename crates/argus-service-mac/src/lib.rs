@@ -1286,7 +1286,6 @@ mod tests {
     use super::*;
     use argus_core::filelock::LockReport;
 
-
     #[test]
     fn a_locker_search_fails_instead_of_reporting_no_lockers() {
         let handles = find_handle_lockers(vec!["/tmp/a".into()]);
