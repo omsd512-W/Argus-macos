@@ -35,15 +35,17 @@ macOS 版使用同一套界面、采样调度与历史记录，只支持 Apple �
 
 | 不可用的能力 | 原因 |
 | --- | --- |
-| 句柄查询、断开连接 | macOS 没有对等的系统接口 |
+| 断开连接、拾取窗口定位进程 | macOS 没有对等的系统接口 |
+| 其他账户的文件占用 | 内核只向本账户开放进程打开的文件 |
 | CPU 电压 | 尚未接入 macOS |
 | 更改系统服务、删除服务 | 需要 root；Argus 不附带以 root 运行的组件 |
-| 桌面与任务栏监控、全局快捷键、替换系统任务管理器、安装更新、AI 访问 | 尚未接入 macOS |
+| 任务栏监控、替换系统任务管理器 | macOS 没有任务栏，也没有可替换的任务管理器入口 |
+| 安装更新 | 尚未接入 macOS |
 | I/O 优先级、内存优先级 | 系统只允许进程更改自己的 |
 
 设置、组件与首次引导不列出在 macOS 上不起作用的项目：两个页面的分区由各自的 `SECTIONS` 决定，卡片由 `section_rail.rs` 的 `NOT_ON_MACOS` 决定，首次引导的步骤由 `onboarding.rs` 的 `MACOS_STEPS` 决定。上游发布的安装包只适用于 Windows，macOS 构建不检查更新。
 
-进程操作按同一用户的权限执行：结束、挂起、恢复与优先级经 `kill` 和 `setpriority`，修改前核对 PID 与启动时间；没有权限时返回“拒绝访问”。结束访达（Finder）由 launchd 重新启动，与资源管理器的“重新启动”走同一条流程。菜单栏图标显示 CPU 占用，单击显示或隐藏主窗口；关闭窗口按设置隐藏到菜单栏或退出。再次启动经 Unix 域套接字转交给已运行的实例。登录时启动写入用户的 LaunchAgent。窗口位置与大小保存在 `preferences.json`，按 AppKit 的屏幕坐标恢复。
+进程操作按同一用户的权限执行：结束、挂起、恢复与优先级经 `kill` 和 `setpriority`，修改前核对 PID 与启动时间；没有权限时返回“拒绝访问”。结束访达（Finder）由 launchd 重新启动，与资源管理器的“重新启动”走同一条流程。菜单栏图标显示 CPU 占用，单击与全局快捷键一样，显示或隐藏主窗口；关闭窗口按设置隐藏到菜单栏或退出。再次启动经 Unix 域套接字转交给已运行的实例。登录时启动写入用户的 LaunchAgent。窗口位置与大小保存在 `preferences.json`，按 AppKit 的屏幕坐标恢复。
 
 效率模式是内核的后台策略（`PRIO_DARWIN_BG`）：进程改在较慢的核心上以低频运行，磁盘与网络让位于其他进程，优先级不变。只能更改当前用户的进程，是否开启从 `proc_pidinfo` 的标志读取。规则由 `argus-service-mac` 的 `rules.rs` 在单独的线程中执行。
 
@@ -68,6 +70,16 @@ macOS 版使用同一套界面、采样调度与历史记录，只支持 Apple �
 硬盘的温度与健康信息经 IOKit 的 NVMe SMART 插件读取（`mac/disk_health.rs`），不需要更高权限；采样时每 10 秒读一次温度，详情页每次打开时读取完整的健康日志与控制器信息，由 `disk_details/nvme.rs` 与 Windows 共用解析。系统没有为 USB 硬盘提供对应的插件。
 
 责任进程、SMART 插件等接口的选取参考了 Stats（MIT），未使用其代码。
+
+电池取自 IOKit 的 `AppleSmartBattery`（`mac/battery.rs`），不需要更高权限。系统以毫安时计量容量，Argus 按每节 3.82 V 的额定电压换算为瓦时，与 Apple 标注的额定容量相差不超过 1%；没有电池的机型每分钟重新查询一次。
+
+文件占用（`filelock/open_files.rs`）逐个检查当前账户的进程：打开的文件、当前目录与根目录，以及映射到内存的程序与动态库，都取自 `proc_pidinfo`。文件按设备与索引节点比较，因此硬链接与符号链接指向同一文件；文件夹按路径前缀比较。查询在单独的线程执行，12 秒后返回已有的结果并注明不完整。不使用 `lsof`：它不给出进程的启动时间，结束进程前无法核对身份。
+
+全局快捷键经 Carbon 的 `RegisterEventHotKey` 注册（`src-gpui/src/hotkey/mac.rs`），不需要“辅助功能”权限，其他程序中按下同样有效。设置中的组合沿用 Windows 的写法，`Alt` 为 ⌥，`Super` 为 ⌘；按键以键盘上的位置保存，显示的字符随当前布局变化。Carbon 不报告与系统快捷键的冲突，注册前先用 `CopySymbolicHotKeys` 核对。⌘ 按住期间 AppKit 不报告其他键松开，录制时以松开 ⌘ 为组合结束。
+
+桌面监控（`src-gpui/src/shell_macos/desk.rs`）是不会激活程序的面板，隐藏 Argus 时不受影响，在所有桌面上显示。指针由覆盖在内容上的透明视图处理：拖动按屏幕上的位移移动窗口，不越过显示器的可用区域；右键菜单是系统菜单；指针停留 0.4 秒后，旁边显示该组设备的详情（`flyout.rs`）。AppKit 以点为单位放置窗口，各显示器一致，坐标换算集中在 `panel.rs`。
+
+AI 访问与 Windows 共用 `automation.rs`，管道换成数据目录中的 Unix 域套接字 `ai-access.sock`（`src-gpui/src/user_socket.rs`），权限为 0600，仅在开启期间存在。两端都用 `getpeereid` 核对对方是同一用户，客户端名称由 `LOCAL_PEERPID` 得到的进程查出。路径中的用户文件夹写作 `~`；窗口标题与句柄数量在 macOS 上不提供，回答为 `null`。
 
 服务即 launchd 的任务（`mac_launchd.rs`、`services/launchd.rs`），经 `launchctl print` 列出系统域与当前用户的两个域，名称为完整目标，如 `system/com.openssh.sshd`。启动类型中“自动”为随域启动，“按需”为等待触发；用户在 launchd 中的选择优先于定义文件的 `Disabled`，没有定义文件的任务不显示启动类型。当前用户的任务可直接更改；系统域的更改由 launchd 拒绝，Argus 报告“拒绝访问”。停止会从 launchd 卸载任务，否则设为保持运行的任务会立即重启；再次启动时由定义文件重新载入。没有定义文件的任务卸载后无法再载入，只向其进程发送 SIGTERM。
 

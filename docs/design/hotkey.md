@@ -14,6 +14,8 @@ Windows 宿主在主窗口上调用 `RegisterHotKey` 注册显示或隐藏窗口
 
 新组合通常须含 Ctrl、Alt 或 Win。F13–F24 可单独使用，部分 Shift 加功能键的组合需确认。设置页拦截系统保留键、锁定键和常用编辑组合。Ctrl 加 Pause 会产生 Break 的虚拟键码，录制器拒绝这一组合。
 
+macOS 经 Carbon 注册，见[架构文档的“macOS 移植”一节](../architecture/README.md#macos-移植)。保留与编辑组合取键表中的 `mac` 部分，校验用例为 [`hotkey-cases-mac.json`](../../src-gpui/tests/hotkey-cases-mac.json)。
+
 ## RegisterHotKey 的行为
 
 以下结论在 Windows 11（内部版本 26300）上实测得到。测试用 `SendInput` 注入带标记的按键，以 F20–F23 作主键，由同一线程上的低级键盘钩子记录系统看到的事件。

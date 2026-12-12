@@ -34,11 +34,15 @@ Argus 采用 Rust 编写，界面基于 GPUI Kit。Mac 版沿用原版的界面�
 - **功耗**：每个进程的功率以瓦显示，处理器部分由系统按进程计量。
 - **性能**：CPU 每核心的利用率与频率、温度、功耗，以及内存、磁盘、网络与 GPU。
 - **硬盘健康**：NVMe 硬盘的温度、剩余寿命、读写总量与全部 SMART 属性。
+- **电池**：电量、充放电功率、剩余时间、健康度与循环次数。
 - **连接**：全部账户的 TCP 与 UDP 连接，可按端口、地址或进程查找，也可按应用归组。
+- **文件占用**：将文件或文件夹拖到窗口上，查找正在使用它的进程。
 - **历史记录**：保存资源占用，可回看任一时刻最忙的进程。
 - **规则与效率模式**：程序启动时自动设置优先级，或切换到低频、低优先级的后台运行方式。
 - **服务与启动项**：查看 launchd 任务并更改当前用户的任务，管理登录时启动的项目。
-- **菜单栏**：图标实时显示 CPU 占用，关闭窗口后可在后台继续记录。
+- **桌面监控**：以小窗显示所选读数，可选列表、曲线、仪表或横条样式；拖动即可移动，指针停留时显示设备详情。
+- **菜单栏与快捷键**：图标实时显示 CPU 占用，关闭窗口后可在后台继续记录；在任意程序中按 <kbd>⌃</kbd>+<kbd>⌥</kbd>+<kbd>Esc</kbd> 显示或隐藏窗口，组合键可更改。
+- **AI 访问**：开启后，本机的 AI 客户端可通过 MCP 只读查询进程、性能、历史记录、服务与启动项，默认关闭。
 
 Argus 以当前用户的权限运行，不安装以 root 运行的组件，不含使用遥测。界面支持 14 种语言，并跟随系统的浅色与深色外观。
 
@@ -84,9 +88,10 @@ open target/release/bundle/Argus.app
 | 其他账户的进程 | 有 CPU、内存与网络读数；磁盘读写与功耗显示为未知，系统只向当前用户提供 |
 | 硬盘健康 | 仅支持 NVMe 硬盘，系统没有为 USB 硬盘提供读取接口 |
 | 系统服务 | 可以查看；更改需要 root 权限，Argus 会提示拒绝访问 |
-| 断开连接、查询文件占用、I/O 优先级 | 系统没有对等的接口 |
-| 全局快捷键、桌面监控、AI 访问、应用内更新 | 尚未实现，界面中不列出 |
-| 电池读数 | 尚未实现 |
+| 文件占用 | 只检查当前账户的进程，系统不向其他程序提供其余账户打开的文件 |
+| 断开连接、I/O 优先级、拾取窗口定位进程 | 系统没有对等的接口 |
+| 任务栏监控、托盘图标样式 | macOS 没有任务栏；菜单栏图标只显示 CPU 占用 |
+| 应用内更新 | 尚未实现，界面中不列出 |
 
 采集方式、统计口径与限制的依据见[架构文档的“macOS 移植”一节](../docs/architecture/README.md#macos-移植)。
 
@@ -94,6 +99,7 @@ open target/release/bundle/Argus.app
 
 | 操作 | 按键 |
 | --- | --- |
+| 显示或隐藏 Argus | <kbd>⌃</kbd>+<kbd>⌥</kbd>+<kbd>Esc</kbd>（在其他程序中也可用，可更改） |
 | 切换页面 | <kbd>⌘</kbd>+<kbd>1</kbd> … <kbd>⌘</kbd>+<kbd>9</kbd> |
 | 下一个 / 上一个页面 | <kbd>Ctrl</kbd>+<kbd>Tab</kbd> / <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Tab</kbd> |
 | 搜索 | <kbd>⌘</kbd>+<kbd>F</kbd> |
@@ -115,7 +121,7 @@ open target/release/bundle/Argus.app
 
 - [Ray-lea](https://github.com/Ray-lea) 与 [Argus 的全部贡献者](https://github.com/Ray-lea/Argus/graphs/contributors)
 - [EveSunMaple](https://github.com/EveSunMaple)：macOS 界面与窗口的首批移植（[上游 #356](https://github.com/Ray-lea/Argus/pull/356)）
-- [entrptaher](https://github.com/entrptaher)：处理器与 GPU 的温度、功耗读取，以及每个进程的 GPU 占用
+- [entrptaher](https://github.com/entrptaher)：处理器与 GPU 的温度、功耗读取，每个进程的 GPU 占用，以及全局快捷键与 AI 访问的接入思路
 - [macmon](https://github.com/vladkens/macmon)：Apple 芯片的传感器与功耗读取方法
 - [Stats](https://github.com/exelban/stats)：部分系统接口的选取
 
@@ -127,6 +133,6 @@ open target/release/bundle/Argus.app
 
 ## English
 
-Argus for Mac is a community port of [Argus](https://github.com/Ray-lea/Argus), a task manager written in Rust, to macOS 13 or later on Apple silicon. It is based on the development version after 0.8.0 (upstream commit `acddf326`). It lists the processes of every account grouped by application, with CPU, memory, disk, GPU, network and power in watts, and covers sensors, drive health, connections, launchd services and login items, with a history to look back on. It runs without root and has no telemetry. The interface comes in 14 languages, English included.
+Argus for Mac is a community port of [Argus](https://github.com/Ray-lea/Argus), a task manager written in Rust, to macOS 13 or later on Apple silicon. It is based on the development version after 0.8.0 (upstream commit `acddf326`). It lists the processes of every account grouped by application, with CPU, memory, disk, GPU, network and power in watts, and covers sensors, batteries, drive health, connections, files in use, launchd services and login items, with a history to look back on. A small desktop monitor, a global hotkey and read-only access for AI clients over MCP are included. It runs without root and has no telemetry. The interface comes in 14 languages, English included.
 
 There is no notarized download yet. With the Xcode command line tools, Rust 1.100 and Node.js 24 or 26 installed, run `node scripts/bundle-macos.mjs` and open `target/release/bundle/Argus.app`. This is not an official release: please do not report problems of the Mac version to the upstream project.
