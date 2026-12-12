@@ -1,4 +1,6 @@
 mod app_menu;
+#[cfg(target_os = "macos")]
+mod argus_atlas;
 mod argus_graphics;
 mod keyboard;
 mod keystroke;
@@ -1991,6 +1993,14 @@ impl<Backend: AtlasBackend> AtlasState<Backend> {
                 let Some((size, bytes)) = build()? else {
                     return Ok(None);
                 };
+                #[cfg(target_os = "macos")]
+                if entry.key().is_filtered() {
+                    let kind = entry.key().texture_kind();
+                    let tile = argus_atlas::bordered(size, &bytes, kind, |size, bytes| {
+                        self.backend.insert(kind, size, bytes)
+                    })?;
+                    return Ok(Some(*entry.insert(tile)));
+                }
                 let tile = self
                     .backend
                     .insert(entry.key().texture_kind(), size, &bytes)?;

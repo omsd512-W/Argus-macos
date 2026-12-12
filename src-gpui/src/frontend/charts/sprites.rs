@@ -420,25 +420,38 @@ pub(in crate::frontend) fn sparkline_image(
 /// area's row shares one colour), so the division runs only where the colour
 /// changes.
 pub(super) fn straight_bgra(pixels: &mut [u8]) {
+    let straight = |pixel: [u8; 4]| {
+        // The same rounding as tiny-skia's own demultiply.
+        let alpha = f64::from(pixel[3]) / 255.;
+        let straight = |c: u8| (f64::from(c) / alpha + 0.5) as u8;
+        [
+            straight(pixel[2]),
+            straight(pixel[1]),
+            straight(pixel[0]),
+            pixel[3],
+        ]
+    };
+    // The Metal shader filters color apart from alpha: left black, the empty
+    // pixels beside a line would darken its edges. They take the color of the
+    // line before them, that of a faint pixel being inexact.
+    let colored = |pixel: &[u8; 4]| cfg!(target_os = "macos") && pixel[3] >= 64;
+    let pixels = pixels.as_chunks_mut::<4>().0;
+    let first = pixels.iter().find(|pixel| colored(pixel));
+    let mut empty = first.map_or([0; 4], |pixel| straight(*pixel));
+    empty[3] = 0;
     let mut last = ([0u8; 4], [0u8; 4]);
-    for out in pixels.as_chunks_mut::<4>().0 {
+    for out in pixels {
         let pixel = *out;
         if pixel[3] == 0 {
+            *out = empty;
             continue;
         }
         if pixel != last.0 {
-            // The same rounding as tiny-skia's own demultiply.
-            let alpha = f64::from(pixel[3]) / 255.;
-            let straight = |c: u8| (f64::from(c) / alpha + 0.5) as u8;
-            last = (
-                pixel,
-                [
-                    straight(pixel[2]),
-                    straight(pixel[1]),
-                    straight(pixel[0]),
-                    pixel[3],
-                ],
-            );
+            last = (pixel, straight(pixel));
+            if colored(&pixel) {
+                empty = last.1;
+                empty[3] = 0;
+            }
         }
         *out = last.1;
     }

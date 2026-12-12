@@ -509,6 +509,19 @@ mod tests {
             }
         }
     }
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn empty_pixels_take_the_color_of_the_line_beside_them() {
+        let [empty, line, faint] = [[0, 0, 0, 0], [0, 128, 64, 255], [1, 0, 0, 2]];
+        let mut pixels = [empty, line, faint, empty].concat();
+        straight_bgra(&mut pixels);
+        let [before, ink, _, after] = pixels.as_chunks::<4>().0 else {
+            panic!("four pixels");
+        };
+        assert_eq!(*ink, [64, 128, 0, 255]);
+        // Not that of the faint pixel, which rounding makes a pure red.
+        assert_eq!((*before, *after), ([64, 128, 0, 0], [64, 128, 0, 0]));
+    }
     use crate::frontend::charts::{MetricFormat, Series, TimePlot};
     use gpui_kit::gpui::{px, rgb, size};
     use std::{
@@ -992,8 +1005,10 @@ mod tests {
             let first = clipped.first_row as usize * stride;
             let bytes = bgra(&a.image);
             let reference = bgra(&b.image);
-            assert!(reference[..first].iter().all(|&b| b == 0));
-            assert!(reference[first + bytes.len()..].iter().all(|&b| b == 0));
+            // Empty pixels can have a color on macOS (`straight_bgra`).
+            let empty = |rows: &[u8]| rows.as_chunks::<4>().0.iter().all(|pixel| pixel[3] == 0);
+            assert!(empty(&reference[..first]));
+            assert!(empty(&reference[first + bytes.len()..]));
             assert!(
                 bytes
                     .iter()
