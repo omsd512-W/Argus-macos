@@ -257,6 +257,120 @@ pub fn base_priority_of_nice(nice: i32) -> i32 {
     }
 }
 
+/// A program of the tests' own, under a name and in a folder of its own. The
+/// system's are of no use: macOS ends a copy of one as it starts.
+#[cfg(test)]
+pub(crate) mod own_program {
+    use super::{process_identity, process_path};
+    use crate::identity::ProcessBirthMs;
+    use std::io::Read;
+    use std::path::{Path, PathBuf};
+    use std::process::{Child, Command, Stdio};
+    use std::time::{Duration, Instant};
+
+    /// Set for the copy, whose one test (`waits_to_be_ended`) then waits.
+    const WAITS: &str = "ARGUS_TEST_PROGRAM_WAITS";
+
+    pub(crate) struct OwnProgram {
+        child: Child,
+        path: PathBuf,
+        created: ProcessBirthMs,
+    }
+
+    impl OwnProgram {
+        /// Starts a copy of this test program named `name`.
+        pub(crate) fn start(name: &str) -> Self {
+            static STARTED: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+            let folder = std::env::temp_dir().join(format!(
+                "argus-program-{}-{}",
+                std::process::id(),
+                STARTED.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
+            ));
+            std::fs::create_dir_all(&folder).unwrap();
+            let path = folder.join(name);
+            std::fs::copy(std::env::current_exe().unwrap(), &path).unwrap();
+            Self::run(path)
+        }
+
+        /// Starts the same copy once more.
+        pub(crate) fn again(&self) -> Self {
+            Self::run(self.path.clone())
+        }
+
+        fn run(path: PathBuf) -> Self {
+            let path = path.canonicalize().unwrap();
+            let mut child = Command::new(&path)
+                .args(["--exact", "mac_proc::own_program::waits_to_be_ended"])
+                .arg("--nocapture")
+                .env(WAITS, "1")
+                .stdin(Stdio::null())
+                .stdout(Stdio::piped())
+                .stderr(Stdio::null())
+                .spawn()
+                .unwrap();
+            // Its first words: the program is loaded then. The system ends
+            // one whose file goes before that.
+            let mut said = [0];
+            child
+                .stdout
+                .as_mut()
+                .unwrap()
+                .read_exact(&mut said)
+                .unwrap();
+            assert_eq!(process_path(child.id()).as_deref(), path.to_str());
+            let created = process_identity(child.id()).unwrap().birth_ms.into();
+            Self {
+                child,
+                path,
+                created,
+            }
+        }
+
+        pub(crate) fn pid(&self) -> u32 {
+            self.child.id()
+        }
+
+        pub(crate) fn created(&self) -> ProcessBirthMs {
+            self.created
+        }
+
+        pub(crate) fn path(&self) -> &Path {
+            &self.path
+        }
+
+        pub(crate) fn ended_within(&mut self, wait: Duration) -> bool {
+            let deadline = Instant::now() + wait;
+            while self.child.try_wait().unwrap().is_none() {
+                if Instant::now() >= deadline {
+                    return false;
+                }
+                std::thread::sleep(Duration::from_millis(5));
+            }
+            true
+        }
+    }
+
+    /// Ends the program however the test ends, and takes its folder away.
+    impl Drop for OwnProgram {
+        fn drop(&mut self) {
+            let _ = self.child.kill();
+            let _ = self.child.wait();
+            let _ = std::fs::remove_file(&self.path);
+            if let Some(folder) = self.path.parent() {
+                let _ = std::fs::remove_dir(folder);
+            }
+        }
+    }
+
+    /// What the copy does; nothing in this program itself.
+    #[test]
+    fn waits_to_be_ended() {
+        if std::env::var_os(WAITS).is_some() {
+            std::thread::sleep(Duration::from_secs(60));
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

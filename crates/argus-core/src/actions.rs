@@ -543,6 +543,7 @@ pub fn set_suspended(
 mod signals {
     use super::{ActionError, Priority, ProcessBirthMs};
     use crate::identity::BirthTime;
+    use crate::mac_proc::{ProcessInfo, process_identity, process_path};
     use std::ffi::c_int;
 
     const SIGKILL: c_int = 9;
@@ -556,9 +557,9 @@ mod signals {
     const ESRCH: i32 = 3;
     const EACCES: i32 = 13;
 
-    /// Images whose end takes the login session with it or needs the machine
+    /// Programs whose end takes the login session with it or needs the machine
     /// restarted: the window server and the login window.
-    const CRITICAL: [&str; 2] = ["/WindowServer", "/loginwindow"];
+    const CRITICAL: [&str; 2] = ["WindowServer", "loginwindow"];
 
     unsafe extern "C" {
         fn kill(pid: c_int, signal: c_int) -> c_int;
@@ -577,25 +578,33 @@ mod signals {
         error
     }
 
-    /// Confirms that the live PID is the instance the snapshot named.
-    fn verified(pid: u32, create_time: ProcessBirthMs) -> Result<(), ActionError> {
+    /// The live process, once its PID is confirmed to be the instance the
+    /// snapshot named.
+    fn verified(pid: u32, create_time: ProcessBirthMs) -> Result<ProcessInfo, ActionError> {
         let BirthTime::Verified(birth) = create_time.birth() else {
             return Err(ActionError::NotFound);
         };
-        let identity = crate::mac_proc::process_identity(pid).ok_or(ActionError::NotFound)?;
+        let identity = process_identity(pid).ok_or(ActionError::NotFound)?;
         if identity.birth_ms != birth.get() {
             return Err(ActionError::NotFound);
         }
-        Ok(())
+        Ok(identity)
     }
 
-    fn criticality(pid: u32) -> Result<bool, ActionError> {
-        let path = crate::mac_proc::process_path(pid).ok_or(ActionError::CriticalityUnknown)?;
-        Ok(CRITICAL.iter().any(|image| path.ends_with(image)))
+    /// A program whose file is gone, as an update leaves the ones it replaces
+    /// while they run, has no path any more. The kernel's own name of it is
+    /// cut after 16 bytes, which the names looked for fit in.
+    fn critical(process: &ProcessInfo) -> bool {
+        let path = process_path(process.pid);
+        let name = path
+            .as_deref()
+            .and_then(|path| path.rsplit('/').next())
+            .unwrap_or(&process.name);
+        CRITICAL.contains(&name)
     }
 
-    fn permitted(pid: u32, allow_critical: bool) -> Result<(), ActionError> {
-        super::permit_termination(criticality(pid), allow_critical)
+    fn permitted(process: &ProcessInfo, allow_critical: bool) -> Result<(), ActionError> {
+        super::permit_termination(Ok(critical(process)), allow_critical)
     }
 
     fn signal(pid: u32, signal: c_int) -> Result<(), ActionError> {
@@ -614,8 +623,7 @@ mod signals {
         if pid <= 1 || pid == std::process::id() {
             return Err(ActionError::Refused);
         }
-        verified(pid, create_time)?;
-        permitted(pid, allow_critical)?;
+        permitted(&verified(pid, create_time)?, allow_critical)?;
         signal(pid, SIGKILL)
     }
 
@@ -631,7 +639,7 @@ mod signals {
         if unsafe { setpriority(PRIO_PROCESS, pid, nice(priority)) } != 0 {
             return Err(failure("process action setpriority"));
         }
-        Ok(crate::mac_proc::process_identity(pid)
+        Ok(process_identity(pid)
             .and_then(|identity| class(identity.nice))
             .unwrap_or(priority))
     }
@@ -657,11 +665,11 @@ mod signals {
         if pid <= 1 || pid == std::process::id() {
             return Err(ActionError::Refused);
         }
-        verified(pid, create_time)?;
+        let process = verified(pid, create_time)?;
         // Resuming must always be possible, including a critical process
         // some other tool suspended; suspending them is what needs the check.
         if suspend {
-            permitted(pid, false)?;
+            permitted(&process, false)?;
         }
         signal(pid, if suspend { SIGSTOP } else { SIGCONT })
     }
@@ -1013,6 +1021,7 @@ pub fn terminate_tree_with<E: From<ActionError>>(
 #[cfg(all(test, target_os = "macos"))]
 mod mac_tests {
     use super::{Priority, ProcessBirthMs, set_priority, set_suspended, terminate};
+    use crate::mac_proc::own_program::OwnProgram;
     use std::process::{Child, Command, Stdio};
     use std::time::{Duration, Instant};
 
@@ -1097,6 +1106,36 @@ mod mac_tests {
             }
             assert!(Instant::now() < deadline, "child {pid} survived SIGKILL");
             std::thread::sleep(Duration::from_millis(10));
+        }
+    }
+
+    #[test]
+    fn a_program_whose_file_is_gone_is_suspended_and_ended_like_any_other() {
+        let mut program = OwnProgram::start("argus-replaced");
+        let (pid, created) = (program.pid(), program.created());
+        std::fs::remove_file(program.path()).unwrap();
+        assert_eq!(crate::mac_proc::process_path(pid), None);
+        set_suspended(pid, created, true).unwrap();
+        assert!(wait_suspended(pid, true));
+        terminate(pid, created, false).unwrap();
+        assert!(program.ended_within(Duration::from_secs(2)));
+    }
+
+    #[test]
+    fn the_login_window_is_critical_with_its_file_and_without() {
+        // Never ended here: the check refuses before anything is sent.
+        for name in ["loginwindow", "WindowServer"] {
+            let program = OwnProgram::start(name);
+            let (pid, created) = (program.pid(), program.created());
+            let refused = || {
+                matches!(
+                    terminate(pid, created, false),
+                    Err(super::ActionError::Critical)
+                )
+            };
+            assert!(refused());
+            std::fs::remove_file(program.path()).unwrap();
+            assert!(refused());
         }
     }
 
