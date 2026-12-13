@@ -22,15 +22,12 @@ use std::{
     ffi::c_int,
     io::{BufRead, BufReader},
     process::{Child, Stdio},
-    sync::{
-        Arc, Mutex,
-        atomic::{AtomicBool, Ordering},
-    },
+    sync::{Arc, Mutex},
     time::Instant,
 };
 
 use super::{
-    foreign::{keep_running, tool},
+    foreign::{Stop, keep_running, tool},
     lock,
 };
 use crate::process::ProcessRow;
@@ -143,7 +140,7 @@ struct Known {
 struct State {
     reports: Mutex<Reports>,
     child: Mutex<Option<Child>>,
-    stopped: AtomicBool,
+    stopped: Stop,
 }
 
 /// A `nettop` that keeps reporting, and the rates from one sample to the next.
@@ -187,7 +184,7 @@ impl Traffic {
 
 impl Drop for Traffic {
     fn drop(&mut self) {
-        self.state.stopped.store(true, Ordering::Release);
+        self.state.stopped.ask();
         if let Some(child) = lock(&self.state.child).as_mut() {
             // Its reader sees the output end, and collects it.
             let _ = child.kill();
@@ -258,8 +255,10 @@ fn run(state: &State) -> std::io::Result<()> {
     };
     *lock(&state.child) = Some(child);
     let mut read = Ok(());
-    for line in BufReader::new(output).lines() {
-        if state.stopped.load(Ordering::Acquire) {
+    // Told to end before there was a child to end: no line is waited for.
+    let output = (!state.stopped.asked()).then_some(output);
+    for line in output.into_iter().flat_map(|o| BufReader::new(o).lines()) {
+        if state.stopped.asked() {
             break;
         }
         match line {

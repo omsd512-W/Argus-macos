@@ -58,6 +58,8 @@ struct ProcTaskInfo {
     threads_system: u64,
     policy: i32,
     faults: i32,
+    /// `RusageInfoV6` has it in 64 bits.
+    #[allow(dead_code)]
     pageins: i32,
     cow_faults: i32,
     messages_sent: i32,
@@ -209,7 +211,8 @@ struct OwnReading {
 impl Reading {
     fn own(timebase: Timebase, usage: &RusageInfoV6, info: &ProcTaskAllInfo) -> Self {
         let task = &info.task;
-        let count = |value: i32| u64::try_from(value).unwrap_or(0);
+        // Counted in 32 bits; the sign is only the structure's.
+        let count = |value: i32| u64::from(value.cast_unsigned());
         Self {
             at: Instant::now(),
             user_ns: timebase.nanos(usage.user_time),
@@ -222,7 +225,7 @@ impl Reading {
                 disk_read: usage.diskio_bytesread,
                 disk_write: usage.diskio_byteswritten,
                 faults: count(task.faults),
-                pageins: count(task.pageins),
+                pageins: usage.pageins,
                 switches: count(task.csw),
                 peak_footprint: usage.lifetime_max_phys_footprint,
                 energy_nj: usage.energy,
@@ -325,6 +328,7 @@ pub struct MacProcesses {
     extra: ExtraCounters,
     app_windows: HashSet<u32>,
     last_window_scan: Option<Instant>,
+    background: bool,
     ps: Ps,
     top: Top,
     traffic: Traffic,
@@ -345,6 +349,7 @@ impl MacProcesses {
             extra: ExtraCounters::Off,
             app_windows: HashSet::new(),
             last_window_scan: None,
+            background: false,
             ps: Ps::start(),
             top: Top::start(),
             traffic: Traffic::start(),
@@ -535,9 +540,11 @@ impl MacProcesses {
     }
 
     fn scan_windows(&mut self, now: Instant) {
+        // Out of sight, only the watch for leaks asks which have a window.
+        let every = Duration::from_secs(if self.background { 15 } else { 2 });
         if self
             .last_window_scan
-            .is_some_and(|last| now.duration_since(last) < Duration::from_secs(2))
+            .is_some_and(|last| now.duration_since(last) < every)
         {
             return;
         }
@@ -606,7 +613,11 @@ impl ProcessSource for MacProcesses {
         self.extra = rows;
     }
 
-    fn set_background(&mut self, _background: bool) {}
+    /// `top` and `nettop` go on: the history has each process's memory and
+    /// traffic, and starting them anew costs more than minutes of their work.
+    fn set_background(&mut self, background: bool) {
+        self.background = background;
+    }
 
     fn prefetch(&mut self, logical_cpus: u32) {
         self.logical_cpus = logical_cpus.max(1);

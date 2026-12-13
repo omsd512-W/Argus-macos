@@ -19,8 +19,7 @@ use std::{
     io::{BufRead, BufReader},
     process::{Child, Command, Stdio},
     sync::{
-        Arc, Mutex, MutexGuard,
-        atomic::{AtomicBool, Ordering},
+        Arc, Condvar, Mutex, MutexGuard,
         mpsc::{Receiver, RecvTimeoutError, SyncSender, sync_channel},
     },
     time::{Duration, Instant},
@@ -31,6 +30,10 @@ use super::lock;
 /// How long a sample waits for `ps`. Past that the sample keeps the previous
 /// readings, and takes these the next time.
 const TIMES_WAIT: Duration = Duration::from_millis(250);
+/// A `ps` that took this long hangs: another is asked instead, so many times.
+/// It runs as root, so that it cannot be ended.
+const TIMES_HUNG: Duration = Duration::from_secs(30);
+const TIMES_AGAIN: u32 = 3;
 /// Seconds between `top`'s reports.
 const FOOTPRINT_SECONDS: &str = "5";
 /// Waits before a tool that keeps running is started again after it ended,
@@ -73,6 +76,31 @@ pub(super) struct Footprint {
     pub(super) at_ms: i64,
 }
 
+/// Tells the thread of a tool to end, also while it waits to start it again.
+#[derive(Default)]
+pub(super) struct Stop {
+    asked: Mutex<bool>,
+    told: Condvar,
+}
+
+impl Stop {
+    pub(super) fn ask(&self) {
+        *lock(&self.asked) = true;
+        self.told.notify_all();
+    }
+
+    pub(super) fn asked(&self) -> bool {
+        *lock(&self.asked)
+    }
+
+    /// Waits; true as soon as it is asked to end.
+    fn within(&self, wait: Duration) -> bool {
+        let asked = lock(&self.asked);
+        let waited = self.told.wait_timeout_while(asked, wait, |asked| !*asked);
+        *waited.unwrap_or_else(|error| error.into_inner()).0
+    }
+}
+
 /// The tools write decimal points and no translated words in this locale.
 pub(super) fn tool(path: &str) -> Command {
     let mut command = Command::new(path);
@@ -93,8 +121,11 @@ pub(super) fn tool(path: &str) -> Command {
 pub(super) struct Ps {
     ask: SyncSender<()>,
     answers: Receiver<TimesTable>,
-    asked: bool,
+    /// Since when an answer is due.
+    asked: Option<Instant>,
     latest: Option<TimesTable>,
+    /// How many hung.
+    hung: u32,
 }
 
 impl Ps {
@@ -117,20 +148,29 @@ impl Ps {
         Self {
             ask,
             answers,
-            asked: false,
+            asked: None,
             latest: None,
+            hung: 0,
         }
     }
 
     /// The readings as of now, or the last ones when `ps` takes too long.
     pub(super) fn read(&mut self) -> Option<&TimesTable> {
-        if !self.asked {
-            self.asked = self.ask.try_send(()).is_ok();
+        if self.hangs(Instant::now()) {
+            // Its thread ends with it, should it ever: nobody is left to ask.
+            *self = Self {
+                latest: self.latest.take(),
+                hung: self.hung + 1,
+                ..Self::start()
+            };
         }
-        if self.asked {
+        if self.asked.is_none() && self.ask.try_send(()).is_ok() {
+            self.asked = Some(Instant::now());
+        }
+        if self.asked.is_some() {
             match self.answers.recv_timeout(TIMES_WAIT) {
                 Ok(table) => {
-                    self.asked = false;
+                    self.asked = None;
                     // A run that failed leaves the previous readings.
                     if !table.rows.is_empty() {
                         self.latest = Some(table);
@@ -143,6 +183,13 @@ impl Ps {
             }
         }
         self.latest.as_ref()
+    }
+
+    fn hangs(&self, now: Instant) -> bool {
+        self.hung < TIMES_AGAIN
+            && self
+                .asked
+                .is_some_and(|asked| now.saturating_duration_since(asked) >= TIMES_HUNG)
     }
 
     /// Whether the last readings were taken after `started`.
@@ -214,7 +261,7 @@ fn milliseconds(text: &str) -> Option<u64> {
 struct TopState {
     rows: Mutex<HashMap<u32, Footprint>>,
     child: Mutex<Option<Child>>,
-    stopped: AtomicBool,
+    stopped: Stop,
 }
 
 /// A `top` that keeps reporting, and the last report of every process.
@@ -245,7 +292,7 @@ impl Top {
 
 impl Drop for Top {
     fn drop(&mut self) {
-        self.0.stopped.store(true, Ordering::Release);
+        self.0.stopped.ask();
         if let Some(child) = lock(&self.0.child).as_mut() {
             // Its reader sees the output end, and collects it. The kernel
             // refuses the signal where `top` still runs as root; it then ends
@@ -258,7 +305,7 @@ impl Drop for Top {
 /// Runs a tool until it ends, and again a few times, until `stopped`.
 pub(super) fn keep_running(
     what: &'static str,
-    stopped: &AtomicBool,
+    stopped: &Stop,
     mut run: impl FnMut() -> std::io::Result<()>,
 ) {
     let mut failures = 0;
@@ -267,7 +314,7 @@ pub(super) fn keep_running(
         if let Err(error) = run() {
             crate::diagnostics::warn(what, crate::diagnostics::io(&error));
         }
-        if stopped.load(Ordering::Acquire) {
+        if stopped.asked() {
             return;
         }
         if started.elapsed() >= STEADY {
@@ -278,8 +325,7 @@ pub(super) fn keep_running(
             return;
         };
         failures += 1;
-        std::thread::sleep(*wait);
-        if stopped.load(Ordering::Acquire) {
+        if stopped.within(*wait) {
             return;
         }
     }
@@ -293,6 +339,8 @@ fn run(state: &TopState, report: &mut u64) -> std::io::Result<()> {
         .spawn()?;
     let output = child.stdout.take();
     *lock(&state.child) = Some(child);
+    // Told to end before there was a child to end: without its output it does.
+    let output = output.filter(|_| !state.stopped.asked());
     let mut read = Ok(());
     if let Some(output) = output {
         for line in BufReader::new(output).lines() {
@@ -303,7 +351,7 @@ fn run(state: &TopState, report: &mut u64) -> std::io::Result<()> {
                     break;
                 }
             }
-            if state.stopped.load(Ordering::Acquire) {
+            if state.stopped.asked() {
                 break;
             }
         }
@@ -384,6 +432,39 @@ fn size(text: &str) -> Option<u64> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_tool_that_waits_to_be_started_again_is_told_to_end() {
+        let stop = Arc::new(Stop::default());
+        let (waits, waiting) = sync_channel(1);
+        let thread = {
+            let stop = stop.clone();
+            std::thread::spawn(move || {
+                keep_running("test", &stop, || {
+                    waits.send(()).unwrap();
+                    Ok(())
+                });
+            })
+        };
+        waiting.recv().unwrap();
+        let since = Instant::now();
+        stop.ask();
+        thread.join().unwrap();
+        assert!(since.elapsed() < RESTARTS[0] / 2);
+        assert!(stop.within(STEADY));
+    }
+
+    #[test]
+    fn a_tool_that_hangs_is_asked_anew_a_few_times() {
+        let mut ps = Ps::start();
+        let now = Instant::now();
+        assert!(!ps.hangs(now + TIMES_HUNG));
+        ps.asked = Some(now);
+        assert!(!ps.hangs(now + TIMES_WAIT));
+        assert!(ps.hangs(now + TIMES_HUNG));
+        ps.hung = TIMES_AGAIN;
+        assert!(!ps.hangs(now + TIMES_HUNG));
+    }
 
     #[test]
     fn durations_read_in_every_form_the_tools_write() {
