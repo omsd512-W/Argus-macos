@@ -47,6 +47,14 @@ impl CommandBackend for LiveCommandBackend {
         if command.is_main_thread() {
             return self.dispatch_on_main(command, cx);
         }
+        #[cfg(target_os = "macos")]
+        if let AppCommand::PickPath { folder, task } = command {
+            let picked = commands::pick_path_in_sheet(folder, task);
+            return DispatchOutcome::Deferred(
+                cx.foreground_executor()
+                    .spawn(async move { Ok(AppReply::OptionalText(picked.await)) }),
+            );
+        }
         let host = self.host.clone();
         if matches!(command, AppCommand::PickPath { .. }) {
             // `rfd::FileDialog` requires a COM STA apartment; spawn a dedicated

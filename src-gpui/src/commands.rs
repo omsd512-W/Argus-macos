@@ -92,13 +92,7 @@ impl ShellPort for HostShellPort<'_> {
     }
 
     fn pick_path(&self, folder: bool, task: Option<bool>) -> Option<String> {
-        let dialog = rfd::FileDialog::new().set_title(if folder {
-            tr!("host.pickFolder")
-        } else if task.unwrap_or(false) {
-            tr!("host.pickTask")
-        } else {
-            tr!("host.pickFile")
-        });
+        let dialog = rfd::FileDialog::new().set_title(picker_title(folder, task));
         let picked = if folder {
             dialog.pick_folder()
         } else {
@@ -319,6 +313,31 @@ pub fn open_log_dir(app: &Host) -> Result<(), String> {
         .app_log_dir()
         .map_err(|_| tr!("host.noLogFolder"))?;
     app_commands::open_log_dir(&HostShellPort(None), &dir)
+}
+
+/// What a picker asks for.
+fn picker_title(folder: bool, task: Option<bool>) -> String {
+    if folder {
+        tr!("host.pickFolder")
+    } else if task.unwrap_or(false) {
+        tr!("host.pickTask")
+    } else {
+        tr!("host.pickFile")
+    }
+}
+
+/// The native picker as a sheet of the window. One that waits for its answer,
+/// as [`pick_path`] does, would hold up the main thread's queue meanwhile: the
+/// interface, the menu bar icon and the hotkey would stand still.
+#[cfg(target_os = "macos")]
+pub async fn pick_path_in_sheet(folder: bool, task: Option<bool>) -> Option<String> {
+    let dialog = rfd::AsyncFileDialog::new().set_title(picker_title(folder, task));
+    let picked = if folder {
+        dialog.pick_folder().await
+    } else {
+        dialog.pick_file().await
+    };
+    picked.map(|file| file.path().to_string_lossy().into_owned())
 }
 
 /// Native file or folder picker.
