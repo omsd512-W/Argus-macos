@@ -469,6 +469,8 @@ pub fn run() -> anyhow::Result<()> {
             .send(Control::SetHistoryDir(saved.history.then_some(history)));
     }
     if !options.test {
+        #[cfg(target_os = "macos")]
+        autostart::follow_move(&host.package_info().name);
         state.rules.set_rules(saved.rules.clone());
         if platform::KERNEL_SENSORS_SUPPORTED {
             state

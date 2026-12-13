@@ -26,6 +26,8 @@ pub(crate) struct Item {
     pub(crate) developer: Option<String>,
     /// Not turned off there.
     pub(crate) allowed: bool,
+    /// For the whole Mac, rather than for each user's session.
+    pub(crate) daemon: bool,
 }
 
 unsafe extern "C" {
@@ -108,6 +110,7 @@ fn item(objects: &[Value], object: &Dictionary) -> Option<Item> {
             .to_owned(),
         developer: text("developerName").map(str::to_owned),
         allowed: field("disposition")?.as_unsigned_integer()? & ALLOWED != 0,
+        daemon: kind == DAEMON,
     })
 }
 
@@ -152,6 +155,7 @@ mod tests {
             label: label.into(),
             developer: developer.map(str::to_owned),
             allowed,
+            daemon: label.ends_with("daemon"),
         };
         assert_eq!(
             found.unwrap(),

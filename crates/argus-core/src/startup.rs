@@ -680,7 +680,7 @@ mod native {
 }
 
 #[cfg(target_os = "macos")]
-pub use launchd::{delete, list, set_enabled};
+pub use launchd::{agent_turned_off, delete, list, set_enabled};
 #[cfg(windows)]
 use native::{Key, exe_from_command, expand};
 #[cfg(windows)]

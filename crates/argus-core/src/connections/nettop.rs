@@ -3,16 +3,21 @@
 //! built from source is, has started it. What `nettop` leaves out are the
 //! closed connections that only wait for their port to be free again.
 
-use std::{collections::HashSet, process::Command};
+use std::{collections::HashSet, process::Command, time::Duration};
 
 use super::Connection;
 
+/// It answers within a fraction of a second.
+const PATIENCE: Duration = Duration::from_secs(10);
+
 pub fn list() -> Vec<Connection> {
     // One report, numbers rather than names, and no column but the state.
-    let output = Command::new("/usr/bin/nettop")
-        .args(["-L", "1", "-n", "-x", "-J", "state"])
-        .env("LC_ALL", "C")
-        .output();
+    let output = crate::mac_tools::output(
+        Command::new("/usr/bin/nettop")
+            .args(["-L", "1", "-n", "-x", "-J", "state"])
+            .env("LC_ALL", "C"),
+        PATIENCE,
+    );
     match output {
         Ok(output) if output.status.success() => parse(&String::from_utf8_lossy(&output.stdout)),
         Ok(output) => {
@@ -38,10 +43,10 @@ fn parse(text: &str) -> Vec<Connection> {
         else {
             continue;
         };
-        if let Some((kind, endpoints)) = label
-            .split_once(' ')
-            .filter(|(_, endpoints)| endpoints.contains("<->"))
-        {
+        // Nor is an arrow in its name a connection.
+        if let Some((kind, endpoints)) = label.split_once(' ').filter(|(kind, endpoints)| {
+            matches!(*kind, "tcp4" | "tcp6" | "udp4" | "udp6") && endpoints.contains("<->")
+        }) {
             if let Some(connection) = pid.and_then(|pid| connection(kind, endpoints, state, pid))
                 // A port shared by several sockets of one process, as for
                 // mDNS, is one.
@@ -179,6 +184,17 @@ mod tests {
             ]
         );
         assert!(parse("").is_empty());
+    }
+
+    #[test]
+    fn an_arrow_in_a_processes_name_is_no_connection() {
+        let list = parse(
+            ",state,\n\
+             launchd.1,,\n\
+             a <-> b.77,,\n\
+             tcp4 *:22<->*:*,Listen,\n",
+        );
+        assert_eq!(list.iter().map(|c| c.pid).collect::<Vec<_>>(), [77]);
     }
 
     #[test]

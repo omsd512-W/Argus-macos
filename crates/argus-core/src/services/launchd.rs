@@ -118,18 +118,20 @@ impl ServiceCatalog {
         let (domain, label) = Domain::of_target(name).ok_or(ActionError::NotFound)?;
         let target = domain.target(label);
         match action {
-            ServiceAction::Start => {
+            ServiceAction::Start | ServiceAction::Restart => {
                 // Stopping unloads a job, so starting has to load it again.
-                if !Loaded::read(domain)?.jobs.contains_key(label) {
+                let loaded = Loaded::read(domain)?.jobs.contains_key(label);
+                if !loaded {
                     let job = self.definition(domain, label);
                     let file = job.ok_or(ActionError::NotFound)?.file;
                     let file = file.to_str().ok_or(ActionError::Failed)?;
                     launchctl(&["bootstrap", &domain.name(), file])?;
                 }
-                launchctl(&["kickstart", &target])?;
-            }
-            ServiceAction::Restart => {
-                launchctl(&["kickstart", "-k", &target])?;
+                if loaded && action == ServiceAction::Restart {
+                    launchctl(&["kickstart", "-k", &target])?;
+                } else {
+                    launchctl(&["kickstart", &target])?;
+                }
             }
             // Ending its process instead would have launchd start the next one
             // for every job it keeps running. A job no file defines, though,

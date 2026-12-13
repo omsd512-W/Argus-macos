@@ -9,6 +9,7 @@ use std::{
     collections::HashMap,
     path::{Path, PathBuf},
     process::Command,
+    time::Duration,
 };
 
 use plist::{Dictionary, Value};
@@ -299,11 +300,14 @@ impl Registered {
 
 /// Runs `launchctl` and gives what it prints.
 pub(crate) fn launchctl(arguments: &[&str]) -> Result<String, ActionError> {
-    let output = Command::new("/bin/launchctl")
-        .args(arguments)
-        .env("LC_ALL", "C")
-        .output()
-        .map_err(|_| ActionError::Failed)?;
+    // It waits for a job it stops to end, which takes launchd 20 s at most.
+    let output = crate::mac_tools::output(
+        Command::new("/bin/launchctl")
+            .args(arguments)
+            .env("LC_ALL", "C"),
+        Duration::from_secs(30),
+    )
+    .map_err(|_| ActionError::Failed)?;
     if output.status.success() {
         return Ok(String::from_utf8_lossy(&output.stdout).into_owned());
     }

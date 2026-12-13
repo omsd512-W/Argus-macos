@@ -2,7 +2,12 @@
 //! lists under "Open at Login", and the agents and daemons that were installed
 //! besides those of macOS itself.
 
-use std::path::{Path, PathBuf};
+use std::{
+    collections::HashMap,
+    path::{Path, PathBuf},
+    sync::{Mutex, PoisonError},
+    time::{Duration, Instant},
+};
 
 use super::StartupItem;
 use crate::{
@@ -66,7 +71,10 @@ pub fn list(meta: &MetaStore) -> Vec<StartupItem> {
         }
     }
     for (location, job) in &defined {
-        let item = background.iter().find(|item| item.label == job.label);
+        // An agent and a daemon may have one label.
+        let item = background
+            .iter()
+            .find(|item| item.label == job.label && item.daemon == (*location == DAEMON));
         let loaded = if *location == DAEMON {
             &daemons
         } else {
@@ -92,9 +100,34 @@ fn may_be_registered(label: &str) -> bool {
     !label.starts_with("com.apple.") && !label.starts_with("application.") && valid_label(label)
 }
 
+/// launchd is asked about each job by itself, and says the same of it as long
+/// as its application stays as it is.
+const REGISTERED_AGE: Duration = Duration::from_secs(300);
+
+type Asked = HashMap<(Domain, String), (Instant, Option<Registered>)>;
+
+/// What launchd says of a job no folder defines, kept for a while.
+fn ask_registered(domain: Domain, label: &str) -> Option<Registered> {
+    static ASKED: Mutex<Option<Asked>> = Mutex::new(None);
+    let key = (domain, label.to_owned());
+    let recent = |asked: &mut Asked| {
+        asked.retain(|_, (at, _)| at.elapsed() < REGISTERED_AGE);
+        asked.get(&key).map(|(_, found)| found.clone())
+    };
+    let lock = || ASKED.lock().unwrap_or_else(PoisonError::into_inner);
+    if let Some(known) = lock().as_mut().and_then(recent) {
+        return known;
+    }
+    let found = Registered::read(domain, label);
+    lock()
+        .get_or_insert_default()
+        .insert(key, (Instant::now(), found.clone()));
+    found
+}
+
 /// The job an application registered, which stays within the application.
 fn registered(domain: Domain, label: &str) -> Option<Job> {
-    let found = Registered::read(domain, label)?;
+    let found = ask_registered(domain, label)?;
     let application = mac_apps::application(&found.application);
     let program = application.map_or(found.program.clone(), |path| path.join(&found.program));
     Some(Job {
@@ -183,8 +216,15 @@ pub fn set_enabled(id: &str, enabled: bool) -> Result<(), ActionError> {
     launchctl(&[verb, &domain.target(label)]).map(drop)
 }
 
+/// Whether this user turned off the agent of this label, whatever its file
+/// says.
+pub fn agent_turned_off(label: &str) -> bool {
+    Loaded::read(Domain::gui()).is_ok_and(|loaded| !loaded.enabled(label, false))
+}
+
 /// Moves a job's definition to the Trash. One within an application goes with
-/// the application only.
+/// the application only. What already runs is left alone, as turning it off
+/// does: it ends with the session.
 pub fn delete(id: &str) -> Result<(), ActionError> {
     let (location, label) = split(id)?;
     let (_, folder) = folders()
@@ -196,26 +236,43 @@ pub fn delete(id: &str) -> Result<(), ActionError> {
 }
 
 fn trash(file: &Path) -> Result<(), ActionError> {
-    use std::{ffi::CString, os::unix::ffi::OsStrExt};
+    use objc2::{
+        class, msg_send,
+        rc::{Retained, autoreleasepool},
+        runtime::{AnyObject, NSObject},
+    };
+    // `NSFileManager` and `NSURL`.
+    #[link(name = "Foundation", kind = "framework")]
+    unsafe extern "C" {}
 
-    #[link(name = "CoreServices", kind = "framework")]
-    unsafe extern "C" {
-        fn FSPathMoveObjectToTrashSync(
-            source: *const std::ffi::c_char,
-            target: *mut *mut std::ffi::c_char,
-            options: u32,
-        ) -> i32;
-    }
-    let source = CString::new(file.as_os_str().as_bytes()).map_err(|_| ActionError::Failed)?;
-    let status = unsafe { FSPathMoveObjectToTrashSync(source.as_ptr(), std::ptr::null_mut(), 0) };
-    match status {
-        0 => Ok(()),
-        // fnfErr
-        -43 => Err(ActionError::NotFound),
-        // afpAccessDenied, permErr and wrPermErr
-        -5000 | -54 | -61 => Err(ActionError::AccessDenied),
-        status => {
-            crate::diagnostics::warn("delete startup item", format!("OSStatus={status}"));
+    let path = mac_apps::Owned::string(file.to_str().ok_or(ActionError::Failed)?)
+        .ok_or(ActionError::Failed)?;
+    let code: Option<isize> = autoreleasepool(|_| unsafe {
+        // A `CFString` is an `NSString`.
+        let url: Retained<NSObject> =
+            msg_send![class!(NSURL), fileURLWithPath: path.0.cast::<AnyObject>()];
+        let manager: Retained<NSObject> = msg_send![class!(NSFileManager), defaultManager];
+        let mut error: *mut AnyObject = std::ptr::null_mut();
+        let moved: bool = msg_send![
+            &*manager,
+            trashItemAtURL: &*url,
+            resultingItemURL: std::ptr::null_mut::<*mut AnyObject>(),
+            error: &raw mut error
+        ];
+        match (moved, error.is_null()) {
+            (true, _) => None,
+            (false, true) => Some(0),
+            (false, false) => Some(msg_send![error, code]),
+        }
+    });
+    match code {
+        None => Ok(()),
+        // NSFileNoSuchFileError and NSFileReadNoSuchFileError
+        Some(4 | 260) => Err(ActionError::NotFound),
+        // NSFileReadNoPermissionError and NSFileWriteNoPermissionError
+        Some(257 | 513) => Err(ActionError::AccessDenied),
+        Some(code) => {
+            crate::diagnostics::warn("delete startup item", format!("NSError={code}"));
             Err(ActionError::Failed)
         }
     }
@@ -239,6 +296,7 @@ mod tests {
             label: "com.example.agent".into(),
             developer: Some("Example Ltd".into()),
             allowed: true,
+            daemon: false,
         }
     }
 
