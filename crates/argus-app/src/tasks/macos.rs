@@ -21,29 +21,35 @@ pub(super) fn launch(command: &str) -> Result<(), TaskError> {
     if !valid(command) {
         return Err(TaskError::code("validate", 87));
     }
-    if address(command) {
-        return open(&[command]);
-    }
     let home = std::env::var_os("HOME").map(PathBuf::from);
-    let full = |path: &str| full_path(path, home.as_deref());
+    let home = home.as_deref();
+    if address(command) {
+        return open(&[command], home);
+    }
+    // "A=b …", "(cd … && …)", "ls|…": no name of a program to look for.
+    if starts_in_shell(command) && !full_path(command, home).exists() {
+        return named(command, &[], home).unwrap_or_else(|| shell(command, home));
+    }
     let (file, arguments) = split_command(command, |path| {
-        let found = std::fs::metadata(full(path)).ok()?;
+        let found = std::fs::metadata(full_path(path, home)).ok()?;
         Some(if found.is_file() {
             Existing::File
         } else {
             Existing::Other
         })
     })?;
-    let path = full(file);
+    let path = full_path(file, home);
     let existing = || {
         let path = path.to_string_lossy();
         if arguments.is_empty() {
-            open(&[&path])
-        } else if path.ends_with(".app") {
-            application(&path, arguments, home.as_deref())
-        } else {
-            shell(command, home.as_deref())
+            return open(&[&path], home);
         }
+        if path.ends_with(".app")
+            && let Some(arguments) = words(arguments, home)?
+        {
+            return application(&path, &arguments, home);
+        }
+        shell(command, home)
     };
     if file.contains('/') || file.starts_with('~') {
         return if path.exists() {
@@ -54,31 +60,26 @@ pub(super) fn launch(command: &str) -> Result<(), TaskError> {
     }
     // "Music" is the application before it is the folder in the home folder.
     // A name may have spaces of its own: "Visual Studio Code".
-    let quoted = command.starts_with('"');
-    let mut names = vec![(file, arguments)];
-    if !quoted && !arguments.is_empty() {
-        names.insert(0, (command, ""));
+    let whole = if arguments.is_empty() { file } else { command };
+    if let Some(result) = named(whole, &[], home) {
+        return result;
     }
-    for &(name, arguments) in &names {
+    if !arguments.is_empty() {
         // "mail" is the application, "mail -s …" the command: what follows
         // is for the one that takes arguments.
-        if !arguments.is_empty() && is_command(file) {
-            return shell(command, home.as_deref());
+        if is_command(file) {
+            return shell(command, home);
         }
-        match application(name, arguments, home.as_deref()) {
-            Err(error) if error.code == 2 => {}
-            result => return result,
-        }
-    }
-    for (name, arguments) in names {
-        if let Some(found) = argus_core::mac_apps::shown_as(name) {
-            return application(&found.to_string_lossy(), arguments, home.as_deref());
+        if let Some(arguments) = words(arguments, home)?
+            && let Some(result) = named(file, &arguments, home)
+        {
+            return result;
         }
     }
     if path.exists() {
         return existing();
     }
-    shell(command, home.as_deref())
+    shell(command, home)
 }
 
 /// Whether it is an address rather than a path or a name: `https://…`, or
@@ -140,34 +141,100 @@ fn full_path(path: &str, home: Option<&Path>) -> PathBuf {
     }
 }
 
-fn open(arguments: &[&str]) -> Result<(), TaskError> {
-    let output = Command::new("/usr/bin/open")
-        .args(arguments)
-        .stdin(Stdio::null())
-        .output()
-        .map_err(|error| failed("open", &error))?;
-    outcome(&output)
+/// Whether `command` begins with what only the shell makes sense of: a
+/// variable set for what follows, or more than a word.
+fn starts_in_shell(command: &str) -> bool {
+    let first = command.split_whitespace().next().unwrap_or_default();
+    let sets_variable = first.split_once('=').is_some_and(|(name, _)| {
+        name.starts_with(|c: char| c.is_ascii_alphabetic() || c == '_')
+            && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
+    });
+    sets_variable || matches!(words(first, None), Ok(None))
 }
 
-/// Starts the application `name`, or the one at that path, with what the
-/// command goes on with: documents and addresses for it to open, or its
-/// arguments. The shell tells the words apart.
-fn application(name: &str, arguments: &str, home: Option<&Path>) -> Result<(), TaskError> {
-    if arguments.is_empty() {
-        return open(&["-a", name]);
+/// The words of `text`, told apart as the shell does but with nothing in them
+/// carried out. `None` is text that is more than words, such as a pipe or a
+/// variable: it means something to the shell only. An address is a word
+/// whatever is in it, as `&` often is.
+fn words(text: &str, home: Option<&Path>) -> Result<Option<Vec<String>>, TaskError> {
+    let mut words = Vec::new();
+    let mut rest = text.trim_start();
+    while !rest.is_empty() {
+        let mut end = rest.find(char::is_whitespace).unwrap_or(rest.len());
+        let mut word = String::new();
+        let bare = ['"', '\'']
+            .into_iter()
+            .find_map(|quote| rest[..end].strip_prefix(quote)?.strip_suffix(quote))
+            .unwrap_or(&rest[..end]);
+        if address(bare) {
+            word.push_str(bare);
+        } else {
+            end = rest.len();
+            let mut quote = None;
+            let mut chars = rest.char_indices().peekable();
+            while let Some((at, c)) = chars.next() {
+                match (quote, c) {
+                    (Some(open), _) if c == open => quote = None,
+                    (Some('\''), _) => word.push(c),
+                    (_, '$' | '`') => return Ok(None),
+                    (Some(_), '\\') => {
+                        let escaped = chars.next_if(|(_, c)| matches!(c, '"' | '\\' | '$' | '`'));
+                        word.push(escaped.map_or(c, |(_, c)| c));
+                    }
+                    (Some(_), _) => word.push(c),
+                    (None, '"' | '\'') => quote = Some(c),
+                    (None, '\\') => word.push(chars.next().map_or(c, |(_, c)| c)),
+                    (None, '|' | '&' | ';' | '<' | '>' | '(' | ')') => return Ok(None),
+                    (None, _) if c.is_whitespace() => {
+                        end = at;
+                        break;
+                    }
+                    (None, _) => word.push(c),
+                }
+            }
+            if quote.is_some() {
+                return Err(TaskError::code("quote", 87));
+            }
+            if rest.starts_with("~/") || &rest[..end] == "~" {
+                word = full_path(&word, home).to_string_lossy().into_owned();
+            }
+        }
+        words.push(word);
+        rest = rest[end..].trim_start();
     }
-    let documents =
-        arguments.starts_with(['/', '~']) || address(arguments.trim_start_matches(['"', '\'']));
-    let script = format!(
-        r#"/usr/bin/open -a "$0" {} {arguments}"#,
-        if documents { "" } else { "--args" }
-    );
-    let mut command = Command::new("/bin/sh");
-    command.args(["-c", &script, name]).stdin(Stdio::null());
+    Ok(Some(words))
+}
+
+fn open(arguments: &[&str], home: Option<&Path>) -> Result<(), TaskError> {
+    let mut command = Command::new("/usr/bin/open");
+    command.args(arguments).stdin(Stdio::null());
     if let Some(home) = home {
         command.current_dir(home);
     }
     outcome(&command.output().map_err(|error| failed("open", &error))?)
+}
+
+/// Starts the application of this name, as its file has it or as the Finder
+/// shows it; `None` when there is none.
+fn named(name: &str, arguments: &[String], home: Option<&Path>) -> Option<Result<(), TaskError>> {
+    match application(name, arguments, home) {
+        Err(error) if error.code == 2 => argus_core::mac_apps::shown_as(name)
+            .map(|found| application(&found.to_string_lossy(), arguments, home)),
+        result => Some(result),
+    }
+}
+
+/// Starts the application `name`, or the one at that path, with documents and
+/// addresses for it to open, or else with its arguments.
+fn application(name: &str, arguments: &[String], home: Option<&Path>) -> Result<(), TaskError> {
+    let mut command = vec!["-a", name];
+    if let Some(first) = arguments.first() {
+        if !first.starts_with('/') && !address(first) {
+            command.push("--args");
+        }
+        command.extend(arguments.iter().map(String::as_str));
+    }
+    open(&command, home)
 }
 
 /// What `open` says went wrong; it says so in English whatever the language.
@@ -227,7 +294,7 @@ fn failed(stage: &'static str, error: &std::io::Error) -> TaskError {
 
 #[cfg(test)]
 mod tests {
-    use super::{address, full_path, is_command, launch};
+    use super::{address, full_path, is_command, launch, starts_in_shell, words};
     use crate::tasks::ErrorKind;
     use std::path::Path;
     use std::time::{Duration, Instant};
@@ -271,6 +338,88 @@ mod tests {
     }
 
     #[test]
+    fn an_application_is_given_the_words_themselves() {
+        let told = |text: &str| words(text, Some(Path::new("/Users/me"))).unwrap();
+        let search = "https://example.com/watch?v=a;b&t=10|$(x)#(1)'";
+        for (text, expected) in [
+            ("", vec![]),
+            (search, vec![search]),
+            (
+                r#"-n  "a b" 'c "$d"' e\ f ""  "g\"\h" \&"#,
+                vec!["-n", "a b", "c \"$d\"", "e f", "", "g\"\\h", "&"],
+            ),
+            (
+                "~/Documents/a\\ b.txt ~ '~/c' x~ ~you",
+                vec![
+                    "/Users/me/Documents/a b.txt",
+                    "/Users/me",
+                    "~/c",
+                    "x~",
+                    "~you",
+                ],
+            ),
+            (
+                r#""https://example.com/?a&$b" 'mailto:a@b.c'"#,
+                vec!["https://example.com/?a&$b", "mailto:a@b.c"],
+            ),
+        ] {
+            assert_eq!(
+                told(text),
+                Some(expected.iter().map(|w| w.to_string()).collect())
+            );
+        }
+        for text in ["a | b", "a;b", "a &", "a > b", "$A", "\"$A\"", "`a`", "(a)"] {
+            assert_eq!(told(text), None, "{text}");
+        }
+        assert!(words("it's", None).is_err());
+    }
+
+    #[test]
+    fn a_command_may_begin_with_what_is_the_shells() {
+        for command in ["A=b c", "_a1=/b/c d", "(cd a; b)", "/bin/ls|wc", "$HOME/a"] {
+            assert!(starts_in_shell(command), "{command}");
+        }
+        for command in [
+            "/bin/ls | wc",
+            "echo a=b",
+            "1=2",
+            "a-b=c",
+            "Don't Starve",
+            "[ -d a ]",
+        ] {
+            assert!(!starts_in_shell(command), "{command}");
+        }
+    }
+
+    #[test]
+    fn what_is_for_the_shell_runs_once_and_whole() {
+        let folder = std::env::temp_dir().join(format!("argus shell {}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&folder);
+        std::fs::create_dir(&folder).unwrap();
+        let at = |name: &str| format!("'{}'", folder.join(name).display());
+        for command in [
+            format!("ARGUS=hi printenv ARGUS | tee {}", at("a")),
+            format!("ARGUS=/a/b printenv ARGUS > {}", at("b")),
+            format!("ARGUS=hi true; echo x >> {}; false", at("c")),
+            format!("[ -d {} ] || touch {}", at(""), at("d")),
+            format!("(echo x;echo y)|wc -l >> {}", at("e")),
+        ] {
+            launch(&command).unwrap();
+        }
+        let read = |name: &str| std::fs::read_to_string(folder.join(name)).ok();
+        let until = Instant::now() + Duration::from_secs(5);
+        while read("e").is_none_or(|text| text.is_empty()) && Instant::now() < until {
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        let found = ["a", "b", "c", "d", "e"].map(read);
+        std::fs::remove_dir_all(&folder).unwrap();
+        assert_eq!(
+            found.each_ref().map(|text| text.as_deref().map(str::trim)),
+            [Some("hi"), Some("/a/b"), Some("x"), None, Some("2")]
+        );
+    }
+
+    #[test]
     fn a_command_is_told_from_the_application_of_its_name() {
         // Both come with macOS, as an application too.
         for name in ["mail", "shortcuts", "automator", "installer"] {
@@ -296,6 +445,7 @@ mod tests {
         assert_eq!(kind("argus-no-such-thing --with that"), ErrorKind::NotFound);
         assert_eq!(kind("/argus/no/such/file"), ErrorKind::NotFound);
         assert_eq!(kind("\"/argus/no such file\" -x"), ErrorKind::NotFound);
+        assert_eq!(kind("argus-no-such-thing it's"), ErrorKind::Invalid);
         assert_eq!(kind("  "), ErrorKind::Invalid);
     }
 }
