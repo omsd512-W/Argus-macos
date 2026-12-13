@@ -444,7 +444,18 @@ impl Desktop {
     /// default (all of them, or the main GPU) and one for each, and a row
     /// for each device chosen before that is away now.
     fn option_rows(&self, kind: &Kind, chosen: &[Reading]) -> Vec<OptionRow> {
-        let (group, metrics) = (kind.key, kind.metrics.as_slice());
+        let group = kind.key;
+        // What the system has no reading of is offered only once chosen, to
+        // be taken away again: settings may come from another system.
+        let metrics: Vec<Metric> = kind
+            .metrics
+            .iter()
+            .copied()
+            .filter(|metric| {
+                metric.has_source() || chosen.iter().any(|reading| reading.metric == *metric)
+            })
+            .collect();
+        let metrics = metrics.as_slice();
         let snapshot = self.snapshot.as_deref();
         let hardware = snapshot.map(|s| &s.hardware);
         let group_title = label(&format!("components.metrics.group.{group}"));

@@ -4,6 +4,8 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use serde::{Deserialize, Serialize};
 
+use crate::features::FEATURES;
+
 /// A reading the desktop and taskbar monitors can show.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -66,6 +68,15 @@ impl Metric {
         Metric::BatteryPower,
         Metric::Uptime,
     ];
+
+    /// Whether there is anything to read it from on this system.
+    pub fn has_source(self) -> bool {
+        match self {
+            Metric::GpuMemory => FEATURES.dedicated_gpu_memory,
+            Metric::GpuFan => FEATURES.gpu_fan,
+            _ => true,
+        }
+    }
 
     /// The metric reads one device of several when given one: a GPU, a
     /// disk or a network adapter.

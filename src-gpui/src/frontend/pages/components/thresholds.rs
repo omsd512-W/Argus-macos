@@ -1,7 +1,7 @@
 //! The thresholds: when the readings of the monitors and the tray icon
 //! count as high (amber) or critical (red), and how long a value must stay
 //! past a limit before its colour changes. One table, a row for each
-//! metric with limits (`Metric::LIMITED`): its value now, coloured as the
+//! metric with limits (`limited`): its value now, coloured as the
 //! monitors colour it at once, its limits and its hold.
 use super::*;
 use crate::frontend::monitors::{Gauge, Level, MonitorPatch, metric_key, pair_level};
@@ -32,6 +32,13 @@ const SIDE: f32 = 8.;
 const INDENT: f32 = 16.;
 /// The dot of a reading's colour before its name.
 const DOT: f32 = 8.;
+
+/// The metrics with a row: those with limits that this system tells.
+fn limited() -> impl Iterator<Item = Metric> {
+    Metric::LIMITED
+        .into_iter()
+        .filter(|metric| metric.has_source())
+}
 
 /// A row's reading and its value now, with `name_width` for the name (every
 /// row's the same, see `threshold_table`). Its limits ([`limits_part`]) go
@@ -278,7 +285,7 @@ impl Desktop {
             self.refill_limit_boxes(window, cx);
         }
         let body = self.threshold_table(window, cx);
-        let metric_terms = Metric::LIMITED.iter().flat_map(|&metric| {
+        let metric_terms = limited().flat_map(|metric| {
             let (device, option) = reading_names(metric);
             [
                 label(&format!("components.metric.{}.name", metric_key(metric))),
@@ -644,14 +651,14 @@ impl Desktop {
     /// a line of notes with the button that puts back every limit.
     fn threshold_table(&mut self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let p = self.nav.palette;
-        let now = self.preview_gauges(&Metric::LIMITED.map(Reading::from));
+        let now = self.preview_gauges(&limited().map(Reading::from).collect::<Vec<_>>());
         // Room for the longest name: where it does not fit beside the
         // limits, every row's limits go on a line of their own (in some
         // languages already at the window's default width) rather than the
         // name being cut.
         let font = theme::font(13.);
-        let name_width = Metric::LIMITED.iter().fold(NAME, |width, metric| {
-            let (device, option) = reading_names(*metric);
+        let name_width = limited().fold(NAME, |width, metric| {
+            let (device, option) = reading_names(metric);
             let text = theme::text_width(&device, font, window, cx)
                 + theme::text_width(&option, font, window, cx);
             width.max(DOT + 2. * GAP + f32::from(text.ceil()))
@@ -698,10 +705,9 @@ impl Desktop {
                 ],
                 compact,
             ));
-        let rows = Metric::LIMITED
-            .iter()
+        let rows = limited()
             .zip(&now)
-            .map(|(metric, gauge)| self.threshold_row(*metric, gauge, name_width, window, cx))
+            .map(|(metric, gauge)| self.threshold_row(metric, gauge, name_width, window, cx))
             .collect::<Vec<_>>();
         let any_set = !self.held.settings.thresholds.0.is_empty();
         let reset_label = label("components.thresholds.resetAll");
