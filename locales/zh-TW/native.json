@@ -312,6 +312,7 @@
     "showAll": "顯示全部",
     "quit": "結束 {app}",
     "edit": "編輯",
+    "window": "視窗",
     "minimize": "縮到最小",
     "zoom": "縮放",
     "close": "關閉視窗"

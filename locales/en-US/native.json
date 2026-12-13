@@ -315,6 +315,7 @@
     "showAll": "Show All",
     "quit": "Quit {app}",
     "edit": "Edit",
+    "window": "Window",
     "minimize": "Minimize",
     "zoom": "Zoom",
     "close": "Close Window"

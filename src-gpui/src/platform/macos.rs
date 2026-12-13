@@ -147,12 +147,13 @@ fn install_app_integration(host: &Host, cx: &mut App) {
     cx.on_action(|_: &ZoomWindow, cx| {
         with_main_window(cx, |window, _cx| window.zoom_window());
     });
-    cx.set_menus(app_menus());
+    rebuild_app_menu(cx);
 }
 
-/// Rebuilds the menu titles after the language changed.
+/// Builds the menu bar, also again after the language changed.
 pub(crate) fn rebuild_app_menu(cx: &App) {
     cx.set_menus(app_menus());
+    crate::macos_native::name_windows_menu(&argus_core::tr!("menu.window"));
 }
 
 fn app_menus() -> Vec<Menu> {
@@ -193,8 +194,9 @@ fn app_menus() -> Vec<Menu> {
             OsAction::SelectAll,
         ),
     ]);
-    // The literal name makes AppKit treat this as its windows menu and list
-    // the open windows in it.
+    // By the literal name GPUI tells AppKit that this is its windows menu, to
+    // list the open windows in. It is named in the user's language afterwards
+    // (`name_windows_menu`).
     let window = Menu::new("Window").items([
         MenuItem::action(argus_core::tr!("menu.minimize"), MinimizeWindow),
         MenuItem::action(argus_core::tr!("menu.zoom"), ZoomWindow),

@@ -316,6 +316,7 @@
     "showAll": "Mostrar Tudo",
     "quit": "Encerrar {app}",
     "edit": "Editar",
+    "window": "Janela",
     "minimize": "Minimizar",
     "zoom": "Zoom",
     "close": "Fechar Janela"

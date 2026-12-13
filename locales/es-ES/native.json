@@ -316,6 +316,7 @@
     "showAll": "Mostrar todo",
     "quit": "Salir de {app}",
     "edit": "Edición",
+    "window": "Ventana",
     "minimize": "Minimizar",
     "zoom": "Zoom",
     "close": "Cerrar ventana"

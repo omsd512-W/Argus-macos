@@ -279,6 +279,22 @@ pub(crate) fn release_modifiers() {
     }
 }
 
+/// Names the menu AppKit lists the windows in, in the menu bar just set.
+pub(crate) fn name_windows_menu(title: &str) {
+    let Some(marker) = objc2::MainThreadMarker::new() else {
+        return;
+    };
+    let app = NSApplication::sharedApplication(marker);
+    let (Some(bar), Some(menu)) = (app.mainMenu(), app.windowsMenu()) else {
+        return;
+    };
+    let title = NSString::from_str(title);
+    menu.setTitle(&title);
+    if let Some(item) = bar.itemAtIndex(bar.indexOfItemWithSubmenu(Some(&menu))) {
+        item.setTitle(&title);
+    }
+}
+
 /// Creates the menu bar item. `clicked` runs on the main thread.
 pub(crate) fn install_status_item(
     clicked: Box<dyn Fn()>,
