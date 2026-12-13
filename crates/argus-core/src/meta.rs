@@ -778,10 +778,11 @@ fn encode_png(w: u32, h: u32, rgba: &[u8]) -> Option<Vec<u8>> {
 }
 
 #[cfg(test)]
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "macos"))]
 mod category_tests {
     use super::*;
 
+    #[cfg(windows)]
     #[test]
     fn version_strings_stop_before_adjacent_resource_data() {
         // An overstated length includes padding and the next FileVersion block:
@@ -790,6 +791,7 @@ mod category_tests {
         assert_eq!(version_string(&value).as_deref(), Some("WinSCP"));
     }
 
+    #[cfg(windows)]
     #[test]
     fn version_strings_empty_before_nul_allow_translation_fallback() {
         for value in ["", "\0", "\0FileVersion", " \t\r\n", " \t\0FileVersion"] {
@@ -798,6 +800,7 @@ mod category_tests {
         }
     }
 
+    #[cfg(windows)]
     #[test]
     fn version_strings_preserve_unicode_and_trim_whitespace_with_or_without_nul() {
         let expected = "工具 🦀";
@@ -807,6 +810,7 @@ mod category_tests {
         }
     }
 
+    #[cfg(windows)]
     #[test]
     fn stalled_resolvers_keep_the_request_backlog_bounded_and_retryable() {
         let (queue, pending) = mpsc::sync_channel(MAX_PENDING_PATHS);
@@ -854,12 +858,16 @@ mod category_tests {
     #[test]
     fn pending_metadata_has_a_byte_budget_and_closed_workers_leave_no_pending_entries() {
         let (queue, pending) = mpsc::sync_channel(MAX_PENDING_PATHS);
+        #[cfg(windows)]
         let (apps, app_pending) = mpsc::sync_channel(MAX_PENDING_APPS);
         let store = MetaStore {
             inner: RwLock::default(),
             queue,
+            #[cfg(windows)]
             remote_queue: Mutex::new(None),
+            #[cfg(windows)]
             self_weak: Weak::new(),
+            #[cfg(windows)]
             apps,
             last_sweep: Mutex::new(None),
         };
@@ -873,16 +881,21 @@ mod category_tests {
         }
         assert_eq!(store.inner.read().unwrap().pending_bytes, 0);
         drop(pending);
+        #[cfg(windows)]
         drop(app_pending);
         store.get_or_request(r"c:\closed-worker.exe");
+        #[cfg(windows)]
         store.app_or_request(&Identity {
             full_name: "closed-worker".into(),
             aumid: "Package!App".into(),
         });
         let inner = store.inner.read().unwrap();
-        assert!(inner.pending.is_empty() && inner.apps_pending.is_empty());
+        assert!(inner.pending.is_empty());
+        #[cfg(windows)]
+        assert!(inner.apps_pending.is_empty());
     }
 
+    #[cfg(windows)]
     #[test]
     fn device_paths_need_a_win32_namespace_for_file_metadata() {
         use windows::Win32::Storage::FileSystem::QueryDosDeviceW;
@@ -922,6 +935,7 @@ mod category_tests {
         assert!(extract_icon_png(&ordinary).is_some());
     }
 
+    #[cfg(windows)]
     fn windows_version() -> VersionInfo {
         VersionInfo {
             company: Some("Microsoft Corporation".into()),
@@ -930,6 +944,7 @@ mod category_tests {
         }
     }
 
+    #[cfg(windows)]
     #[test]
     fn os_metadata_requires_a_component_location_in_the_actual_windows_directory() {
         let version = windows_version();
@@ -954,6 +969,7 @@ mod category_tests {
         assert!(!windows_component(r"D:\WinNT\explorer.exe", &version, ""));
     }
 
+    #[cfg(windows)]
     #[test]
     fn third_party_drivers_and_other_microsoft_products_are_not_windows_components() {
         let path = r"C:\Windows\System32\service.exe";
@@ -1032,6 +1048,7 @@ mod category_tests {
                 Some(png),
                 "",
             );
+            #[cfg(windows)]
             store.insert_app(
                 Identity {
                     full_name: format!("TestPackage_{id}").into(),
@@ -1049,6 +1066,7 @@ mod category_tests {
             "{} orphaned icons remain after expiry",
             inner.icons.len()
         );
+        #[cfg(windows)]
         assert!(
             inner.apps.is_empty(),
             "{} obsolete package versions remain after expiry",
@@ -1075,6 +1093,7 @@ mod category_tests {
         assert_ne!(store.get_or_request(path).unwrap().icon, Some(id));
     }
 
+    #[cfg(windows)]
     #[test]
     fn running_packaged_apps_keep_metadata_until_their_last_process_exits() {
         let store = MetaStore::new();
@@ -1123,6 +1142,7 @@ mod category_tests {
         }
     }
 
+    #[cfg(windows)]
     #[test]
     #[ignore = "live GDI resource soak; run alone with --test-threads=1"]
     fn resource_soak_icon_extraction() {

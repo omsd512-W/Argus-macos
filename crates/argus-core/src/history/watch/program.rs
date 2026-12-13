@@ -544,7 +544,7 @@ mod mac_tests {
 
     fn folder(name: &str) -> std::path::PathBuf {
         let folder =
-            std::env::temp_dir().join(format!("argus-watch-{name}-{}", std::process::id()));
+            std::env::temp_dir().join(format!("argus-watched-{name}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&folder);
         std::fs::create_dir_all(&folder).unwrap();
         folder

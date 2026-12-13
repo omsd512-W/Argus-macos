@@ -21,7 +21,7 @@ fn request(
 }
 
 #[test]
-#[ignore = "real Windows collector integration, run explicitly with --ignored"]
+#[ignore = "real collector integration, run explicitly with --ignored"]
 fn observes_and_deletes_through_the_real_sampler() {
     let dir = std::env::temp_dir().join(format!("argus-sampler-watch-{}", std::process::id()));
     // Watch files live only in a folder Argus has marked as its own, as the
@@ -95,11 +95,13 @@ fn observes_and_deletes_through_the_real_sampler() {
     StorageController::pause_history(&sampler, &dir, true, false, Default::default()).unwrap();
     drop(sampler);
     drop(rx);
-    // Only the folder's ownership marker is left.
+    // Only the folder's ownership marker is left, and on macOS the file its
+    // lock is held on.
+    let kept = if cfg!(windows) { 1 } else { 2 };
     let left: Vec<_> = std::fs::read_dir(&dir)
         .unwrap()
         .map(|entry| entry.unwrap().file_name())
         .collect();
-    assert_eq!(left.len(), 1, "left in the folder: {left:?}");
+    assert_eq!(left.len(), kept, "left in the folder: {left:?}");
     std::fs::remove_dir_all(dir).unwrap();
 }

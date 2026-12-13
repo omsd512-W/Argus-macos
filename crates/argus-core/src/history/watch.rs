@@ -478,15 +478,28 @@ fn now_ms() -> i64 {
         .as_millis() as i64
 }
 
-#[cfg(all(test, windows))]
+#[cfg(all(test, any(windows, target_os = "macos")))]
 mod tests {
     use super::*;
     use crate::ProcessRow;
+    #[cfg(windows)]
     use crate::util::{OwnedHandle, filetime_ticks};
+    #[cfg(windows)]
     use windows::Win32::System::Threading::{
         GetProcessTimes, OpenProcess, PROCESS_QUERY_LIMITED_INFORMATION,
     };
 
+    #[cfg(target_os = "macos")]
+    fn own_start() -> WatchAction {
+        let own = crate::mac_proc::process_identity(std::process::id()).unwrap();
+        WatchAction::Start {
+            pid: own.pid,
+            create_time: own.birth_ms.into(),
+            name: "owned-helper".into(),
+        }
+    }
+
+    #[cfg(windows)]
     fn own_start() -> WatchAction {
         let handle = OwnedHandle(
             unsafe { OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, std::process::id()) }

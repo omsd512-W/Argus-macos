@@ -208,14 +208,38 @@ fn held_open(path: &Path) -> std::fs::File {
         .unwrap()
 }
 
+/// The same for the reader on macOS, where files have no sharing modes: one
+/// this run may not read until it is dropped.
+#[cfg(not(windows))]
+struct Held(PathBuf);
+#[cfg(not(windows))]
+impl Held {
+    fn allow(&self, mode: u32) {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(&self.0, std::fs::Permissions::from_mode(mode)).unwrap();
+    }
+}
+#[cfg(not(windows))]
+impl Drop for Held {
+    fn drop(&mut self) {
+        self.allow(0o600);
+    }
+}
+#[cfg(not(windows))]
+fn held_open(path: &Path) -> Held {
+    let held = Held(path.to_owned());
+    held.allow(0);
+    held
+}
+
 /// Another program holds the file through the whole start: the settings are
 /// the defaults, and no save of this run writes over the file, not even once
 /// it is free. Each fails with the error the start met; a change made in
 /// memory stays there for the run.
-#[cfg(windows)]
 #[test]
 fn a_file_unread_at_start_is_not_written_in_that_run() {
-    const ERROR_SHARING_VIOLATION: i32 = 32;
+    /// `ERROR_SHARING_VIOLATION`, and `EACCES`.
+    const HELD: i32 = if cfg!(windows) { 32 } else { 13 };
     let directory = scratch();
     let path = directory.join("settings.json");
     let before = br#"{"history":false,"closeToTray":false,"theme":"light"}"#;
@@ -227,10 +251,7 @@ fn a_file_unread_at_start_is_not_written_in_that_run() {
     assert!(started.history && started.close_to_tray);
     assert_eq!(started.theme, Settings::default().theme);
     let refused = |result: std::io::Result<()>| {
-        assert_eq!(
-            result.unwrap_err().raw_os_error(),
-            Some(ERROR_SHARING_VIOLATION)
-        );
+        assert_eq!(result.unwrap_err().raw_os_error(), Some(HELD));
     };
     refused(store.flush());
     let theme = store.change(|s| s.theme = Theme::Dark);
@@ -253,7 +274,6 @@ fn a_file_unread_at_start_is_not_written_in_that_run() {
 
 /// A file held for a moment at start is read once it is free: the settings
 /// are the saved ones, and saves write as always.
-#[cfg(windows)]
 #[test]
 fn a_file_held_for_a_moment_at_start_is_read() {
     let directory = scratch();

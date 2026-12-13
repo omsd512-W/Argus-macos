@@ -1983,6 +1983,16 @@ mod tests {
         assert_eq!(page(Locale::ZhCn, ""), None);
     }
 
+    #[cfg(target_os = "macos")]
+    fn own_watch_start() -> argus_core::watch::WatchAction {
+        let own = argus_core::mac_proc::process_identity(std::process::id()).unwrap();
+        argus_core::watch::WatchAction::Start {
+            pid: own.pid,
+            create_time: own.birth_ms.into(),
+            name: "watch-race-self".into(),
+        }
+    }
+
     #[cfg(windows)]
     fn own_watch_start() -> argus_core::watch::WatchAction {
         use windows::Win32::Foundation::CloseHandle;
@@ -2007,7 +2017,6 @@ mod tests {
         }
     }
 
-    #[cfg(windows)]
     #[test]
     fn start_watch_and_move_history_interleavings_never_write_to_old_directory() {
         use crate::sampler::WatchSlot;
@@ -2223,7 +2232,6 @@ mod tests {
         std::fs::remove_dir_all(root).unwrap();
     }
 
-    #[cfg(windows)]
     #[test]
     fn watch_status_and_folder_move_stay_functional_when_background_recording_is_disallowed() {
         use crate::sampler::WatchSlot;
@@ -2364,12 +2372,9 @@ mod tests {
 
     /// Moving away from a folder this run may read but not change (GitHub
     /// issue 327) goes through and says what stayed there, and where.
-    #[cfg(windows)]
     #[test]
     fn a_folder_move_tells_the_records_left_in_the_old_folder() {
-        use std::os::windows::fs::OpenOptionsExt;
         use std::sync::mpsc;
-        use windows::Win32::Storage::FileSystem::FILE_SHARE_READ;
 
         let root = std::env::temp_dir().join(format!(
             "argus-history-left-behind-{}-{}",
@@ -2387,11 +2392,25 @@ mod tests {
         for name in ["2026-01-01.hist", "2026-01-02.hist"] {
             std::fs::write(default_dir.join(name), name).unwrap();
         }
-        let held = std::fs::OpenOptions::new()
-            .read(true)
-            .share_mode(FILE_SHARE_READ.0)
-            .open(default_dir.join("2026-01-01.hist"))
-            .unwrap();
+        // Windows holds back one file that is open. On macOS the folder decides,
+        // and holds back both.
+        #[cfg(windows)]
+        let held = {
+            use std::os::windows::fs::OpenOptionsExt;
+            use windows::Win32::Storage::FileSystem::FILE_SHARE_READ;
+            std::fs::OpenOptions::new()
+                .read(true)
+                .share_mode(FILE_SHARE_READ.0)
+                .open(default_dir.join("2026-01-01.hist"))
+                .unwrap()
+        };
+        #[cfg(not(windows))]
+        let allow = |mode| {
+            use std::os::unix::fs::PermissionsExt;
+            std::fs::set_permissions(&default_dir, std::fs::Permissions::from_mode(mode)).unwrap();
+        };
+        #[cfg(not(windows))]
+        allow(0o500);
 
         let store = SettingsStore::load(root.join("settings.json"));
         let path_lock = RwLock::new(default_dir.clone());
@@ -2428,14 +2447,17 @@ mod tests {
             left,
             Some(HistoryLeftBehind {
                 dir: default_dir.display().to_string(),
-                files: 1,
+                files: if cfg!(windows) { 1 } else { 2 },
             })
         );
         assert_eq!(*path_lock.read().unwrap(), moved_dir);
         assert!(moved_dir.join("2026-01-01.hist").exists());
         assert!(moved_dir.join("2026-01-02.hist").exists());
 
+        #[cfg(windows)]
         drop(held);
+        #[cfg(not(windows))]
+        allow(0o700);
         sampler.shutdown();
         worker.join().unwrap();
         std::fs::remove_dir_all(root).unwrap();

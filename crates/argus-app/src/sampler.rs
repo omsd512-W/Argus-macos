@@ -988,29 +988,37 @@ mod tests {
         }
     }
 
-    #[cfg(windows)]
     #[test]
     fn watch_slot_rejects_paused_or_superseded_directory_commands() {
         use argus_core::watch::FILE_NAME;
-        use windows::Win32::Foundation::CloseHandle;
-        use windows::Win32::System::Threading::{
-            GetProcessTimes, OpenProcess, PROCESS_QUERY_LIMITED_INFORMATION,
-        };
+        #[cfg(target_os = "macos")]
+        let created = argus_core::mac_proc::process_identity(std::process::id())
+            .unwrap()
+            .birth_ms;
+        #[cfg(windows)]
+        let created = {
+            use windows::Win32::Foundation::CloseHandle;
+            use windows::Win32::System::Threading::{
+                GetProcessTimes, OpenProcess, PROCESS_QUERY_LIMITED_INFORMATION,
+            };
 
-        let handle =
-            unsafe { OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, std::process::id()) }
-                .unwrap();
-        let (mut created, mut exited, mut kernel, mut user) = Default::default();
-        unsafe { GetProcessTimes(handle, &mut created, &mut exited, &mut kernel, &mut user) }
+            let handle = unsafe {
+                OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, std::process::id())
+            }
             .unwrap();
-        unsafe {
-            let _ = CloseHandle(handle);
-        }
-        let ticks =
-            ((u64::from(created.dwHighDateTime) << 32) | u64::from(created.dwLowDateTime)) as i64;
+            let (mut created, mut exited, mut kernel, mut user) = Default::default();
+            unsafe { GetProcessTimes(handle, &mut created, &mut exited, &mut kernel, &mut user) }
+                .unwrap();
+            unsafe {
+                let _ = CloseHandle(handle);
+            }
+            let ticks = ((u64::from(created.dwHighDateTime) << 32)
+                | u64::from(created.dwLowDateTime)) as i64;
+            ticks / 10_000 - 11_644_473_600_000
+        };
         let start_action = WatchAction::Start {
             pid: std::process::id(),
-            create_time: argus_core::ProcessBirthMs::from_raw(ticks / 10_000 - 11_644_473_600_000),
+            create_time: argus_core::ProcessBirthMs::from_raw(created),
             name: "watch-slot-test.exe".into(),
         };
 

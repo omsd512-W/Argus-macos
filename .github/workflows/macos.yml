@@ -39,7 +39,10 @@ jobs:
         run: cargo clippy -p argus -p argus-app -p argus-core -p argus-view-logic -p argus-service-mac --lib --bins --locked -- -D warnings
       # tests/mac_readings.rs is left out: it compares readings with a real
       # Mac's sensors and tools, which a virtual machine does not have.
-      # bounded_worker is used on Windows only; its tests expect answers within
-      # 20 ms, which this runner is too slow for.
+      # The tests of bounded_worker expect answers within 20 ms, which this
+      # runner is too slow for.
       - name: Tests
         run: cargo test -p argus -p argus-app -p argus-core -p argus-view-logic -p argus-service-mac --lib --locked -- --skip bounded_worker
+      # The interface as a whole, in a window that is not shown.
+      - name: Interface tests
+        run: cargo test -p argus --test '*' --locked

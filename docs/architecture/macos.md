@@ -246,13 +246,14 @@ AI 访问与 Windows 共用 `automation.rs`，管道换成数据目录中的 Uni
 
 第三方许可声明为 `THIRD-PARTY-NOTICES-macOS.txt`，依赖变化后由 `node scripts/notices.mjs --macos` 重新生成，随应用一起分发。
 
-`cargo test --workspace` 在 macOS 上编译不过：示例与部分工具只用于 Windows。在本机运行以下两条，第二条逐项核对本机读数与系统自带工具，需要真机：
+`cargo test --workspace` 在 macOS 上编译不过：示例与部分工具只用于 Windows。在本机运行以下三条，第二条测试整个界面，第三条逐项核对本机读数与系统自带工具，需要真机：
 
 ```sh
 cargo test -p argus -p argus-app -p argus-core -p argus-view-logic -p argus-service-mac --lib --locked
+cargo test -p argus --test '*' --locked
 cargo test -p argus-core --test mac_readings --locked
 ```
 
-[`macos.yml`](../../.github/workflows/macos.yml) 在推送到 `main` 与拉取请求时，于 Apple 芯片的托管运行器上运行 Clippy 与第一条测试。
+[`macos.yml`](../../.github/workflows/macos.yml) 在推送到 `main` 与拉取请求时，于 Apple 芯片的托管运行器上运行 Clippy 与前两条测试。
 
 语言文件中的 `<键>@mac` 在 macOS 上代替 `<键>`，在其他平台忽略。含义相同只是称呼不同的文案用它，不在代码中按平台选键。

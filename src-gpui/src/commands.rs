@@ -348,7 +348,6 @@ pub fn pick_path(_app: &Host, folder: bool, task: Option<bool>) -> Option<String
 #[cfg(test)]
 mod tests {
     use super::*;
-    #[cfg(windows)]
     use crate::AppState;
     #[cfg(windows)]
     use crate::app_command::HostActionError;
@@ -357,7 +356,6 @@ mod tests {
     use crate::settings::SettingsView;
     use crate::updater;
     use argus_core::history as core_history;
-    #[cfg(windows)]
     use std::time::Duration;
 
     fn unwrap_series(reply: AppReply) -> core_history::HistorySeries {
@@ -529,15 +527,17 @@ mod tests {
         std::fs::remove_dir_all(dir).unwrap();
     }
 
-    // Process observation, which the steps start and stop, is Windows only.
-    #[cfg(windows)]
     #[test]
     fn history_settings_move_clear_and_reset_through_sampler_and_dispatch() {
         use serde_json::json;
         use std::sync::{Arc, mpsc};
         let root = std::env::temp_dir().join(format!(
-            "argus-history-host-{:?}",
-            unsafe { windows::Win32::System::Com::CoCreateGuid() }.unwrap()
+            "argus-history-host-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
         ));
         let default = root.join("default");
         let other = root.join("other");
@@ -651,7 +651,9 @@ mod tests {
             1
         );
         assert!(other.join("program-watch.v1.bin").is_file());
-        assert_eq!(std::fs::read_dir(&default).unwrap().count(), 1);
+        // The folder's marker, and on macOS what its lock is held on.
+        let kept = if cfg!(windows) { 1 } else { 2 };
+        assert_eq!(std::fs::read_dir(&default).unwrap().count(), kept);
         let range = ask(AppCommand::HistoryRange).into_value();
         let frame = ask(AppCommand::HistoryFrame {
             ts: range[1].as_i64().unwrap(),
@@ -825,12 +827,10 @@ mod tests {
     /// standing in neither moves nor is cleared; the hotkey does not change;
     /// no update is looked for; and the file is left as it was. With
     /// settings that read, the same requests go through.
-    #[cfg(windows)]
     #[test]
     fn settings_unread_at_start_hold_back_what_they_decide() {
         use crate::settings::SettingsStore;
         use argus_core::watch::WatchAction;
-        use std::os::windows::fs::OpenOptionsExt;
 
         let root = std::env::temp_dir().join(format!(
             "argus-settings-unread-{}-{}",
@@ -893,11 +893,23 @@ mod tests {
             )
         };
 
-        let held = std::fs::OpenOptions::new()
-            .read(true)
-            .share_mode(0)
-            .open(&file)
-            .unwrap();
+        #[cfg(windows)]
+        let held = {
+            use std::os::windows::fs::OpenOptionsExt;
+            std::fs::OpenOptions::new()
+                .read(true)
+                .share_mode(0)
+                .open(&file)
+                .unwrap()
+        };
+        // Without sharing modes: a file this run may not read.
+        #[cfg(not(windows))]
+        let allow = |mode| {
+            use std::os::unix::fs::PermissionsExt;
+            std::fs::set_permissions(&file, std::fs::Permissions::from_mode(mode)).unwrap();
+        };
+        #[cfg(not(windows))]
+        allow(0);
         let unread = host(SettingsStore::load_waiting(file.clone(), Duration::ZERO));
         let view = unwrap_settings(execute(&unread, AppCommand::GetSettings).unwrap());
         assert!(view.unread);
@@ -929,7 +941,10 @@ mod tests {
         let status = updater::status(&unread);
         assert!(matches!(status.state, updater::UpdatePhase::Disabled));
         assert!(status.checked_at.is_none());
+        #[cfg(windows)]
         drop(held);
+        #[cfg(not(windows))]
+        allow(0o600);
         // A confirmation or retention choice made from the defaults may
         // arrive after the file becomes readable.
         assert!(execute(&unread, AppCommand::ClearHistory).is_err());

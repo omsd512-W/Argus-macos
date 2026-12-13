@@ -1741,6 +1741,13 @@ mod tests {
             r#"{"terminated":2,"failed":3,"criticalityUnknown":1,"serviceOutdated":true}"#
         );
     }
+}
+
+#[cfg(all(test, any(windows, target_os = "macos")))]
+mod tree_tests {
+    use std::collections::HashSet;
+
+    use crate::ProcessBirthMs;
 
     #[test]
     fn collect_tree_order_breaks_same_millisecond_ppid_cycles() {
