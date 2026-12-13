@@ -133,7 +133,7 @@ pub(crate) fn open<S: AsRef<std::ffi::OsStr>>(arguments: &[S]) -> std::io::Resul
 }
 
 pub fn open_url(url: &str) -> Result<(), String> {
-    open(&[url]).map_err(|e| e.to_string())
+    open(&["--", url]).map_err(|e| e.to_string())
 }
 
 pub fn show_main(app: &Host) {

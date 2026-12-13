@@ -24,7 +24,7 @@ pub(super) fn launch(command: &str) -> Result<(), TaskError> {
     let home = std::env::var_os("HOME").map(PathBuf::from);
     let home = home.as_deref();
     if address(command) {
-        return open(&[command], home);
+        return open(&["--", command], home);
     }
     // "A=b …", "(cd … && …)", "ls|…": no name of a program to look for.
     if starts_in_shell(command) && !full_path(command, home).exists() {
@@ -35,7 +35,7 @@ pub(super) fn launch(command: &str) -> Result<(), TaskError> {
     let existing = || {
         let path = path.to_string_lossy();
         if arguments.is_empty() {
-            return open(&[&path], home);
+            return open(&["--", &path], home);
         }
         if path.ends_with(".app")
             && let Some(arguments) = words(arguments, home)?
@@ -235,9 +235,9 @@ fn named(name: &str, arguments: &[String], home: Option<&Path>) -> Option<Result
 fn application(name: &str, arguments: &[String], home: Option<&Path>) -> Result<(), TaskError> {
     let mut command = vec!["-a", name];
     if let Some(first) = arguments.first() {
-        if !first.starts_with('/') && !address(first) {
-            command.push("--args");
-        }
+        // Neither is for `open` itself, not even what begins with a dash.
+        let documents = first.starts_with('/') || address(first);
+        command.push(if documents { "--" } else { "--args" });
         command.extend(arguments.iter().map(String::as_str));
     }
     open(&command, home)

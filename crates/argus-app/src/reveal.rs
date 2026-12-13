@@ -126,8 +126,7 @@ fn helper_path(mut args: impl Iterator<Item = OsString>) -> Option<Option<String
 #[cfg(target_os = "macos")]
 pub fn reveal(path: &str) -> std::io::Result<()> {
     let status = std::process::Command::new("/usr/bin/open")
-        .arg("-R")
-        .arg(path)
+        .args(["-R", "--", path])
         .status()?;
     if status.success() {
         Ok(())
