@@ -15,8 +15,9 @@ use gpui_kit::gpui::Window;
 use objc2::rc::Retained;
 use objc2::{AllocAnyThread, DefinedClass, define_class, msg_send, sel};
 use objc2_app_kit::{
-    NSApplication, NSFloatingWindowLevel, NSNormalWindowLevel, NSScreen, NSStatusBar,
-    NSStatusBarButton, NSStatusItem, NSView, NSWindow, NSWindowStyleMask, NSWorkspace,
+    NSApplication, NSEvent, NSEventModifierFlags, NSEventType, NSFloatingWindowLevel,
+    NSNormalWindowLevel, NSScreen, NSStatusBar, NSStatusBarButton, NSStatusItem, NSView, NSWindow,
+    NSWindowStyleMask, NSWorkspace,
 };
 use objc2_foundation::{NSObject, NSObjectProtocol, NSPoint, NSRect, NSSize, NSString};
 use raw_window_handle::{HasWindowHandle, RawWindowHandle};
@@ -246,6 +247,36 @@ pub(crate) fn yield_active() {
 pub(crate) fn app_active() -> bool {
     objc2::MainThreadMarker::new()
         .is_some_and(|marker| NSApplication::sharedApplication(marker).isActive())
+}
+
+/// Tells the main window that no modifier key is held. A window that lost the
+/// keyboard is not told when one is let go, and GPUI passes on only what
+/// differs from the last it heard: after ⌘Tab the next press of ⌘ would be
+/// taken for the one it still knows.
+///
+/// GPUI handles the event at once, so this is not for inside an update.
+pub(crate) fn release_modifiers() {
+    let Some(window) = MAIN_WINDOW.with(|slot| slot.borrow().clone()) else {
+        return;
+    };
+    // Caps Lock is a state rather than a key held.
+    let flags = NSEvent::modifierFlags_class() & NSEventModifierFlags::CapsLock;
+    let none = NSString::new();
+    let event = NSEvent::keyEventWithType_location_modifierFlags_timestamp_windowNumber_context_characters_charactersIgnoringModifiers_isARepeat_keyCode(
+        NSEventType::FlagsChanged,
+        NSPoint::ZERO,
+        flags,
+        0.,
+        window.windowNumber(),
+        None,
+        &none,
+        &none,
+        false,
+        0,
+    );
+    if let (Some(event), Some(view)) = (event, window.firstResponder()) {
+        view.flagsChanged(&event);
+    }
 }
 
 /// Creates the menu bar item. `clicked` runs on the main thread.

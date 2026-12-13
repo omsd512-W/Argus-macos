@@ -702,6 +702,9 @@ impl Desktop {
             .push(cx.observe_window_activation(window, |this, window, cx| {
                 if !window.is_window_active() {
                     this.window_blurred(window, cx);
+                    // After this update, which GPUI is in the middle of.
+                    cx.spawn(async |_, _| crate::macos_native::release_modifiers())
+                        .detach();
                 }
             }));
         if let Some(path) = &options.fixture {
