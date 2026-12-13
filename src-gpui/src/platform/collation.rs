@@ -1,4 +1,5 @@
-//! Windows ICU collation provider (`icu.dll`), registered with `argus_view_logic::collation`.
+//! ICU collation provider, registered with `argus_view_logic::collation`. Both
+//! systems come with ICU: Windows as `icu.dll`, macOS as `libicucore.dylib`.
 use argus_core::i18n::Locale;
 use argus_view_logic::collation::CollationProvider;
 use std::sync::{Arc, Mutex};
@@ -10,13 +11,13 @@ struct CollatorState {
     out: Vec<u8>,
 }
 
-/// ICU-backed collation provider using Windows' `icu.dll`.
+/// ICU-backed collation provider using the system's library.
 #[derive(Default)]
-pub(crate) struct Win32CollationProvider {
+pub(crate) struct IcuCollationProvider {
     state: Mutex<Option<CollatorState>>,
 }
 
-impl CollationProvider for Win32CollationProvider {
+impl CollationProvider for IcuCollationProvider {
     fn sort_key(&self, locale: &Locale, text: &str) -> Option<Arc<[u8]>> {
         let mut guard = self.state.lock().unwrap_or_else(|e| e.into_inner());
         let state = guard.get_or_insert_with(|| CollatorState {
@@ -37,14 +38,43 @@ impl CollationProvider for Win32CollationProvider {
 mod icu {
     use std::ffi::CString;
     use std::sync::{Arc, OnceLock};
+    #[cfg(windows)]
     use windows::Win32::Globalization::{
         UCOL_NORMALIZATION_MODE, UCOL_NUMERIC_COLLATION, UCOL_ON, UCOL_PRIMARY, UCOL_STRENGTH,
         UColAttribute, UColAttributeValue, UCollator, UErrorCode,
     };
+    #[cfg(windows)]
     use windows::Win32::System::LibraryLoader::{
         GetProcAddress, LOAD_LIBRARY_SEARCH_SYSTEM32, LoadLibraryExW,
     };
+    #[cfg(windows)]
     use windows::core::{PCSTR, s, w};
+
+    /// The same names as the `windows` crate has for ICU's types.
+    #[cfg(not(windows))]
+    #[allow(clippy::upper_case_acronyms)]
+    mod names {
+        #[repr(transparent)]
+        pub struct PCSTR(pub *const u8);
+        #[repr(transparent)]
+        pub struct UErrorCode(pub i32);
+        #[repr(transparent)]
+        #[derive(Clone, Copy)]
+        pub struct UColAttribute(i32);
+        #[repr(transparent)]
+        #[derive(Clone, Copy)]
+        pub struct UColAttributeValue(i32);
+        #[repr(C)]
+        pub struct UCollator([u8; 0]);
+
+        pub const UCOL_NORMALIZATION_MODE: UColAttribute = UColAttribute(4);
+        pub const UCOL_STRENGTH: UColAttribute = UColAttribute(5);
+        pub const UCOL_NUMERIC_COLLATION: UColAttribute = UColAttribute(7);
+        pub const UCOL_PRIMARY: UColAttributeValue = UColAttributeValue(0);
+        pub const UCOL_ON: UColAttributeValue = UColAttributeValue(17);
+    }
+    #[cfg(not(windows))]
+    use names::*;
 
     type Open = unsafe extern "C" fn(PCSTR, *mut UErrorCode) -> *mut UCollator;
     type SetAttribute =
@@ -59,7 +89,39 @@ mod icu {
         close: Close,
     }
 
+    /// The ICU entry points, whose names have no version in macOS's library.
+    #[cfg(not(windows))]
+    fn api() -> Option<&'static Api> {
+        use std::ffi::{CStr, c_char, c_int, c_void};
+        unsafe extern "C" {
+            fn dlopen(path: *const c_char, mode: c_int) -> *mut c_void;
+            fn dlsym(library: *mut c_void, name: *const c_char) -> *mut c_void;
+        }
+        const LAZILY: c_int = 1;
+        static API: OnceLock<Option<Api>> = OnceLock::new();
+        API.get_or_init(|| unsafe {
+            let library = dlopen(c"/usr/lib/libicucore.dylib".as_ptr(), LAZILY);
+            if library.is_null() {
+                return None;
+            }
+            let find = |name: &CStr| {
+                let found = dlsym(library, name.as_ptr());
+                (!found.is_null()).then_some(found)
+            };
+            Some(Api {
+                open: std::mem::transmute::<*mut c_void, Open>(find(c"ucol_open")?),
+                set_attribute: std::mem::transmute::<*mut c_void, SetAttribute>(find(
+                    c"ucol_setAttribute",
+                )?),
+                sort_key: std::mem::transmute::<*mut c_void, GetSortKey>(find(c"ucol_getSortKey")?),
+                close: std::mem::transmute::<*mut c_void, Close>(find(c"ucol_close")?),
+            })
+        })
+        .as_ref()
+    }
+
     /// The ICU entry points; the module stays loaded for the process's life.
+    #[cfg(windows)]
     fn api() -> Option<&'static Api> {
         static API: OnceLock<Option<Api>> = OnceLock::new();
         API.get_or_init(|| unsafe {
@@ -153,7 +215,7 @@ mod tests {
 
     /// Sorts `names` in `locale` without touching the process-wide locale.
     fn sorted(locale: Locale, names: &[&str]) -> Vec<String> {
-        let provider = Win32CollationProvider::default();
+        let provider = IcuCollationProvider::default();
         let mut names: Vec<_> = names
             .iter()
             .map(|name| (key_with(&provider, &locale, name), name.to_string()))
@@ -228,7 +290,7 @@ mod tests {
 
     #[test]
     fn case_and_accents_do_not_order_names() {
-        let provider = Win32CollationProvider::default();
+        let provider = IcuCollationProvider::default();
         for locale in Locale::ALL {
             for (a, b) in [("Résumé", "RESUME"), ("Zeta", "zeta"), ("ärger", "Arger")] {
                 assert_eq!(
