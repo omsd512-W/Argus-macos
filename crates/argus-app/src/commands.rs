@@ -1385,6 +1385,10 @@ pub fn project_page(
             "{}/docs/guide/settings/ai-access/",
             homepage.trim_end_matches('/')
         ),
+        // The one form that asks about a Mac; the others are for Windows.
+        "issues" if cfg!(target_os = "macos") => {
+            format!("{repository}/issues/new?template=01-macos.yml")
+        }
         // The issue forms, with the questions forum and the guide among them.
         "issues" => format!("{repository}/issues/new/choose"),
         "discussions" => format!("{repository}/discussions"),

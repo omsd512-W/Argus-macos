@@ -62,9 +62,9 @@ pub fn open_homepage() -> Result<(), String> {
     app_commands::open_homepage(&HostShellPort(None))
 }
 
-/// Opens the source repository, where releases and issues are too.
+/// Opens the source repository, where the issues are too.
 pub fn open_repository() -> Result<(), String> {
-    app_commands::open_repository(&HostShellPort(None), updater::REPO)
+    app_commands::open_repository(&HostShellPort(None), updater::SOURCE_REPO)
 }
 
 /// Opens the website's download page in the interface language: where a
@@ -75,7 +75,7 @@ pub fn open_download_page() -> Result<(), String> {
 
 /// Opens one of the project's pages named by `argus_app::commands::project_page`.
 pub fn open_project_page(page: String) -> Result<(), String> {
-    app_commands::open_project_page(&HostShellPort(None), updater::REPO, page)
+    app_commands::open_project_page(&HostShellPort(None), updater::SOURCE_REPO, page)
 }
 
 /// Opens the guide's section on resolving an error, in the interface's

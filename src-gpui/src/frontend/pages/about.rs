@@ -24,11 +24,16 @@ const WEBSITE_PAGES: [(&str, &str); 3] = [
     ("guide", "GuideIcon"),
     ("changelog", "NotesIcon"),
 ];
-const REPOSITORY_PAGES: [(&str, &str); 3] = [
-    ("issues", "IssueIcon"),
-    ("discussions", "DiscussionIcon"),
-    ("releases", "ReleaseIcon"),
-];
+/// The repository of the macOS port has neither discussions nor releases.
+const REPOSITORY_PAGES: &[(&str, &str)] = if cfg!(target_os = "macos") {
+    &[("issues", "IssueIcon")]
+} else {
+    &[
+        ("issues", "IssueIcon"),
+        ("discussions", "DiscussionIcon"),
+        ("releases", "ReleaseIcon"),
+    ]
+};
 
 /// A link card's parts drawn for how far into its hover and press it is:
 /// raised by 2 px and its face in, its line three times as long and its
@@ -494,10 +499,10 @@ impl Desktop {
             .child(self.project_link(
                 "repository",
                 repository_mark,
-                address(crate::updater::REPO),
+                address(crate::updater::SOURCE_REPO),
                 p.ink,
                 || crate::app_command::AppCommand::OpenRepository,
-                &REPOSITORY_PAGES,
+                REPOSITORY_PAGES,
                 cx,
             ))
             .into_any_element()

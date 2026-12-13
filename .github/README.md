@@ -116,7 +116,7 @@ open target/release/bundle/Argus.app
 本仓库是 [Ray-lea/Argus](https://github.com/Ray-lea/Argus) 的分支，自 2026 年 12 月起修改。分叉点为上游 2026 年 12 月 11 日的提交 [`acddf326`](https://github.com/Ray-lea/Argus/commit/acddf326)，包含 0.8.0 发布之后的 122 个提交，因此已有部分尚未随正式版发布的改动；程序显示的版本号仍为 0.8.0。上游发布正式版后，再将其合并到本仓库。
 
 - Windows 版请前往[上游仓库](https://github.com/Ray-lea/Argus)或[官网](https://argustask.com/)下载，其介绍见[上游的 README](../README.md)。
-- Mac 版的问题与上游无关，请勿提交到上游仓库。
+- Mac 版的问题请提交到[本仓库的 Issues](https://github.com/omsd512-W/Argus-macos/issues/new?template=01-macos.yml)，不要提交到上游仓库。
 - 仓库中的使用指南与官网文档以 Windows 版为准，Mac 版的差别以本页和架构文档为准。
 
 ## 致谢
@@ -137,4 +137,4 @@ open target/release/bundle/Argus.app
 
 Argus for Mac is a community port of [Argus](https://github.com/Ray-lea/Argus), a task manager written in Rust, to macOS 13 or later on Apple silicon. It is based on the development version after 0.8.0 (upstream commit `acddf326`). It lists the processes of every account grouped by application, with CPU, memory, disk, GPU, network and power in watts, and covers sensors, the neural engine, batteries, drive health, connections, files in use, launchd services and login items, with a history to look back on. A small desktop monitor, a global hotkey and read-only access for AI clients over MCP are included. It runs without root and has no telemetry. The interface comes in 14 languages, English included.
 
-There is no notarized download yet. With the Xcode command line tools, Rust 1.100 and Node.js 24 or 26 installed, run `node scripts/bundle-macos.mjs` and open `target/release/bundle/Argus.app`. This is not an official release: please do not report problems of the Mac version to the upstream project.
+There is no notarized download yet. With the Xcode command line tools, Rust 1.100 and Node.js 24 or 26 installed, run `node scripts/bundle-macos.mjs` and open `target/release/bundle/Argus.app`. This is not an official release: please report problems of the Mac version in [the issues of this repository](https://github.com/omsd512-W/Argus-macos/issues/new?template=01-macos.yml), not to the upstream project.

@@ -1,0 +1,42 @@
+name: Mac 版问题 / Argus for Mac
+description: Mac 版的缺陷、读数异常与建议 / Bugs, wrong readings and suggestions for the macOS version
+body:
+  - type: markdown
+    attributes:
+      value: |
+        本仓库只处理 Mac 版的问题；Windows 版请前往[上游仓库](https://github.com/Ray-lea/Argus/issues)。每份报告只写一个问题，可使用中文或英文。
+
+        This repository is for the macOS version only. For the Windows version, go to the [upstream repository](https://github.com/Ray-lea/Argus/issues). Write one problem in each report, in Chinese or English.
+  - type: textarea
+    id: description
+    attributes:
+      label: 问题或建议 / What happened, or what you suggest
+      description: |
+        写明实际结果与期望结果。读数异常请注明所在页面、Argus 的数值，以及“活动监视器”等工具的数值。
+        Give the actual result and the expected result. For a wrong reading, give the page, the value in Argus and the value in another tool, such as Activity Monitor.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: 发生经过（选填）/ Steps and frequency (optional)
+      placeholder: |
+        频率 / Frequency: 每次 / 偶发 / 仅一次 — Every time / Sometimes / Once
+        1.
+        2.
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: 诊断信息 / Diagnostic information
+      description: |
+        在“关于”页单击“复制诊断信息”，粘贴到此处。Argus 无法启动时，填写 macOS 版本与芯片型号。
+        On the About page, click "Copy diagnostic information" and paste the result here. If Argus cannot start, give the macOS version and the chip.
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: 日志与截图（选填）/ Logs and screenshots (optional)
+      description: |
+        在“关于”页单击“打开日志文件夹”，或在访达中前往 `~/Library/Logs/dev.argus.taskmanager/diagnostics`，附上 `argus.log`。崩溃请附 `~/Library/Logs/DiagnosticReports` 中名称以 `argus` 开头的报告。提交前请删除无关的账户名与路径。
+        On the About page, click "Open log folder", or go to `~/Library/Logs/dev.argus.taskmanager/diagnostics` in Finder, and attach `argus.log`. For a crash, attach the report in `~/Library/Logs/DiagnosticReports` whose name starts with `argus`. Remove unrelated account names and paths first.

@@ -212,11 +212,13 @@ Windows 把移动的曲线交给系统合成器，画面更新时只处理变化
 
 去掉窗口阴影、标题栏的毛玻璃层与色彩空间转换，功耗都没有可测出的变化。等待下一帧期间让 `CADisplayLink` 停下，唤醒次数从每秒 144 次减到约 59 次，功耗同样不变，因此仍由它逐个周期计数。窗口被完全遮住时不绘制。
 
-## 数据与 AI 访问
+## 数据、AI 访问与反馈
 
 设置、界面偏好与历史记录保存在 `~/Library/Application Support/<标识>`，日志在 `~/Library/Logs/<标识>`。历史记录不放在 `~/Library/Caches`：磁盘空间不足时系统会清空它。
 
 AI 访问与 Windows 共用 `automation.rs`，管道换成数据目录中的 Unix 域套接字 `ai-access.sock`（`src-gpui/src/user_socket.rs`），权限为 0600，仅在开启期间存在。两端都用 `getpeereid` 核对对方是同一用户，客户端名称由 `LOCAL_PEERPID` 得到的进程查出。路径中的用户文件夹写作 `~`；窗口标题、句柄数量与 GPU 专用内存在 macOS 上不提供，回答为 `null`。
+
+关于页的仓库与“问题反馈”指向 Mac 版自己的仓库（`updater::SOURCE_REPO`），反馈使用其中的 `01-macos.yml` 表单；其余表单来自上游，内容针对 Windows。
 
 ## 构建与文案
 

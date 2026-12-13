@@ -36,6 +36,13 @@ use crate::settings::{UpdateChannel, UpdateRoute};
 
 /// The upstream repository and its official release distribution hosts.
 pub(crate) const REPO: &str = "https://github.com/Ray-lea/Argus";
+/// Where this build's own source and issues are. The macOS port has a
+/// repository of its own, and upstream does not take its problems.
+pub(crate) const SOURCE_REPO: &str = if cfg!(target_os = "macos") {
+    "https://github.com/omsd512-W/Argus-macos"
+} else {
+    REPO
+};
 const OFFICIAL_FEEDS: &str = "https://update.argustask.com";
 const OFFICIAL_DOWNLOADS: &str = "https://dl.argustask.com";
 /// Public GitHub proxies that served release downloads byte for byte when
