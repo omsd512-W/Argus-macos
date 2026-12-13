@@ -124,7 +124,8 @@ struct SockAddr {
     data: [u8; 14],
 }
 
-/// `struct sockaddr_dl`, `AF_LINK`: the interface name and its MAC address.
+/// `struct sockaddr_dl`, `AF_LINK`, up to its data: the interface name, then
+/// its MAC address. The data goes on for as long as `len` says.
 #[repr(C)]
 #[derive(Clone, Copy)]
 struct SockAddrDl {
@@ -135,7 +136,17 @@ struct SockAddrDl {
     namelen: u8,
     addrlen: u8,
     slen: u8,
-    data: [u8; 12],
+}
+
+/// The MAC address in a whole `sockaddr_dl`.
+fn link_address(address: &[u8]) -> Option<String> {
+    let (namelen, addrlen) = (*address.get(5)?, *address.get(6)?);
+    let start = size_of::<SockAddrDl>() + usize::from(namelen);
+    let bytes = address.get(start..start + usize::from(addrlen))?;
+    (bytes.len() == 6).then(|| {
+        let bytes: Vec<String> = bytes.iter().map(|byte| format!("{byte:02X}")).collect();
+        bytes.join(":")
+    })
 }
 
 #[repr(C)]
@@ -226,6 +237,7 @@ unsafe extern "C" {
     fn geteuid() -> u32;
     fn gethostname(name: *mut c_char, namelen: usize) -> c_int;
     fn mach_host_self() -> u32;
+    fn mach_port_deallocate(task: u32, name: u32) -> c_int;
     fn mach_timebase_info(info: *mut MachTimebaseInfo) -> c_int;
     fn host_processor_info(
         host: u32,
@@ -467,6 +479,13 @@ impl MacSystem {
     }
 }
 
+impl Drop for MacSystem {
+    fn drop(&mut self) {
+        // Each `mach_host_self` adds a right to the port.
+        unsafe { mach_port_deallocate(mach_task_self_, self.host) };
+    }
+}
+
 /// The memory programs can still have, in bytes, or `None` without an answer.
 pub fn available_memory() -> Option<u64> {
     static SYSTEM: LazyLock<MacSystem> = LazyLock::new(MacSystem::new);
@@ -704,7 +723,8 @@ fn counter_rate(now: u64, before: u64, seconds: f64) -> u64 {
 pub struct MacHardware {
     cpu: Arc<CpuInfo>,
     memory: Arc<MemoryInfo>,
-    disks: HashMap<String, DiskPrev>,
+    /// By the number the registry gave the drive when it was attached.
+    disks: HashMap<u64, DiskPrev>,
     nics: HashMap<String, NicPrev>,
     adapters: Adapters,
     sensors: Sensors,
@@ -717,7 +737,10 @@ const DISK_TEMPERATURE_EVERY: Duration = Duration::from_secs(10);
 
 /// What the registry tells of a drive itself.
 struct Drive {
+    /// The number the registry gave it when it was attached.
+    attached: u64,
     model: String,
+    serial: String,
     size: u64,
     bus: &'static str,
     ssd: Option<bool>,
@@ -726,7 +749,23 @@ struct Drive {
     built_in: bool,
 }
 
+impl Drive {
+    /// What the history knows the drive by, the same whenever it is attached
+    /// and whatever else is. Of drives alike without a serial number, `alike`
+    /// were attached before it. The Mac's own keeps the name it always had.
+    fn history_id(&self, alike: usize) -> String {
+        let (model, size) = (&self.model, self.size);
+        if self.built_in || self.serial.is_empty() {
+            format!("{alike}:{model}:{size}")
+        } else {
+            format!("{model}:{size}:{}", self.serial)
+        }
+    }
+}
+
 struct DiskPrev {
+    /// Its place in the last list.
+    index: u32,
     counters: Option<((u64, u64, u64), Instant)>,
     built_in: bool,
     temperature: Option<f32>,
@@ -739,6 +778,7 @@ impl DiskPrev {
     fn new(driver: IoObject, built_in: bool, now: Instant) -> Self {
         let smart = Smart::open(driver);
         Self {
+            index: 0,
             counters: None,
             built_in,
             temperature: None,
@@ -779,9 +819,13 @@ impl MacHardware {
     }
 
     fn disks(&mut self, now: Instant) -> Vec<DiskStats> {
-        let entries = services("IOBlockStorageDriver");
-        let mut collected = Vec::with_capacity(entries.len());
-        for driver in entries {
+        let drives = drives();
+        self.disks
+            .retain(|known, _| drives.iter().any(|(_, drive)| drive.attached == *known));
+        let mut stats = Vec::with_capacity(drives.len());
+        let mut models: HashMap<(String, u64), usize> = HashMap::new();
+        let mounted = volumes::mounted();
+        for (index, (driver, drive)) in drives.into_iter().enumerate() {
             let statistics = dictionary_of(driver, "Statistics");
             let bytes_read = statistics
                 .and_then(|statistics| dictionary(statistics, "Bytes (Read)"))
@@ -805,20 +849,15 @@ impl MacHardware {
             if let Some(statistics) = statistics {
                 release(statistics);
             }
-            let Some(drive) = drive(driver) else {
-                release_object(driver);
-                continue;
-            };
-            collected.push((driver, drive, (bytes_read, bytes_written, busy_ns)));
-        }
-        let mut stats = Vec::with_capacity(collected.len());
-        let mounted = volumes::mounted();
-        for (index, (driver, drive, counters)) in collected.into_iter().enumerate() {
-            let key = format!("{index}:{}:{}", drive.model, drive.size);
+            let counters = (bytes_read, bytes_written, busy_ns);
+            let alike = models.entry((drive.model.clone(), drive.size)).or_default();
+            let history_id = drive.history_id(*alike);
+            *alike += 1;
             let previous = self
                 .disks
-                .entry(key.clone())
+                .entry(drive.attached)
                 .or_insert_with(|| DiskPrev::new(driver, drive.built_in, now));
+            previous.index = index as u32;
             previous.read_temperature(driver, now);
             let volumes = volumes::names(driver, &mounted);
             release_object(driver);
@@ -844,7 +883,7 @@ impl MacHardware {
             };
             let info = Arc::new(DiskInfo {
                 index: index as u32,
-                history_id: key.clone(),
+                history_id,
                 model: drive.model,
                 size: drive.size,
                 bus: drive.bus,
@@ -862,8 +901,6 @@ impl MacHardware {
                 ..DiskStats::default()
             });
         }
-        self.disks
-            .retain(|key, _| stats.iter().any(|disk| &disk.info.history_id == key));
         stats
     }
 
@@ -1020,8 +1057,8 @@ impl HardwareSource for MacHardware {
         let mut gpus = self.gpus();
         let mut readings = self.sensors.finish();
         let mut built_in = disks.iter_mut().filter(|disk| {
-            let known = self.disks.get(&disk.info.history_id);
-            known.is_some_and(|known| known.built_in)
+            let index = disk.info.index;
+            (self.disks.values()).any(|known| known.built_in && known.index == index)
         });
         // The controller asked is that of all the Mac's own storage.
         if let (Some(disk), None) = (built_in.next(), built_in.next()) {
@@ -1115,6 +1152,7 @@ unsafe extern "C" {
     fn CFNumberGetTypeID() -> usize;
     fn CFGetTypeID(value: CFTypeRef) -> usize;
     fn CFNumberGetValue(number: CFTypeRef, kind: c_int, value: *mut c_void) -> u8;
+    fn CFDictionaryGetTypeID() -> usize;
     fn CFDictionaryGetValue(dictionary: CFDictionaryRef, key: *const c_void) -> CFTypeRef;
     fn CFArrayGetTypeID() -> usize;
     fn CFArrayGetCount(array: CFArrayRef) -> isize;
@@ -1234,10 +1272,23 @@ fn property(entry: IoObject, name: &str) -> CFTypeRef {
 /// A property of the entry that is a dictionary, retained.
 fn dictionary_of(entry: IoObject, name: &str) -> Option<CFTypeRef> {
     let value = property(entry, name);
-    (!value.is_null()).then_some(value)
+    if is_dictionary(value) {
+        return Some(value);
+    }
+    release(value);
+    None
 }
 
+fn is_dictionary(value: CFTypeRef) -> bool {
+    !value.is_null() && unsafe { CFGetTypeID(value) == CFDictionaryGetTypeID() }
+}
+
+/// The dictionary's value for a key; none of what is no dictionary. Drivers
+/// are free to publish something else under a known name.
 fn dictionary(dictionary: CFDictionaryRef, name: &str) -> Option<CFTypeRef> {
+    if !is_dictionary(dictionary) {
+        return None;
+    }
     let key = cf_string(name);
     if key.is_null() {
         return None;
@@ -1339,11 +1390,27 @@ fn registry_name(entry: IoObject) -> Option<String> {
     (kr == 0).then(|| c_array(&buffer)).flatten()
 }
 
+/// The drives in the order they are listed and counted in: the Mac's own
+/// first, then as they were attached, so that one more or less leaves the
+/// others where they are. Each driver is to be released when done.
+fn drives() -> Vec<(IoObject, Drive)> {
+    let mut drives = Vec::new();
+    for driver in services("IOBlockStorageDriver") {
+        match drive(driver) {
+            Some(drive) => drives.push((driver, drive)),
+            None => release_object(driver),
+        }
+    }
+    drives.sort_by_key(|(_, drive)| (!drive.built_in, drive.attached));
+    drives
+}
+
 /// Mounted disk images (DMGs) are not physical disks: the task manager lists
 /// the hardware, so those drivers are skipped.
 fn drive(driver: IoObject) -> Option<Drive> {
     let plane = c_string("IOService");
     let mut model = String::new();
+    let mut serial = String::new();
     let mut bus = "other";
     let mut built_in = false;
     let mut image = false;
@@ -1353,6 +1420,10 @@ fn drive(driver: IoObject) -> Option<Drive> {
         if let Some(characteristics) = dictionary_of(parent, "Device Characteristics") {
             model = dictionary(characteristics, "Product Name")
                 .and_then(string)
+                .unwrap_or_default();
+            serial = dictionary(characteristics, "Serial Number")
+                .and_then(string)
+                .map(|serial| serial.trim().to_owned())
                 .unwrap_or_default();
             ssd = dictionary(characteristics, "Medium Type")
                 .and_then(string)
@@ -1408,8 +1479,12 @@ fn drive(driver: IoObject) -> Option<Drive> {
     if image || size == 0 {
         return None;
     }
+    let mut attached = 0;
+    unsafe { IORegistryEntryGetRegistryEntryID(driver, &mut attached) };
     Some(Drive {
+        attached,
         model,
+        serial,
         size,
         bus,
         ssd,
@@ -1548,14 +1623,8 @@ fn interfaces() -> Option<Vec<Interface>> {
                     }
                     AF_LINK => {
                         let link = unsafe { *entry.addr.cast::<SockAddrDl>() };
-                        let start = link.namelen as usize;
-                        let end = start.saturating_add(link.addrlen as usize);
-                        let mac = (link.addrlen == 6 && end <= link.data.len()).then(|| {
-                            link.data[start..end]
-                                .iter()
-                                .map(|byte| format!("{byte:02X}"))
-                                .collect::<Vec<_>>()
-                                .join(":")
+                        let mac = link_address(unsafe {
+                            std::slice::from_raw_parts(entry.addr.cast(), link.len.into())
                         });
                         // macOS redacts hardware addresses from user space
                         // (all zeros with the locally administered bit); an
@@ -1623,6 +1692,64 @@ impl Collector {
 mod tests {
     use super::*;
     use std::time::Duration;
+
+    #[test]
+    fn a_mac_address_is_found_behind_a_name_of_any_length() {
+        let address = |name: &str, mac: &[u8]| {
+            let length = (8 + name.len() + mac.len()).max(20) as u8;
+            let mut bytes = vec![length, 18, 4, 0, 6, name.len() as u8, mac.len() as u8, 0];
+            bytes.extend(name.bytes());
+            bytes.extend(mac);
+            bytes.resize(length.into(), 0);
+            link_address(&bytes)
+        };
+        let mac = [0x02, 0xab, 3, 4, 5, 6];
+        for name in ["en0", "bridge0", "vmenet10", "a-name-of-16-char"] {
+            assert_eq!(address(name, &mac).as_deref(), Some("02:AB:03:04:05:06"));
+        }
+        assert_eq!(address("lo0", &[]), None);
+        assert_eq!(link_address(&[20, 18, 0, 0, 0, 200, 6, 0]), None);
+        assert_eq!(link_address(&[]), None);
+    }
+
+    #[test]
+    fn a_drive_keeps_its_history_whatever_else_is_attached() {
+        let drive = |built_in, serial: &str| Drive {
+            attached: 1,
+            model: "Model".into(),
+            serial: serial.into(),
+            size: 5,
+            bus: "usb",
+            ssd: None,
+            removable: false,
+            built_in,
+        };
+        assert_eq!(drive(true, "S1").history_id(0), "0:Model:5");
+        assert_eq!(drive(false, "S1").history_id(0), "Model:5:S1");
+        assert_eq!(drive(false, "S1").history_id(1), "Model:5:S1");
+        assert_eq!(drive(false, "").history_id(1), "1:Model:5");
+    }
+
+    #[test]
+    fn the_right_to_the_host_port_goes_with_the_source() {
+        unsafe extern "C" {
+            fn mach_port_get_refs(task: u32, name: u32, right: u32, refs: *mut u32) -> c_int;
+        }
+        const ROUNDS: u32 = 100;
+        let first = MacSystem::new();
+        let rights = || {
+            let mut rights = 0;
+            unsafe { mach_port_get_refs(mach_task_self_, first.host, 0, &mut rights) };
+            rights
+        };
+        let before = rights();
+        assert!(before > 0);
+        for _ in 0..ROUNDS {
+            drop(MacSystem::new());
+        }
+        // Other tests take some too while they run, but far fewer.
+        assert!(rights() < before + ROUNDS / 2);
+    }
 
     #[test]
     fn ffi_structs_match_the_sdk_layouts() {

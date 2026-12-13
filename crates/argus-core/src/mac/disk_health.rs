@@ -12,8 +12,9 @@ use std::{
 };
 
 use super::{
-    CFTypeRef, IORegistryEntryGetParentEntry, IoObject, c_string, dictionary, dictionary_of, drive,
-    property_boolean, property_number, release, release_object, services, string, volumes,
+    CFTypeRef, IORegistryEntryGetParentEntry, IoObject, boolean, c_string, dictionary,
+    dictionary_of, drives, property_boolean, property_number, release, release_object, string,
+    volumes,
 };
 use crate::hardware::disk_details::{
     DiskDetails, DiskIdentity, DiskQuery, DiskQueryState, DiskQueryStatus, nvme_health,
@@ -189,14 +190,7 @@ pub fn query(index: u32) -> DiskDetails {
             .map_or(0, |elapsed| elapsed.as_millis() as u64),
         ..DiskDetails::default()
     };
-    // As `MacHardware::disks` counts them: those with a medium.
-    let mut disks = Vec::new();
-    for driver in services("IOBlockStorageDriver") {
-        match drive(driver) {
-            Some(drive) => disks.push((driver, drive)),
-            None => release_object(driver),
-        }
-    }
+    let disks = drives();
     let mut report = |query, state| {
         details.queries.push(DiskQueryStatus {
             query,
@@ -240,7 +234,8 @@ pub fn query(index: u32) -> DiskDetails {
         details.logical_sector_bytes = device.block_size("Logical Block Size");
         details.physical_sector_bytes = device.block_size("Physical Block Size");
         if let Some(features) = dictionary_of(device.0, "IOStorageFeatures") {
-            details.trim_enabled = Some(dictionary(features, "Unmap").is_some());
+            details.trim_enabled =
+                Some(dictionary(features, "Unmap").and_then(boolean) == Some(true));
             release(features);
         }
         if let Some(known) = dictionary_of(device.0, "Device Characteristics")
