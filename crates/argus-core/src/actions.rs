@@ -659,6 +659,10 @@ mod signals {
         create_time: ProcessBirthMs,
         on: bool,
     ) -> Result<(), ActionError> {
+        // To the call, 0 is the process asking.
+        if pid <= 1 || pid == std::process::id() {
+            return Err(ActionError::Refused);
+        }
         verified(pid, create_time)?;
         let policy = if on { PRIO_DARWIN_BG } else { 0 };
         if unsafe { setpriority(PRIO_DARWIN_PROCESS, pid, policy) } != 0 {
@@ -1102,6 +1106,24 @@ mod mac_tests {
         assert!(wait_suspended(pid, true));
         set_suspended(pid, created, false).unwrap();
         assert!(wait_suspended(pid, false));
+    }
+
+    #[test]
+    fn argus_itself_and_the_first_processes_are_left_alone() {
+        let own = crate::mac_proc::process_identity(std::process::id()).unwrap();
+        let born = ProcessBirthMs::from(own.birth_ms);
+        for (pid, born) in [
+            (std::process::id(), born),
+            (0, ProcessBirthMs::KERNEL_BOOT),
+            (1, ProcessBirthMs::KERNEL_BOOT),
+        ] {
+            let refused = |result| matches!(result, Err(super::ActionError::Refused));
+            assert!(
+                refused(super::set_efficiency_mode(pid, born, true)),
+                "{pid}"
+            );
+            assert!(refused(set_suspended(pid, born, true)), "{pid}");
+        }
     }
 
     #[test]
