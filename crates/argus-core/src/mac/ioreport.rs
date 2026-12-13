@@ -58,7 +58,7 @@ unsafe extern "C" {
         dictionary: CFDictionaryRef,
     ) -> CFMutableDictionaryRef;
     fn CFDictionarySetValue(dictionary: CFMutableDictionaryRef, key: CFTypeRef, value: CFTypeRef);
-    fn CFNumberCreate(allocator: *const c_void, kind: c_int, value: *const c_void) -> CFTypeRef;
+    fn CFNumberCreate(allocator: *const c_void, kind: isize, value: *const c_void) -> CFTypeRef;
 }
 
 unsafe extern "C" {
@@ -140,7 +140,7 @@ library! {
     fn IOReportStateGetResidency(channel: CFDictionaryRef, index: c_int) -> i64;
 }
 
-const SINT64: c_int = 4;
+const SINT64: isize = 4;
 const CHANNELS: &str = "IOReportChannels";
 const CLPC: &str = "CLPC";
 const ENERGY_MODEL: &str = "Energy Model";

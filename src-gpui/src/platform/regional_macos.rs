@@ -1,7 +1,7 @@
 //! macOS regional number and date-time formatting provider, registered with
 //! `argus_view_logic::regional`: the formats chosen in System Settings under
 //! Language & Region, as the Finder shows them.
-use std::ffi::{c_int, c_void};
+use std::ffi::c_void;
 use std::sync::Mutex;
 
 use argus_view_logic::regional::{NumberFormat, RegionalFormatProvider};
@@ -9,7 +9,7 @@ use argus_view_logic::regional::{NumberFormat, RegionalFormatProvider};
 type CFTypeRef = *const c_void;
 
 const UTF8: u32 = 0x0800_0100;
-const SINT64: c_int = 4;
+const SINT64: isize = 4;
 /// `kCFNumberFormatterDecimalStyle`.
 const DECIMAL: isize = 1;
 /// `kCFDateFormatterShortStyle` and `kCFDateFormatterMediumStyle`, which has
@@ -38,8 +38,8 @@ unsafe extern "C" {
     fn CFLocaleCreate(allocator: CFTypeRef, identifier: CFTypeRef) -> CFTypeRef;
     fn CFLocaleGetIdentifier(locale: CFTypeRef) -> CFTypeRef;
     fn CFLocaleGetValue(locale: CFTypeRef, key: CFTypeRef) -> CFTypeRef;
-    fn CFNumberCreate(allocator: CFTypeRef, kind: c_int, value: *const c_void) -> CFTypeRef;
-    fn CFNumberGetValue(number: CFTypeRef, kind: c_int, value: *mut c_void) -> u8;
+    fn CFNumberCreate(allocator: CFTypeRef, kind: isize, value: *const c_void) -> CFTypeRef;
+    fn CFNumberGetValue(number: CFTypeRef, kind: isize, value: *mut c_void) -> u8;
     fn CFNumberFormatterCreate(allocator: CFTypeRef, locale: CFTypeRef, style: isize) -> CFTypeRef;
     fn CFNumberFormatterCopyProperty(formatter: CFTypeRef, key: CFTypeRef) -> CFTypeRef;
     fn CFNumberFormatterCreateStringWithNumber(

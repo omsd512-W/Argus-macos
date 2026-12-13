@@ -1130,7 +1130,8 @@ type CFMutableDictionaryRef = *mut c_void;
 type IoObject = u32;
 
 const UTF8: u32 = 0x0800_0100;
-const SINT64: c_int = 4;
+/// `kCFNumberSInt64Type`. The type of a number is a `CFIndex`, not an `int`.
+const SINT64: isize = 4;
 
 #[link(name = "CoreFoundation", kind = "framework")]
 unsafe extern "C" {
@@ -1151,7 +1152,7 @@ unsafe extern "C" {
     fn CFBooleanGetValue(value: CFTypeRef) -> u8;
     fn CFNumberGetTypeID() -> usize;
     fn CFGetTypeID(value: CFTypeRef) -> usize;
-    fn CFNumberGetValue(number: CFTypeRef, kind: c_int, value: *mut c_void) -> u8;
+    fn CFNumberGetValue(number: CFTypeRef, kind: isize, value: *mut c_void) -> u8;
     fn CFDictionaryGetTypeID() -> usize;
     fn CFDictionaryGetValue(dictionary: CFDictionaryRef, key: *const c_void) -> CFTypeRef;
     fn CFArrayGetTypeID() -> usize;
@@ -1173,7 +1174,7 @@ unsafe extern "C" {
     ) -> c_int;
     fn IOIteratorNext(iterator: IoObject) -> IoObject;
     fn IOObjectRelease(object: IoObject) -> c_int;
-    fn IOObjectConformsTo(object: IoObject, class_name: *const c_char) -> u8;
+    fn IOObjectConformsTo(object: IoObject, class_name: *const c_char) -> c_int;
     fn IORegistryEntryCreateCFProperties(
         entry: IoObject,
         properties: *mut CFMutableDictionaryRef,
