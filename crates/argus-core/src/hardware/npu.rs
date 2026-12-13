@@ -41,10 +41,11 @@ type CreateAdapterFactory = unsafe extern "system" fn(*const GUID, *mut *mut c_v
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct NpuStats {
-    /// Adapter LUID as a string.
+    /// Adapter LUID as a string; a fixed one for a Mac's neural engine.
     pub id: String,
     pub name: String,
     /// Busiest node, 0–100; `None` without a valid rate window or node counters.
+    /// On a Mac, the share of the time the engine moved data.
     pub util: Option<f32>,
 }
 

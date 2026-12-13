@@ -35,6 +35,7 @@
     "network": "网络",
     "gpu": "GPU",
     "npu": "NPU",
+    "npu@mac": "神经网络引擎",
     "battery": "电池",
     "temperature": "温度"
   },

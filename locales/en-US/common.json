@@ -35,6 +35,7 @@
     "network": "Network",
     "gpu": "GPU",
     "npu": "NPU",
+    "npu@mac": "Neural Engine",
     "battery": "Battery",
     "temperature": "Temperature"
   },

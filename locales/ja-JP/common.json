@@ -35,6 +35,7 @@
     "network": "ネットワーク",
     "gpu": "GPU",
     "npu": "NPU",
+    "npu@mac": "Neural Engine",
     "battery": "バッテリー",
     "temperature": "温度"
   },

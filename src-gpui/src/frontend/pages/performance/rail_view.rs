@@ -178,7 +178,12 @@ pub(in crate::frontend::pages::performance) fn available_devices(
     for (index, npu) in hw.npus.iter().enumerate() {
         out.push(Device {
             id: format!("npu:{}", npu.id),
-            title: format!("{} {index}", label("common.resource.npu")),
+            // A Mac has the one.
+            title: if theme::mac() {
+                label("common.resource.npu")
+            } else {
+                format!("{} {index}", label("common.resource.npu"))
+            },
             model: npu.name.clone(),
             color: p.npu,
             kind: "npu",

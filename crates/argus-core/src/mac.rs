@@ -15,6 +15,7 @@ pub mod disk_health;
 mod foreign;
 mod gpu;
 mod ioreport;
+mod neural;
 mod processes;
 mod sensors;
 mod smc;
@@ -40,7 +41,7 @@ use crate::{
     gpu_process::GpuAdapters,
     hardware::{
         CpuCoreSensors, CpuInfo, DiskInfo, DiskStats, GpuInfo, GpuPowerSource, GpuStats, Hardware,
-        MemoryInfo, NicInfo, NicStats,
+        MemoryInfo, NicInfo, NicStats, NpuStats,
     },
     mac_proc::{own_account, process_identity},
     sessions::LogonSession,
@@ -707,6 +708,7 @@ pub struct MacHardware {
     nics: HashMap<String, NicPrev>,
     adapters: Adapters,
     sensors: Sensors,
+    neural: bool,
     batteries: Batteries,
 }
 
@@ -771,6 +773,7 @@ impl MacHardware {
             nics: HashMap::new(),
             adapters: Adapters::default(),
             sensors: Sensors::new(),
+            neural: neural::present(),
             batteries: Batteries::default(),
         }
     }
@@ -1045,7 +1048,14 @@ impl HardwareSource for MacHardware {
             gpu.clock_mhz = readings.gpu_mhz;
             gpu.clock_max_mhz = readings.gpu_max_mhz;
         }
+        // One, however many dies have a part of it: programs see one.
+        let npus = self.neural.then(|| NpuStats {
+            id: "neural-engine".into(),
+            name: self.cpu.name.clone(),
+            util: readings.neural,
+        });
         Hardware {
+            npus: npus.into_iter().collect(),
             cpu_mhz: readings.cpu_mhz,
             core_mhz: readings.core_mhz,
             power: readings.power,

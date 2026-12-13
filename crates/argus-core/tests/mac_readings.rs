@@ -204,10 +204,16 @@ fn the_chips_sensors_are_in_range_and_its_parts_add_up() {
         assert!((0. ..500.).contains(&package), "{package} W");
         assert!(cores < package, "cores {cores} W of {package} W");
     }
+    // Every Mac with Apple silicon has a neural engine.
+    let [neural] = hardware.npus.as_slice() else {
+        panic!("{:?}", hardware.npus);
+    };
+    let busy = neural.util.unwrap();
+    assert!((0. ..=100.).contains(&busy), "neural engine {busy} %");
     let kinds = cpu.super_cores + cpu.performance_cores + cpu.efficiency_cores;
     assert_eq!(kinds, cpu.cores);
     println!(
-        "{} at {:?} MHz, {celsius:.1} °C, {:?} W; per core {:?}",
+        "{} at {:?} MHz, {celsius:.1} °C, {:?} W, neural engine {busy:.1} %; per core {:?}",
         cpu.name, hardware.cpu_mhz, power.package, hardware.core_mhz
     );
 }

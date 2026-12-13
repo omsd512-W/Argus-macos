@@ -15,6 +15,9 @@
 //!
 //! How busy the built-in drive is comes from its controller's links to the
 //! flash storage, which are awake (`L0`) while it works.
+//!
+//! How busy the neural engine is comes from its memory traffic, which is read
+//! apart from the rest (`NeuralTraffic`) as it is not read every time.
 
 use std::{
     collections::BTreeMap,
@@ -345,32 +348,32 @@ impl Clocks {
     }
 }
 
-/// The counters above, with the last sample to compare the next one with.
-pub(super) struct IoReport {
+/// The list of all channels, thousands of them and slow to make: read once,
+/// for everything that looks for its own in it.
+pub(super) struct ChannelList(Owned);
+
+impl ChannelList {
+    pub(super) fn read() -> Option<Self> {
+        Owned::new(unsafe { IOReportCopyAllChannels(0, 0) }).map(Self)
+    }
+}
+
+/// Some of the channels, with their last sample to compare the next one with.
+struct Subscription {
     subscription: Owned,
     channels: Owned,
     before: Option<(Owned, Instant)>,
-    clocks: Clocks,
 }
 
-impl IoReport {
-    /// None where IOReport has none of the channels, as in a virtual machine.
-    pub(super) fn open() -> Option<Self> {
-        let all = Owned::new(unsafe { IOReportCopyAllChannels(0, 0) })?;
-        let selected = Owned::array(&[])?;
-        let clpc = clpc_channels();
-        for channel in channels(&all).filter(|channel| channel.wanted(clpc.is_empty())) {
-            selected.push(channel.0);
-        }
-        for channel in &clpc {
-            selected.push(channel.0);
-        }
+impl Subscription {
+    /// To the `selected` ones of the channel list `all`; none for none.
+    fn open(all: &Owned, selected: &Owned) -> Option<Self> {
         if unsafe { CFArrayGetCount(selected.0) } == 0 {
             return None;
         }
         let asked =
             Owned::new(unsafe { CFDictionaryCreateMutableCopy(std::ptr::null(), 0, all.0) })?;
-        asked.set(CHANNELS, &selected)?;
+        asked.set(CHANNELS, selected)?;
         let mut subscribed = std::ptr::null_mut();
         let subscription = Owned::new(unsafe {
             IOReportCreateSubscription(
@@ -381,19 +384,13 @@ impl IoReport {
                 std::ptr::null(),
             )
         })?;
-        let mut report = Self {
+        let mut opened = Self {
             subscription,
             channels: Owned::new(subscribed).unwrap_or(asked),
             before: None,
-            clocks: Clocks::read(&all),
         };
-        report.before = report.read();
-        Some(report)
-    }
-
-    /// The fastest step of the graphics cores, MHz.
-    pub(super) fn graphics_max(&self) -> Option<u32> {
-        self.clocks.graphics.last().copied()
+        opened.before = opened.read();
+        Some(opened)
     }
 
     fn read(&self) -> Option<(Owned, Instant)> {
@@ -408,25 +405,80 @@ impl IoReport {
         Some((Owned::new(sample)?, at))
     }
 
+    /// What the channels counted since the last call, or since `open`, and
+    /// the seconds it took them.
+    fn sample(&mut self) -> Option<(Owned, f64)> {
+        let now = self.read()?;
+        let (before, at) = self.before.replace(now)?;
+        let (now, now_at) = self.before.as_ref()?;
+        let seconds = now_at.duration_since(at).as_secs_f64();
+        let delta =
+            Owned::new(unsafe { IOReportCreateSamplesDelta(before.0, now.0, std::ptr::null()) })?;
+        (seconds > 0.).then_some((delta, seconds))
+    }
+}
+
+/// The counters read every time.
+pub(super) struct IoReport {
+    subscription: Subscription,
+    clocks: Clocks,
+}
+
+impl IoReport {
+    /// None where IOReport has none of the channels, as in a virtual machine.
+    pub(super) fn open(ChannelList(all): &ChannelList) -> Option<Self> {
+        let selected = Owned::array(&[])?;
+        let clpc = clpc_channels();
+        for channel in channels(all).filter(|channel| channel.wanted(clpc.is_empty())) {
+            selected.push(channel.0);
+        }
+        for channel in &clpc {
+            selected.push(channel.0);
+        }
+        Some(Self {
+            subscription: Subscription::open(all, &selected)?,
+            clocks: Clocks::read(all),
+        })
+    }
+
+    /// The fastest step of the graphics cores, MHz.
+    pub(super) fn graphics_max(&self) -> Option<u32> {
+        self.clocks.graphics.last().copied()
+    }
+
     /// The activity since the last call, or since `open`. `system_watts` is
     /// what the whole machine draws, to tell counters that catch up.
     pub(super) fn sample(&mut self, system_watts: Option<f32>) -> Activity {
-        let Some(now) = self.read() else {
-            return Activity::default();
-        };
-        let Some((before, at)) = self.before.replace(now) else {
-            return Activity::default();
-        };
-        let Some((now, now_at)) = &self.before else {
-            return Activity::default();
-        };
-        let seconds = now_at.duration_since(at).as_secs_f64();
-        let delta =
-            Owned::new(unsafe { IOReportCreateSamplesDelta(before.0, now.0, std::ptr::null()) });
-        match delta {
-            Some(delta) if seconds > 0. => activity(&delta, seconds, system_watts, &self.clocks),
-            _ => Activity::default(),
+        match self.subscription.sample() {
+            Some((delta, seconds)) => activity(&delta, seconds, system_watts, &self.clocks),
+            None => Activity::default(),
         }
+    }
+}
+
+/// How much of the time the neural engine moved data: a histogram of its
+/// memory traffic for each of its links, which goes on only while the engine
+/// has power.
+pub(super) struct NeuralTraffic(Subscription);
+
+impl NeuralTraffic {
+    pub(super) fn open(ChannelList(all): &ChannelList) -> Option<Self> {
+        let selected = Owned::array(&[])?;
+        for channel in channels(all).filter(|channel| {
+            is_neural_traffic(&channel.group(), &channel.subgroup(), &channel.name())
+        }) {
+            selected.push(channel.0);
+        }
+        Subscription::open(all, &selected).map(Self)
+    }
+
+    /// The share since the last call, percent. The links work side by side:
+    /// the engine is as busy as the busiest.
+    pub(super) fn sample(&mut self) -> Option<f32> {
+        let (delta, _) = self.0.sample()?;
+        channels(&delta)
+            .filter_map(|channel| moving(&channel.residencies()))
+            .reduce(f32::max)
     }
 }
 
@@ -499,6 +551,32 @@ fn link_awake(residencies: &[(String, i64)]) -> Option<f32> {
     (total > 0.).then(|| Some((awake? / total * 100.) as f32))?
 }
 
+/// Whether a channel is the traffic of a link of the neural engine, both
+/// ways: `ANE0 RD+WR` or `ANE L1 RD+WR` in the group `PMP` or `PMP0`.
+fn is_neural_traffic(group: &str, subgroup: &str, channel: &str) -> bool {
+    let channel = channel.trim();
+    is_power_manager(group)
+        && subgroup == "AF BW"
+        && channel.starts_with("ANE")
+        && channel.ends_with("RD+WR")
+}
+
+/// The share of a traffic histogram's samples that are above its lowest step,
+/// percent: that one holds those without any traffic. Nothing is sampled
+/// while the engine has no power.
+fn moving(residencies: &[(String, i64)]) -> Option<f32> {
+    let mut samples = residencies
+        .iter()
+        .map(|(_, samples)| u64::try_from(*samples).ok());
+    let still = samples.next()?? as f64;
+    let moving = samples.sum::<Option<u64>>()? as f64;
+    Some(if moving > 0. {
+        (moving / (still + moving) * 100.) as f32
+    } else {
+        0.
+    })
+}
+
 /// The energies one source counted, in joules.
 #[derive(Default)]
 struct Meter {
@@ -554,12 +632,18 @@ fn catches_up(watts: f32, system_watts: Option<f32>) -> bool {
     system_watts.is_some_and(|system| system > 0. && watts > 10. * system + 100.)
 }
 
+/// Whether a group is that of the chip's power manager, or of one die's:
+/// `PMP`, `PMP0`.
+fn is_power_manager(group: &str) -> bool {
+    let die = group.strip_prefix("PMP");
+    die.is_some_and(|die| die.bytes().all(|b| b.is_ascii_digit()))
+}
+
 /// Whether a channel is a processor cluster's power histogram: `EACC0`,
 /// `PACC`, `MACC1` in the group `PMP` or `PMP0`, and the same with ` SRAM`.
 fn is_cluster_power(group: &str, subgroup: &str, channel: &str) -> bool {
-    let die = group.strip_prefix("PMP");
     let cluster = channel.strip_suffix(" SRAM").unwrap_or(channel).as_bytes();
-    die.is_some_and(|die| die.bytes().all(|b| b.is_ascii_digit()))
+    is_power_manager(group)
         && subgroup == "Energy"
         && matches!(cluster, [b'A'..=b'Z', b'A', b'C', b'C', rest @ ..]
             if rest.iter().all(u8::is_ascii_digit))
@@ -657,6 +741,22 @@ mod tests {
         assert_eq!(link_awake(&states(&[("ON", 10)])), None);
         assert!(is_storage_link("PCIE0", "Link 0 states"));
         assert!(!is_storage_link("Power", "Power state"));
+    }
+
+    #[test]
+    fn the_neural_engine_is_busy_while_it_moves_data() {
+        let samples = [("   1GB/s", 60), ("   2GB/s", 10), ("  32GB/s", 30)];
+        assert_eq!(moving(&states(&samples)), Some(40.));
+        assert_eq!(moving(&states(&[("1GB/s", 0), ("2GB/s", 9)])), Some(100.));
+        // Without power, nothing is sampled.
+        assert_eq!(moving(&states(&[("1GB/s", 0), ("2GB/s", 0)])), Some(0.));
+        assert_eq!(moving(&states(&[("1GB/s", 5), ("2GB/s", -1)])), None);
+        assert_eq!(moving(&[]), None);
+        assert!(is_neural_traffic("PMP", "AF BW", "ANE0 RD+WR"));
+        assert!(is_neural_traffic("PMP0", "AF BW", "ANE L1 RD+WR"));
+        assert!(!is_neural_traffic("PMP0", "AF BW", "ANE L1 RD"));
+        assert!(!is_neural_traffic("PMP0", "DCS BW", "ANE L1 RD+WR"));
+        assert!(!is_neural_traffic("PMP0", "AF BW", "AMCC RD+WR"));
     }
 
     #[test]
