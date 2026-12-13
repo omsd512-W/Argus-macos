@@ -30,14 +30,7 @@ pub(super) fn launch(command: &str) -> Result<(), TaskError> {
     if starts_in_shell(command) && !full_path(command, home).exists() {
         return named(command, &[], home).unwrap_or_else(|| shell(command, home));
     }
-    let (file, arguments) = split_command(command, |path| {
-        let found = std::fs::metadata(full_path(path, home)).ok()?;
-        Some(if found.is_file() {
-            Existing::File
-        } else {
-            Existing::Other
-        })
-    })?;
+    let (file, arguments) = split_command(command, |path| existing_at(path, home))?;
     let path = full_path(file, home);
     let existing = || {
         let path = path.to_string_lossy();
@@ -80,6 +73,19 @@ pub(super) fn launch(command: &str) -> Result<(), TaskError> {
         return existing();
     }
     shell(command, home)
+}
+
+/// What is at the path. An application is a folder to the file system, but
+/// takes arguments as a program does.
+fn existing_at(path: &str, home: Option<&Path>) -> Option<Existing> {
+    let full = full_path(path, home);
+    let found = std::fs::metadata(&full).ok()?;
+    let application = full.extension().is_some_and(|extension| extension == "app");
+    Some(if found.is_file() || application {
+        Existing::File
+    } else {
+        Existing::Other
+    })
 }
 
 /// Whether it is an address rather than a path or a name: `https://…`, or
@@ -294,7 +300,9 @@ fn failed(stage: &'static str, error: &std::io::Error) -> TaskError {
 
 #[cfg(test)]
 mod tests {
-    use super::{address, full_path, is_command, launch, starts_in_shell, words};
+    use super::{
+        address, existing_at, full_path, is_command, launch, split_command, starts_in_shell, words,
+    };
     use crate::tasks::ErrorKind;
     use std::path::Path;
     use std::time::{Duration, Instant};
@@ -322,6 +330,27 @@ mod tests {
         assert_eq!(full("/usr/bin/say"), Path::new("/usr/bin/say"));
         // Another account's home is the shell's to find.
         assert_eq!(full("~you/x"), Path::new("/Users/me/~you/x"));
+    }
+
+    #[test]
+    fn an_application_by_its_path_keeps_its_arguments() {
+        let split = |command| split_command(command, |path| existing_at(path, None));
+        let safari = "/Applications/Safari.app";
+        let terminal = "/System/Applications/Utilities/Terminal.app";
+        assert_eq!(split(safari).unwrap(), (safari, ""));
+        assert_eq!(
+            split("/Applications/Safari.app https://example.com").unwrap(),
+            (safari, "https://example.com")
+        );
+        assert_eq!(
+            split("/System/Applications/Utilities/Terminal.app /tmp").unwrap(),
+            (terminal, "/tmp")
+        );
+        // Any other folder takes none.
+        assert_eq!(
+            split("/Applications -x").unwrap_err().kind,
+            ErrorKind::NotFound
+        );
     }
 
     #[test]
