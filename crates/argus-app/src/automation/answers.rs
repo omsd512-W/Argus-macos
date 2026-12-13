@@ -289,7 +289,7 @@ fn overview(sources: &dyn Sources) -> Result<Value, Refused> {
         .collect();
     let recording = sources.recording();
     let recorded = with_history(sources, history::range).ok().flatten();
-    Ok(json!({
+    let mut overview = json!({
         "now": time.at(now),
         "sampledAt": time.at(snapshot.timestamp),
         "sampleAgeSeconds": round1((now - snapshot.timestamp).max(0) as f64 / 1000.),
@@ -331,7 +331,12 @@ fn overview(sources: &dyn Sources) -> Result<Value, Refused> {
             "from": recorded.map(|(from, _)| time.at(from)),
             "to": recorded.map(|(_, to)| time.at(to)),
         },
-    }))
+    });
+    // Windows has no such reading.
+    if let Some(pressure) = system.memory_pressure {
+        overview["memory"]["pressure"] = json!(pressure);
+    }
+    Ok(overview)
 }
 
 /// Disk bytes per second, read and written; the process's I/O where disk
@@ -697,13 +702,14 @@ fn events(sources: &dyn Sources, from: i64, to: i64, limit: usize) -> Result<Val
                 peak,
                 peak_at,
                 top,
+                pressure,
             } => {
                 let (name, unit) = resource(*kind);
                 let scale = |v: f64| match kind {
                     ResourceKind::Net | ResourceKind::Disk => kibps(v),
                     _ => round1(v),
                 };
-                json!({
+                let mut event = json!({
                     "kind": "highUsage",
                     "resource": name,
                     "from": time.at(*from),
@@ -715,7 +721,11 @@ fn events(sources: &dyn Sources, from: i64, to: i64, limit: usize) -> Result<Val
                         "name": t.name,
                         "sharePercent": round1(t.share * 100.),
                     })),
-                })
+                });
+                if let Some(pressure) = pressure {
+                    event["memoryPressure"] = json!(pressure);
+                }
+                event
             }
             HistoryEvent::Gap { gap, .. } => json!({
                 "kind": "notRecorded",

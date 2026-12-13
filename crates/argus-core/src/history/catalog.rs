@@ -237,6 +237,11 @@ pub(super) fn readings(catalog: &mut Catalog, s: &Snapshot, groups: RecordGroups
     ] {
         set(key, "bytes", "memory", "", None, value.map(|v| v as f64));
     }
+    // Windows has no such reading, and no such channel.
+    if let Some(pressure) = sys.memory_pressure {
+        let level = Some(pressure.level());
+        set("memPressure", "level", "memory", "", None, level);
+    }
     for (key, v) in [
         ("processes", sys.process_count),
         ("threads", sys.thread_count),

@@ -6,6 +6,7 @@ use crate::frontend::charts;
 use crate::frontend::theme::{self, Palette, label};
 use crate::frontend::units::{ByteUnit, GIGA, KILO, MEGA, TERA};
 use argus_core::features::FEATURES;
+use argus_core::system::MemoryPressure;
 use argus_core::tr;
 use gpui_kit::gpui::Hsla;
 
@@ -104,6 +105,8 @@ pub(super) struct Reading {
     pub(super) peak: Option<String>,
     /// The channel the axis tops at.
     pub(super) total: Option<String>,
+    /// The channel of macOS's memory pressure, told beside the memory in use.
+    pub(super) pressure: Option<String>,
     /// Only the privileged service reads it.
     pub(super) service: bool,
     /// The per-process value the table's trend column follows for it.
@@ -126,6 +129,7 @@ pub(super) fn query_keys(reading: &Reading) -> Vec<String> {
     keys.extend(reading.fallback.clone());
     keys.extend(reading.peak.clone());
     keys.extend(reading.total.clone());
+    keys.extend(reading.pressure.clone());
     keys
 }
 
@@ -152,6 +156,7 @@ impl Reading {
             fallback: None,
             peak: None,
             total: None,
+            pressure: None,
             service: false,
             process: None,
             adapter: None,
@@ -231,6 +236,15 @@ impl Reading {
         (self.unit == Unit::Percent && !self.is_pair())
             .then(|| points.value(&self.keys[0], Part::High, i))
             .flatten()
+    }
+
+    /// The highest memory pressure inside point `i`.
+    pub(super) fn pressure_value(&self, points: &Points, i: usize) -> Option<MemoryPressure> {
+        let key = self.pressure.as_deref()?;
+        let level = points
+            .value(key, Part::High, i)
+            .or_else(|| points.value(key, Part::Mean, i))?;
+        MemoryPressure::from_level(level)
     }
 
     /// Whether the title shows a highest value beside the reading's own.
@@ -550,6 +564,7 @@ pub(super) fn catalogue(channels: &[Channel], p: &Palette) -> Vec<Reading> {
     .total("memTotal")
     .process("mem");
     memory.recorded = true;
+    memory.pressure = has("memPressure").then(|| "memPressure".to_owned());
     out.push(memory);
     for (key, total) in [
         ("commitUsed", Some("commitLimit")),

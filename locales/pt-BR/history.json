@@ -379,6 +379,8 @@
       "cpu": "Carga alta da CPU",
       "temp": "CPU muito quente",
       "mem": "Pressão de memória",
+      "memWarning": "Pressão da memória elevada",
+      "memCritical": "Pressão da memória crítica",
       "gpu": "Carga alta prolongada da GPU",
       "net": "Download intenso",
       "disk": "Disco ocupado"

@@ -373,6 +373,8 @@
       "cpu": "Yüksek CPU yükü",
       "temp": "CPU çok sıcak",
       "mem": "Bellek baskısı",
+      "memWarning": "Bellek yoğunluğu yüksek",
+      "memCritical": "Bellek yoğunluğu kritik",
       "gpu": "Uzun süreli yüksek GPU yükü",
       "net": "Yoğun indirme",
       "disk": "Yoğun disk"

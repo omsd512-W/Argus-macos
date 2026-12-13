@@ -355,6 +355,8 @@
       "cpu": "CPU 高負載",
       "temp": "CPU 溫度過高",
       "mem": "記憶體吃緊",
+      "memWarning": "記憶體壓力偏高",
+      "memCritical": "記憶體壓力嚴重",
       "gpu": "GPU 長時間高負載",
       "net": "大量下載",
       "disk": "磁碟忙碌"

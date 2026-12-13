@@ -144,7 +144,7 @@ impl MemoryLists {
 
 /// Whether macOS can serve programs the memory they ask for. How much is in
 /// use does not tell: it keeps files in memory while there is room.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum MemoryPressure {
     Normal,
@@ -152,6 +152,20 @@ pub enum MemoryPressure {
     Warning,
     /// It ends programs.
     Critical,
+}
+
+impl MemoryPressure {
+    /// As the history records it, from 0.
+    pub fn level(self) -> f64 {
+        self as u8 as f64
+    }
+
+    /// The one recorded as `level`; none for what is no reading.
+    pub fn from_level(level: f64) -> Option<Self> {
+        [Self::Normal, Self::Warning, Self::Critical]
+            .into_iter()
+            .find(|pressure| pressure.level() == level.round())
+    }
 }
 
 /// Compressed memory, as Task Manager's "In use (Compressed)" counts it.

@@ -34,6 +34,7 @@ mod picks;
 mod plain;
 mod portable;
 mod prefs;
+mod pressure;
 mod process_icons;
 mod recorder;
 mod regions;

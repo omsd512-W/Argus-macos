@@ -373,6 +373,8 @@
       "cpu": "High CPU load",
       "temp": "CPU too hot",
       "mem": "Memory pressure",
+      "memWarning": "Memory pressure elevated",
+      "memCritical": "Memory pressure critical",
       "gpu": "Long high GPU load",
       "net": "Heavy download",
       "disk": "Busy disk"

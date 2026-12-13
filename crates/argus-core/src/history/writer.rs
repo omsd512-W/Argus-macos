@@ -83,10 +83,10 @@ impl DayWriter {
                 packet(&mut metadata, CHANNEL, &serde_json::to_vec(&(j, row))?)?;
             }
             values.resize(self.catalog.rows.len(), f64::NEG_INFINITY);
-            values[j] = if c.key == "cpuPeak" {
-                w.cpu_peak as f64
-            } else {
-                w.values[i].get().unwrap_or(f64::NAN)
+            values[j] = match c.key.as_str() {
+                "cpuPeak" => w.cpu_peak as f64,
+                "memPressure" => w.pressure.map_or(f64::NAN, |pressure| pressure.level()),
+                _ => w.values[i].get().unwrap_or(f64::NAN),
             };
         }
         if self.roll.recorded > 0

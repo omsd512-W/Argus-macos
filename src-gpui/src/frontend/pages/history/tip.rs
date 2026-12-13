@@ -362,6 +362,41 @@ impl Desktop {
                                 .into_any_element(),
                         );
                     }
+                    if reading
+                        .pressure
+                        .as_deref()
+                        .is_some_and(|key| points.has(key))
+                    {
+                        let pressure = reading.pressure_value(points, index);
+                        rows.push(
+                            div()
+                                .pl(px(16.))
+                                .flex()
+                                .gap_2()
+                                .text_size(theme::font(11.))
+                                .text_color(p.faint)
+                                .child(
+                                    div()
+                                        .flex_1()
+                                        .min_w_0()
+                                        .truncate()
+                                        .child(label("performance.memory.pressure.title")),
+                                )
+                                .child(
+                                    div()
+                                        .flex_shrink_0()
+                                        .when_some(
+                                            pressure.and_then(|level| pressure::tint(level, &p)),
+                                            |d, tint| d.text_color(tint),
+                                        )
+                                        .child(pressure.map_or_else(
+                                            || label("format.missing"),
+                                            pressure::name,
+                                        )),
+                                )
+                                .into_any_element(),
+                        );
+                    }
                     if points.aggregated(index)
                         && let Some(peak) = reading.peak_value(points, index)
                     {

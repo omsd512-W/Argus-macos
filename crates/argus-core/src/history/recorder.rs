@@ -52,6 +52,8 @@ pub(super) struct Window {
     pub(super) start: i64,
     pub(super) samples: u32,
     pub(super) cpu_peak: f32,
+    /// The highest there was: an average would lose a short one.
+    pub(super) pressure: Option<crate::system::MemoryPressure>,
     procs: HashMap<Arc<str>, ProcAcc>,
 }
 
@@ -83,6 +85,7 @@ impl Window {
         self.start = 0;
         self.samples = 0;
         self.cpu_peak = 0.0;
+        self.pressure = None;
     }
 }
 
@@ -322,6 +325,7 @@ impl HistoryRecorder {
             w.present[i] |= v != f64::NEG_INFINITY;
         }
         w.cpu_peak = w.cpu_peak.max(s.system.cpu);
+        w.pressure = w.pressure.max(s.system.memory_pressure);
         w.last_names.clear();
         w.last_names
             .extend(s.processes.iter().map(|p| p.name.clone()));

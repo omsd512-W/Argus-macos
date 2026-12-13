@@ -355,6 +355,8 @@
       "cpu": "CPU 부하 높음",
       "temp": "CPU 과열",
       "mem": "메모리 부족",
+      "memWarning": "메모리 압력 높음",
+      "memCritical": "메모리 압력 심각",
       "gpu": "GPU 고부하 지속",
       "net": "다운로드 트래픽 급증",
       "disk": "디스크 사용률 높음"

@@ -12,6 +12,7 @@ use super::*;
 use crate::frontend::dialogs::Modal;
 use crate::frontend::widgets::{Field, Tone};
 use argus_core::history::{HistoryEvent, ResourceKind};
+use argus_core::system::MemoryPressure;
 use gpui_kit::component::dialog::Dialog;
 use gpui_kit::component::input::{InputEvent, InputState};
 use std::cell::Cell;
@@ -1647,7 +1648,11 @@ impl Desktop {
                     };
                     (glyph, p.faint, label(reason.key()))
                 }
-                HistoryEvent::Resource { kind: resource, .. } => {
+                HistoryEvent::Resource {
+                    kind: resource,
+                    pressure,
+                    ..
+                } => {
                     let (glyph, color) = match resource {
                         ResourceKind::Temp => ("ThermometerIcon", p.temperature),
                         ResourceKind::Mem => ("MemoryIcon", p.memory),
@@ -1656,7 +1661,12 @@ impl Desktop {
                         ResourceKind::Disk => ("DiskIcon", p.io),
                         ResourceKind::Cpu => ("CpuIcon", p.cpu),
                     };
-                    (glyph, color, label(&format!("history.picker.event.{kind}")))
+                    let name = match pressure {
+                        Some(MemoryPressure::Critical) => "memCritical",
+                        Some(_) => "memWarning",
+                        None => kind,
+                    };
+                    (glyph, color, label(&format!("history.picker.event.{name}")))
                 }
             };
             let mut detail = times_span(clock(from, false), clock(to, false));

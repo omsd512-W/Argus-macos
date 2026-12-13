@@ -1,5 +1,6 @@
 //! Detect excursions in UTC minutes, then attribute only the returned intervals.
 use super::*;
+use crate::system::MemoryPressure;
 use std::sync::Weak;
 
 #[derive(Debug, Clone, Copy, Eq, Ord, PartialEq, PartialOrd, Serialize, serde::Deserialize)]
@@ -31,6 +32,10 @@ pub enum HistoryEvent {
         #[serde(rename = "peakAt")]
         peak_at: i64,
         top: Option<HistoryTop>,
+        /// How far macOS's memory pressure rose; none on Windows, where the
+        /// memory in use tells the event.
+        #[serde(skip_serializing_if = "Option::is_none")]
+        pressure: Option<MemoryPressure>,
     },
     Gap {
         kind: &'static str,
@@ -60,6 +65,8 @@ impl<'de> serde::Deserialize<'de> for HistoryEvent {
                 #[serde(rename = "peakAt")]
                 peak_at: i64,
                 top: Option<HistoryTop>,
+                #[serde(default)]
+                pressure: Option<MemoryPressure>,
             },
             Gap {
                 #[serde(rename = "kind")]
@@ -76,6 +83,7 @@ impl<'de> serde::Deserialize<'de> for HistoryEvent {
                 peak,
                 peak_at,
                 top,
+                pressure,
             } => Self::Resource {
                 kind,
                 from,
@@ -83,6 +91,7 @@ impl<'de> serde::Deserialize<'de> for HistoryEvent {
                 peak,
                 peak_at,
                 top,
+                pressure,
             },
             Told::Gap { gap, .. } => Self::Gap {
                 kind: GAP_KIND,
@@ -146,18 +155,29 @@ struct EventMinute {
     slot: i64,
     above: [bool; 6],
     peaks: [Peak; 6],
+    pressure: Option<MemoryPressure>,
 }
 #[derive(Default)]
 struct Accumulator {
     means: [Mean; 6],
     total_memory: Mean,
     peaks: [Peak; 6],
+    pressure: Mean,
+    pressure_peak: Peak,
 }
 impl Accumulator {
     fn finish(self, slot: i64) -> EventMinute {
+        let pressure = MemoryPressure::from_level(self.pressure_peak.value);
         let above = std::array::from_fn(|k| {
             let mut mean = self.means[k].get().unwrap_or(f64::NAN);
             if RULES.resources[k].0 == ResourceKind::Mem {
+                // Where macOS tells whether memory is short, how much is in
+                // use does not: raised in half of the minute's frames, or
+                // critical in any.
+                if let (Some(peak), Some(level)) = (pressure, self.pressure.get()) {
+                    return peak == MemoryPressure::Critical
+                        || level >= MemoryPressure::Warning.level() / 2.;
+                }
                 mean = percent(mean, self.total_memory.get().unwrap_or(f64::NAN));
             }
             mean.is_finite() && mean >= RULES.resources[k].1
@@ -166,6 +186,7 @@ impl Accumulator {
             slot,
             above,
             peaks: self.peaks,
+            pressure,
         }
     }
 }
@@ -184,9 +205,11 @@ struct Observation {
     values: [f64; 6],
     peaks: [f64; 6],
     total_memory: f64,
+    pressure: f64,
+    pressure_peak: f64,
 }
 impl Observation {
-    fn read(row: &Reading<'_>, keys: &[usize; 10]) -> Self {
+    fn read(row: &Reading<'_>, keys: &[usize; 11]) -> Self {
         let [
             cpu,
             cpu_peak,
@@ -198,6 +221,7 @@ impl Observation {
             read,
             write,
             disk,
+            pressure,
         ] = *keys;
         let value = |i| row.get(i);
         let high = |i: usize| match row {
@@ -250,11 +274,20 @@ impl Observation {
                 finite(disk_peak).unwrap_or(disk_rate),
             ],
             total_memory,
+            pressure: value(pressure),
+            pressure_peak: high(pressure),
         }
     }
     fn add(&self, acc: &mut Accumulator, at: i64) {
         if self.values[2].is_finite() {
             acc.total_memory.add(self.total_memory);
+        }
+        if self.pressure.is_finite() {
+            acc.pressure.add(self.pressure);
+            acc.pressure_peak.include(Peak {
+                value: self.pressure_peak,
+                at,
+            });
         }
         for (k, &v) in self.values.iter().enumerate() {
             if v.is_finite() {
@@ -293,6 +326,7 @@ fn scan_day(path: &Path, idx: &Arc<Index>, from: i64, to: i64) -> Option<Arc<[Ev
         "diskRead",
         "diskWrite",
         "disk",
+        "memPressure",
     ]
     .map(|key| idx.catalog.by_key.get(key).copied().unwrap_or(usize::MAX));
     let mut minutes = Vec::new();
@@ -455,6 +489,7 @@ struct Segment {
     from: i64,
     to: i64,
     peak: Peak,
+    pressure: Option<MemoryPressure>,
 }
 impl Segment {
     fn emit(self, kind: ResourceKind, out: &mut Latest) {
@@ -468,6 +503,7 @@ impl Segment {
                 peak: self.peak.value,
                 peak_at: self.peak.at,
                 top: None,
+                pressure: self.pressure,
             },
         );
     }
@@ -492,6 +528,7 @@ impl Detector {
             if run.from - prev.to <= RULES.merge_minutes * MINUTE_MS {
                 run.from = prev.from;
                 run.peak.include(prev.peak);
+                run.pressure = run.pressure.max(prev.pressure);
                 run.peak.include(self.bridge_peak);
             } else {
                 prev.emit(kind, out);
@@ -505,13 +542,18 @@ impl Detector {
             self.finish_run(k, out);
         }
         if m.above[k] {
+            let pressure = m
+                .pressure
+                .filter(|_| RULES.resources[k].0 == ResourceKind::Mem);
             let run = self.run.get_or_insert(Segment {
                 from,
                 to,
                 peak: m.peaks[k],
+                pressure,
             });
             run.to = to;
             run.peak.include(m.peaks[k]);
+            run.pressure = run.pressure.max(pressure);
         } else {
             self.bridge_peak.include(m.peaks[k]);
         }

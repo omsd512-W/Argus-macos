@@ -373,6 +373,8 @@
       "cpu": "Hohe CPU-Last",
       "temp": "CPU zu heiß",
       "mem": "Speicher knapp",
+      "memWarning": "Speicherdruck erhöht",
+      "memCritical": "Speicherdruck kritisch",
       "gpu": "Lange hohe GPU-Last",
       "net": "Großer Download",
       "disk": "Datenträger ausgelastet"

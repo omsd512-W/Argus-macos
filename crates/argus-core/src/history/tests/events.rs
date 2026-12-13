@@ -498,6 +498,16 @@ fn events_read_back_as_they_are_told() {
                     share: 0.5,
                     mean: 40.,
                 }),
+                pressure: None,
+            },
+            HistoryEvent::Resource {
+                kind: ResourceKind::Mem,
+                from: BASE,
+                to: BASE + 2 * M,
+                peak: 71.,
+                peak_at: BASE,
+                top: None,
+                pressure: Some(crate::system::MemoryPressure::Critical),
             },
             HistoryEvent::Resource {
                 kind: ResourceKind::Net,
@@ -506,6 +516,7 @@ fn events_read_back_as_they_are_told() {
                 peak: 1.,
                 peak_at: BASE,
                 top: None,
+                pressure: None,
             },
             HistoryEvent::Gap {
                 kind: "gap",
@@ -542,4 +553,63 @@ fn events_read_back_as_they_are_told() {
         )
         .is_err()
     );
+}
+
+#[test]
+fn memory_events_follow_macos_pressure_where_it_is_recorded() {
+    use crate::system::MemoryPressure::{Critical, Normal, Warning};
+    let dir = temp_dir("event-pressure");
+    let mut rec = HistoryRecorder::new(dir.clone());
+    for second in 0..12 * 60 {
+        let ts = BASE + second * 1000;
+        let (minute, second) = (second / 60, second % 60);
+        let mut snapshot = super::snapshot(ts, 1., Vec::new());
+        let system = &mut snapshot.system;
+        // 94 % in use all along, which by itself is an event.
+        system.mem_used = 15 << 30;
+        system.memory_pressure = match minute {
+            // Raised in a third of the frames, then in half of them.
+            2 if second < 20 => Some(Warning),
+            4 if second < 30 => Some(Warning),
+            // For two seconds.
+            9 if second / 2 == 20 => Some(Critical),
+            11 => None,
+            _ => Some(Normal),
+        };
+        rec.record(&snapshot);
+    }
+    drop(rec);
+    let at = |minute: i64| BASE + minute * M;
+    for sealed in [false, true] {
+        if sealed {
+            minute::merge(&dir, DAY, 0).unwrap();
+        }
+        let told = query(&dir, BASE, at(12));
+        let seen: Vec<_> = of_kind(&told, "mem")
+            .into_iter()
+            .map(|e| (e["from"].as_i64().unwrap(), e["pressure"].clone()))
+            .collect();
+        assert_eq!(
+            seen,
+            [
+                // Without a reading, the memory in use tells: joined to the
+                // one shortly before it.
+                (at(9), json!("critical")),
+                (at(4), json!("warning")),
+            ],
+            "{told:?}"
+        );
+    }
+    fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn only_macos_records_memory_pressure() {
+    let mut catalog = Catalog::default();
+    let snapshot = super::snapshot(BASE, 1., Vec::new());
+    readings(&mut catalog, &snapshot, RecordGroups::default());
+    assert!(!catalog.by_key.contains_key("memPressure"));
+    for level in [f64::NAN, f64::NEG_INFINITY, 3., -1.] {
+        assert_eq!(crate::system::MemoryPressure::from_level(level), None);
+    }
 }
