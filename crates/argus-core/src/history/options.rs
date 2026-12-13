@@ -1,3 +1,4 @@
+use crate::features::FEATURES;
 use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq, Serialize, Deserialize)]
@@ -51,6 +52,22 @@ impl Default for RecordGroups {
             process_network: true,
             process_gpu: true,
         }
+    }
+}
+
+/// Whether this system has the reading a channel is for. One it does not have
+/// is not recorded: the snapshot holds a zero there, which would be drawn as
+/// a measured one. Days recorded before that still have it, so it is also
+/// left out of what is read from them.
+pub fn has_source(key: &str) -> bool {
+    match key {
+        "handles" => FEATURES.handle_count,
+        "pagedPool" | "nonpagedPool" => FEATURES.kernel_pools,
+        _ if key.starts_with("gpu.") => {
+            FEATURES.dedicated_gpu_memory
+                || !(key.ends_with(".dedicated") || key.ends_with(".dedicatedTotal"))
+        }
+        _ => true,
     }
 }
 

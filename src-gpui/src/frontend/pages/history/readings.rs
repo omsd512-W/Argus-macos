@@ -907,6 +907,10 @@ pub(super) fn catalogue(channels: &[Channel], p: &Palette) -> Vec<Reading> {
         reading.recorded = has(key);
         out.push(reading);
     }
+    out.retain(|reading| match reading.id.as_str() {
+        "cpuVoltage" => FEATURES.cpu_voltage,
+        id => argus_core::history::has_source(id),
+    });
     out
 }
 

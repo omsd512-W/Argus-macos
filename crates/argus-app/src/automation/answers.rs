@@ -254,8 +254,8 @@ fn overview(sources: &dyn Sources) -> Result<Value, Refused> {
             json!({
                 "name": g.info.name,
                 "usagePercent": round1(f64::from(g.util)),
-                "dedicatedUsedMiB": mib(g.dedicated_used),
-                "dedicatedTotalMiB": mib(g.info.dedicated_total),
+                "dedicatedUsedMiB": FEATURES.dedicated_gpu_memory.then(|| mib(g.dedicated_used)),
+                "dedicatedTotalMiB": FEATURES.dedicated_gpu_memory.then(|| mib(g.info.dedicated_total)),
                 "sharedUsedMiB": mib(g.shared_used),
                 "celsius": round_opt(g.temperature),
                 "watts": round_opt(g.board_power.or(g.power)),

@@ -5,6 +5,7 @@
 //! lanes, goes to the live process or copies its name and PIDs.
 use super::state::{Section, TableMode};
 use super::*;
+use argus_core::features::FEATURES;
 use argus_core::history::{FrameProcess, GpuAdapterUse, HistoryFrame, HistoryTable, TableProcess};
 use widgets::Tone;
 
@@ -91,30 +92,32 @@ const RANGE: [Column; 14] = [
     column("handles", "", Kind::Count, 72., false, false),
 ];
 
-fn columns(mode: TableMode) -> &'static [Column] {
-    match mode {
+/// The columns of `mode` this system has readings for.
+fn columns(mode: TableMode) -> impl Iterator<Item = &'static Column> {
+    let all: &[Column] = match mode {
         TableMode::Moment => &MOMENT,
         TableMode::Range => &RANGE,
-    }
+    };
+    all.iter().filter(|column| match column.key {
+        "io" => FEATURES.other_io,
+        "gpuMem" => FEATURES.process_gpu_memory,
+        "handles" => FEATURES.handle_count,
+        _ => true,
+    })
 }
 
 /// The columns shown in `mode`: as saved, else the defaults.
 pub(super) fn shown_columns(saved: &Value, mode: TableMode) -> Vec<&'static str> {
-    let all = columns(mode);
+    let defaults = || columns(mode).filter(|c| c.shown).map(|c| c.key).collect();
     match saved.as_array() {
         Some(list) => {
-            let shown = all
-                .iter()
+            let shown = columns(mode)
                 .filter(|c| list.iter().any(|k| k.as_str() == Some(c.key)))
                 .map(|c| c.key)
                 .collect::<Vec<_>>();
-            if shown.is_empty() {
-                all.iter().filter(|c| c.shown).map(|c| c.key).collect()
-            } else {
-                shown
-            }
+            if shown.is_empty() { defaults() } else { shown }
         }
-        None => all.iter().filter(|c| c.shown).map(|c| c.key).collect(),
+        None => defaults(),
     }
 }
 
@@ -627,7 +630,6 @@ impl Desktop {
         let pref = format!("history.columns.{mode_key}");
         let shown_keys = shown_columns(&self.prefs.get::<Value>(&pref, Value::Null), mode);
         let shown = columns(mode)
-            .iter()
             .filter(|c| shown_keys.contains(&c.key))
             .copied()
             .collect::<Vec<_>>();
@@ -1590,7 +1592,7 @@ impl Desktop {
             )
             .disabled(true),
         ];
-        chooser_items.extend(columns(mode).iter().map(|column| {
+        chooser_items.extend(columns(mode).map(|column| {
             let mut item = MenuItem::new(
                 column_name(column.key),
                 FrontendAction::History(Command::Column(column.key)),

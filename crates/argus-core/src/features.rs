@@ -59,6 +59,9 @@ pub struct Features {
     pub commit_charge: bool,
     /// How much of the GPU's memory a process holds.
     pub process_gpu_memory: bool,
+    /// A graphics card with memory of its own.
+    pub dedicated_gpu_memory: bool,
+    pub cpu_voltage: bool,
     /// What a process transfers other than from and to disks.
     pub other_io: bool,
 }
@@ -87,6 +90,8 @@ const WINDOWS: Features = Features {
     integrity_levels: true,
     commit_charge: true,
     process_gpu_memory: true,
+    dedicated_gpu_memory: true,
+    cpu_voltage: true,
     other_io: true,
 };
 
@@ -119,6 +124,9 @@ const MACOS: Features = Features {
     tray_styles: false,
     graphics_choice: false,
     window_motion: false,
+    cpu_voltage: false,
+    // The chip's graphics cores use the machine's memory.
+    dedicated_gpu_memory: false,
     // The kernel has none of these.
     handle_count: false,
     kernel_pools: false,

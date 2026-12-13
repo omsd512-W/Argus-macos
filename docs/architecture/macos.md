@@ -30,6 +30,7 @@ macOS 版使用同一套界面、采样调度与历史记录，只支持 Apple �
 - **执行**：`commands::execute` 拒绝本系统没有的命令，返回“不支持”，不依赖各实现自行返回。
 - **设置、组件与首次引导**：卡片与步骤经 `frontend/offered.rs` 对应到表中的功能；两个页面的分区由各自的 `SECTIONS` 决定。
 - **读数**：句柄数、缓冲池、完整性级别等不存在的读数直接查表，不显示为零。
+- **历史记录**：没有来源的读数不写入，也不从较早的记录中读出（`history::has_source`）。0.8.0 之后的早期构建曾把它们记为零。
 
 只是外观不同的地方不进入此表：颜色与控件的高度、圆角由 `theme.rs` 按平台取值，做法不同的放在 `platform` 与 `shell_macos`。只出现一次的差别在原处判断。
 
@@ -205,7 +206,7 @@ Windows 把移动的曲线交给系统合成器，画面更新时只处理变化
 
 设置、界面偏好与历史记录保存在 `~/Library/Application Support/<标识>`，日志在 `~/Library/Logs/<标识>`。历史记录不放在 `~/Library/Caches`：磁盘空间不足时系统会清空它。
 
-AI 访问与 Windows 共用 `automation.rs`，管道换成数据目录中的 Unix 域套接字 `ai-access.sock`（`src-gpui/src/user_socket.rs`），权限为 0600，仅在开启期间存在。两端都用 `getpeereid` 核对对方是同一用户，客户端名称由 `LOCAL_PEERPID` 得到的进程查出。路径中的用户文件夹写作 `~`；窗口标题与句柄数量在 macOS 上不提供，回答为 `null`。
+AI 访问与 Windows 共用 `automation.rs`，管道换成数据目录中的 Unix 域套接字 `ai-access.sock`（`src-gpui/src/user_socket.rs`），权限为 0600，仅在开启期间存在。两端都用 `getpeereid` 核对对方是同一用户，客户端名称由 `LOCAL_PEERPID` 得到的进程查出。路径中的用户文件夹写作 `~`；窗口标题、句柄数量与 GPU 专用内存在 macOS 上不提供，回答为 `null`。
 
 ## 构建与文案
 

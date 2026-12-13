@@ -264,6 +264,7 @@ pub fn frame(dir: &Path, ts: i64) -> Option<HistoryFrame> {
                             .rows
                             .iter()
                             .enumerate()
+                            .filter(|(_, c)| has_source(&c.key))
                             .filter_map(|(j, c)| {
                                 let v = row.get(j);
                                 (v != f64::NEG_INFINITY).then(|| (c.key.clone(), finite(v)))

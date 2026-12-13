@@ -159,7 +159,7 @@ pub(super) fn readings(catalog: &mut Catalog, s: &Snapshot, groups: RecordGroups
                    label: &str,
                    device: Option<&str>,
                    value: Option<f64>| {
-        if !groups.includes(key) {
+        if !has_source(key) || !groups.includes(key) {
             return;
         }
         // Leave room for the system totals registered after disk, NIC and GPU readings.
@@ -390,6 +390,9 @@ pub fn channels(dir: &Path, from: i64, to: i64) -> Vec<HistoryChannel> {
     }
     let mut result = BTreeMap::<String, HistoryChannel>::new();
     let mut merge = |row: &HistoryChannel, first: i64, last: i64, label: &str| {
+        if !has_source(&row.key) {
+            return true;
+        }
         if result.len() >= MAX_POINTS && !result.contains_key(&row.key) {
             return false;
         }
@@ -494,6 +497,7 @@ pub fn channels(dir: &Path, from: i64, to: i64) -> Vec<HistoryChannel> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::features::FEATURES;
     use crate::history::tests::{battery, snapshot, temp_dir};
 
     #[test]
@@ -605,6 +609,79 @@ mod tests {
         assert_eq!(m.system["battery"], Some(50.0));
         assert_eq!(m.system["batteryRate"], Some(-8_000.0));
         let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn what_the_system_has_no_reading_for_has_no_channel() {
+        use crate::hardware::{GpuInfo, GpuStats};
+        let mut s = snapshot(20_737 * DAY_MS, 5.0, Vec::new());
+        s.hardware.gpus.push(GpuStats {
+            info: std::sync::Arc::new(GpuInfo {
+                history_id: Some("gpu".into()),
+                ..GpuInfo::default()
+            }),
+            ..GpuStats::default()
+        });
+        let mut catalog = Catalog::default();
+        readings(&mut catalog, &s, RecordGroups::default());
+        let keys: Vec<&str> = catalog.rows.iter().map(|row| row.key.as_str()).collect();
+        assert!(keys.contains(&"threads") && keys.contains(&"memUsed"));
+        for (key, there) in [
+            ("handles", FEATURES.handle_count),
+            ("pagedPool", FEATURES.kernel_pools),
+            ("nonpagedPool", FEATURES.kernel_pools),
+        ] {
+            assert_eq!(keys.contains(&key), there, "{key}");
+        }
+        for (part, there) in [
+            (".util", true),
+            (".shared", true),
+            (".sharedTotal", true),
+            (".dedicated", FEATURES.dedicated_gpu_memory),
+            (".dedicatedTotal", FEATURES.dedicated_gpu_memory),
+        ] {
+            let found = keys
+                .iter()
+                .any(|key| key.starts_with("gpu.") && key.ends_with(part));
+            assert_eq!(found, there, "{part}");
+        }
+    }
+
+    /// Days recorded before such channels were left out still have them. Only
+    /// here: on Windows the day has the channel renamed to as well.
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn a_channel_without_a_source_is_not_read_from_an_older_day() {
+        let (written, older) = (temp_dir("with-source"), temp_dir("without-source"));
+        let base = 20_737 * DAY_MS + 3_600_000;
+        let mut rec = HistoryRecorder::new(written.clone());
+        for i in 0..11 {
+            rec.record(&snapshot(base + i * 1000, 5.0, Vec::new()));
+        }
+        drop(rec);
+        // The day file names its channels in plain text: one takes the name
+        // of another, of the same length.
+        let mut day = fs::read(day_path(&written, 20_737)).unwrap();
+        let (from, to) = (br#""threads""#, br#""handles""#);
+        let mut renamed = 0;
+        for at in 0..day.len() - from.len() {
+            if day[at..].starts_with(from) {
+                day[at..at + to.len()].copy_from_slice(to);
+                renamed += 1;
+            }
+        }
+        assert!(renamed > 0);
+        fs::create_dir_all(&older).unwrap();
+        fs::write(day_path(&older, 20_737), day).unwrap();
+
+        let known = channels(&older, base, base + 10_000);
+        let has = |key: &str| known.iter().any(|c| c.key == key);
+        assert!(has("processes") && !has("threads") && !has("handles"));
+        let system = frame(&older, base + 1000).unwrap().system;
+        assert!(system.contains_key("processes") && !system.contains_key("handles"));
+        for dir in [written, older] {
+            let _ = fs::remove_dir_all(dir);
+        }
     }
 
     #[test]
