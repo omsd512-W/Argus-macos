@@ -240,7 +240,7 @@ unsafe extern "C" {
         info: *mut VmStatistics64,
         count: *mut u32,
     ) -> c_int;
-    fn host_page_size(host: u32, page_size: *mut u32) -> c_int;
+    fn host_page_size(host: u32, page_size: *mut usize) -> c_int;
     fn vm_deallocate(target_task: u32, address: usize, size: usize) -> c_int;
     static mach_task_self_: u32;
 }
@@ -391,16 +391,16 @@ impl MacSystem {
     pub fn new() -> Self {
         let host = unsafe { mach_host_self() };
         let logical_cpus = sysctl_u64("hw.logicalcpu").unwrap_or(1) as u32;
-        let mut page_size = 0u32;
+        let mut page_size = 0usize;
         if unsafe { host_page_size(host, &mut page_size) } != 0 || page_size == 0 {
-            page_size = sysctl_u64("hw.pagesize").unwrap_or(4096) as u32;
+            page_size = sysctl_u64("hw.pagesize").unwrap_or(4096) as usize;
         }
         let boot_ms = sysctl::<TimeVal>("kern.boottime")
             .map(|tv| tv.tv_sec.saturating_mul(1000) + i64::from(tv.tv_usec) / 1000)
             .unwrap_or(0);
         Self {
             logical_cpus,
-            page_size: u64::from(page_size),
+            page_size: page_size as u64,
             total_memory: sysctl_u64("hw.memsize").unwrap_or(0),
             host,
             base_cpu: None,
