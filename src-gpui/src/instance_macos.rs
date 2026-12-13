@@ -2,20 +2,21 @@
 //!
 //! The platform's LaunchServices only forwards a second launch of a bundled
 //! application; a plain executable launched from a terminal starts a second
-//! process. A Unix domain socket in the temporary directory gives that case
-//! the same behavior: the second launch hands its arguments to the first and
-//! ends, and the first brings its main window forward unless the second was
-//! started hidden.
+//! process. A Unix domain socket in the data folder gives that case the same
+//! behavior: the second launch hands its arguments to the first and ends, and
+//! the first brings its main window forward unless the second was started
+//! hidden.
 //!
-//! A stale socket (the owner exited without removing it) is replaced: a
-//! failed connection means nobody is listening on it.
+//! The socket is claimed, protected and removed as that of AI access is
+//! (`user_socket`): the same path whatever started the process, for the user
+//! alone, and one left by an instance that ended is taken over.
 
 use std::io::{Read, Write};
-use std::os::unix::net::{UnixListener, UnixStream};
-use std::path::PathBuf;
+use std::os::unix::net::UnixStream;
 use std::time::Duration;
 
 use crate::native_runtime::Host;
+use crate::user_socket::{Claim, Claimed, claim, own_peer, path_of};
 
 /// How long a launch may take to say what it was given: it says so at once.
 /// The others wait meanwhile, and one that says nothing is no launch.
@@ -25,62 +26,48 @@ const LONGEST: u64 = 1 << 20;
 
 /// Keeps the listening socket alive for as long as the application runs and
 /// removes it on exit.
-pub struct Owner {
-    path: PathBuf,
-    listener: UnixListener,
-}
+pub struct Owner(Claim);
 
-/// The socket of `identifier`, short enough for `sockaddr_un` (`sun_path` is
-/// limited to about a hundred bytes): the identifier is hashed rather than
-/// used as the name.
-fn socket_path(identifier: &str) -> PathBuf {
-    use std::hash::{Hash, Hasher};
-    let mut hasher = std::collections::hash_map::DefaultHasher::new();
-    identifier.hash(&mut hasher);
-    std::env::temp_dir().join(format!("argus-{:016x}.sock", hasher.finish()))
-}
+const FILE: &str = "instance.sock";
 
 /// Becomes the one live instance, or hands `args` to the running one.
 /// `Ok(None)` means another instance is running and this one should exit.
 pub fn acquire(identifier: &str, args: &[String]) -> std::io::Result<Option<Owner>> {
-    let path = socket_path(identifier);
-    match UnixStream::connect(&path) {
-        Ok(mut stream) => {
-            if let Ok(payload) = serde_json::to_vec(args) {
+    let path = path_of(identifier, FILE).ok_or(std::io::ErrorKind::NotFound)?;
+    match claim(&path)? {
+        Claimed::Taken(mut stream) => {
+            // Only the user's own process is told what this one was given.
+            if own_peer(&stream).is_ok()
+                && let Ok(payload) = serde_json::to_vec(args)
+            {
                 let _ = stream.write_all(&payload);
                 let _ = stream.write_all(b"\n");
                 let _ = stream.flush();
             }
-            return Ok(None);
+            Ok(None)
         }
-        Err(error) if error.kind() == std::io::ErrorKind::ConnectionRefused => {
-            // The owner died without cleaning up.
-            let _ = std::fs::remove_file(&path);
-        }
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
-        // An unreadable or otherwise unusable socket: start anyway rather
-        // than keep the application from running.
-        Err(_) => {}
+        Claimed::Ours(claim) => Ok(Some(Owner(claim))),
     }
-    let listener = UnixListener::bind(&path)?;
-    Ok(Some(Owner { path, listener }))
 }
 
 /// Whether an instance of `identifier` is running, asked without a word: the
 /// instance takes an empty handoff for no launch.
 pub fn running(identifier: &str) -> bool {
-    UnixStream::connect(socket_path(identifier)).is_ok()
+    path_of(identifier, FILE).is_some_and(|path| UnixStream::connect(path).is_ok())
 }
 
 impl Owner {
     /// Starts accepting launch handoffs. `show_main` reaches the interface
     /// through the host's event queue, so this may run on its own thread.
     pub fn start(&self, host: Host) {
-        let Ok(listener) = self.listener.try_clone() else {
+        let Ok(listener) = self.0.socket.try_clone() else {
             return;
         };
         std::thread::spawn(move || {
             for stream in listener.incoming().flatten() {
+                if own_peer(&stream).is_err() {
+                    continue;
+                }
                 if handed_off(stream, PATIENCE)
                     .is_some_and(|args| args.iter().all(|arg| arg != "--hidden"))
                 {
@@ -103,21 +90,9 @@ fn handed_off(stream: UnixStream, patience: Duration) -> Option<Vec<String>> {
     (!payload.is_empty()).then(|| serde_json::from_str(payload.trim()).unwrap_or_default())
 }
 
-impl Drop for Owner {
-    fn drop(&mut self) {
-        let _ = std::fs::remove_file(&self.path);
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn the_socket_name_stays_within_the_socket_address_limit() {
-        let path = socket_path("dev.argus.taskmanager.test.a-very-long-label");
-        assert!(path.as_os_str().len() < 100, "{path:?}");
-    }
 
     #[test]
     fn a_connection_that_says_nothing_keeps_no_launch_waiting() {
@@ -148,8 +123,41 @@ mod tests {
                 .is_none()
         );
         assert!(running(&identifier));
+        let path = path_of(&identifier, FILE).unwrap();
+        let mode = std::os::unix::fs::MetadataExt::mode(&std::fs::metadata(&path).unwrap());
+        assert_eq!(mode & 0o777, 0o600);
         drop(owner);
         assert!(!running(&identifier));
-        assert!(acquire(&identifier, &[]).unwrap().is_some());
+        let next = acquire(&identifier, &[]).unwrap().expect("next instance");
+        // One that ended late leaves the socket of the next alone.
+        std::fs::remove_file(&path).unwrap();
+        let last = acquire(&identifier, &[]).unwrap().expect("last instance");
+        drop(next);
+        assert!(running(&identifier));
+        drop(last);
+        assert!(!path.exists());
+        let _ = std::fs::remove_dir(path.parent().unwrap());
+    }
+
+    #[test]
+    fn of_many_that_start_together_one_becomes_the_instance() {
+        let identifier = format!("dev.argus.taskmanager.test.race.{}", std::process::id());
+        // Left behind, so that each finds one to take over.
+        let path = path_of(&identifier, FILE).unwrap();
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        drop(std::os::unix::net::UnixListener::bind(&path).unwrap());
+        let started: Vec<_> = (0..8)
+            .map(|_| {
+                let identifier = identifier.clone();
+                std::thread::spawn(move || acquire(&identifier, &[]).unwrap())
+            })
+            .collect();
+        let owners: Vec<_> = started
+            .into_iter()
+            .filter_map(|thread| thread.join().unwrap())
+            .collect();
+        assert_eq!(owners.len(), 1);
+        drop(owners);
+        let _ = std::fs::remove_dir(path.parent().unwrap());
     }
 }

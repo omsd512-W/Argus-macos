@@ -9,11 +9,19 @@
 //! process the other is and hangs up on anyone else's. A sandboxed program
 //! cannot connect: its sandbox keeps it from the folder.
 //!
+//! A socket's address holds 103 bytes. Where the data folder's path leaves too
+//! few, the socket lies in the folder the system keeps for each user
+//! (`path_of`), which is as private.
+//!
+//! The socket of the single instance (`instance_macos.rs`) is named, claimed
+//! and left here too.
+//!
 //! One client at a time: a second one waits while the first is answered.
 
 use std::ffi::{c_int, c_void};
 use std::io::{ErrorKind, Read, Write};
 use std::os::fd::AsRawFd;
+use std::os::unix::ffi::OsStrExt;
 use std::os::unix::fs::{MetadataExt, PermissionsExt};
 use std::os::unix::net::{UnixListener, UnixStream};
 use std::path::{Path, PathBuf};
@@ -54,6 +62,7 @@ struct Poll {
 }
 
 unsafe extern "C" {
+    fn confstr(name: c_int, text: *mut std::ffi::c_char, length: usize) -> usize;
     fn poll(list: *mut Poll, count: u32, milliseconds: c_int) -> c_int;
     fn geteuid() -> u32;
     fn getpeereid(socket: c_int, user: *mut u32, group: *mut u32) -> c_int;
@@ -75,25 +84,100 @@ fn code(error: &std::io::Error) -> u32 {
 
 /// The socket's path for an identifier, the same whichever process asks.
 pub fn name(identifier: &str) -> Result<String> {
-    crate::native_runtime::Paths::new(identifier.to_owned())
-        .app_local_data_dir()
-        .ok()
-        .and_then(|folder| {
-            folder
-                .join("ai-access.sock")
-                .into_os_string()
-                .into_string()
-                .ok()
-        })
+    path_of(identifier, "ai-access.sock")
+        .and_then(|path| path.into_os_string().into_string().ok())
         .ok_or(ABSENT)
+}
+
+/// The most a socket's address holds (`sun_path`), but for the zero at its end.
+const LONGEST_PATH: usize = 103;
+
+/// Where the socket `file` of an identifier lies: in its data folder or, where
+/// that makes too long a path, in the user's own folder of the system, under a
+/// name that stands for the long one.
+pub(crate) fn path_of(identifier: &str, file: &str) -> Option<PathBuf> {
+    let path = crate::native_runtime::Paths::new(identifier.to_owned())
+        .app_local_data_dir()
+        .ok()?
+        .join(file);
+    if path.as_os_str().len() <= LONGEST_PATH {
+        return Some(path);
+    }
+    // FNV-1a: any build of Argus has to come to the same name, which the
+    // hasher of the standard library does not promise.
+    let hash = path
+        .as_os_str()
+        .as_bytes()
+        .iter()
+        .fold(0xcbf2_9ce4_8422_2325_u64, |hash, byte| {
+            (hash ^ u64::from(*byte)).wrapping_mul(0x0100_0000_01b3)
+        });
+    Some(user_folder()?.join(format!("argus-{hash:016x}.sock")))
+}
+
+/// The folder in `/var/folders` that macOS keeps for this user alone and,
+/// unlike the one for temporary files beside it, does not tidy up. Asked of
+/// the system: `TMPDIR` is not the same for every process of the user.
+fn user_folder() -> Option<PathBuf> {
+    const DARWIN_USER_DIR: c_int = 65536;
+    let mut text = [0u8; 1024];
+    let length = unsafe { confstr(DARWIN_USER_DIR, text.as_mut_ptr().cast(), text.len()) };
+    // With the zero at its end.
+    let path = text.get(..length.checked_sub(1)?)?;
+    (!path.is_empty()).then(|| PathBuf::from(std::ffi::OsStr::from_bytes(path)))
+}
+
+/// A socket this process listens on, whose file goes with it.
+pub(crate) struct Claim {
+    pub(crate) socket: UnixListener,
+    path: PathBuf,
+    /// The file's device and index, to remove only this socket's.
+    file: Option<(u64, u64)>,
+}
+
+/// What became of claiming a socket's name.
+pub(crate) enum Claimed {
+    Ours(Claim),
+    /// Another process listens there, and this is the connection to it.
+    Taken(UnixStream),
+}
+
+/// Claims the name at `path`, for the user alone, taking over what an
+/// instance left that ended without removing it.
+pub(crate) fn claim(path: &Path) -> std::io::Result<Claimed> {
+    let folder = path.parent().ok_or(ErrorKind::InvalidInput)?;
+    std::fs::create_dir_all(folder)?;
+    // Two that start together would each take the other's socket for one
+    // left behind: one at a time.
+    let turn = std::fs::File::open(folder)?;
+    let _ = turn.lock();
+    match UnixStream::connect(path) {
+        Ok(stream) => return Ok(Claimed::Taken(stream)),
+        Err(e) if e.kind() == ErrorKind::ConnectionRefused => std::fs::remove_file(path)?,
+        Err(_) => {}
+    }
+    let claim = Claim {
+        socket: UnixListener::bind(path)?,
+        path: path.to_owned(),
+        file: std::fs::metadata(path).map(|f| (f.dev(), f.ino())).ok(),
+    };
+    std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o600))?;
+    let _ = turn.unlock();
+    Ok(Claimed::Ours(claim))
+}
+
+impl Drop for Claim {
+    fn drop(&mut self) {
+        let there = std::fs::metadata(&self.path).map(|file| (file.dev(), file.ino()));
+        if self.file.is_some() && there.ok() == self.file {
+            let _ = std::fs::remove_file(&self.path);
+        }
+    }
 }
 
 /// The listening end.
 pub struct Listener {
-    socket: UnixListener,
-    path: PathBuf,
-    /// The file's device and index, to remove only this socket's.
-    file: Option<(u64, u64)>,
+    claim: Claim,
     stop: Arc<UnixStream>,
     /// Readable once `stop` is shut down.
     stopped: UnixStream,
@@ -127,38 +211,20 @@ impl Stopper {
 impl Listener {
     /// Claims the name. Fails with the system's error code.
     pub fn open(name: &str) -> Result<Self> {
-        let path = PathBuf::from(name);
-        if let Some(folder) = path.parent() {
-            std::fs::create_dir_all(folder).map_err(|e| code(&e))?;
-        }
-        match UnixStream::connect(&path) {
-            Ok(_) => return Err(TAKEN),
-            // Left by an instance that ended without removing it.
-            Err(e) if e.kind() == ErrorKind::ConnectionRefused => {
-                std::fs::remove_file(&path).map_err(|e| code(&e))?;
-            }
-            Err(_) => {}
-        }
-        let socket = UnixListener::bind(&path).map_err(|e| match e.raw_os_error() {
-            Some(_) => code(&e),
+        let claim = match claim(Path::new(name)) {
+            Ok(Claimed::Ours(claim)) => claim,
+            Ok(Claimed::Taken(_)) => return Err(TAKEN),
+            Err(e) if e.raw_os_error().is_some() => return Err(code(&e)),
             // Longer than a socket's address holds (`ENAMETOOLONG`).
-            None => 63,
-        })?;
-        let file = std::fs::metadata(&path)
-            .map(|file| (file.dev(), file.ino()))
-            .ok();
+            Err(_) => return Err(63),
+        };
+        claim.socket.set_nonblocking(true).map_err(|e| code(&e))?;
         let (stop, stopped) = UnixStream::pair().map_err(|e| code(&e))?;
-        let listener = Self {
-            socket,
-            path,
-            file,
+        Ok(Self {
+            claim,
             stop: Arc::new(stop),
             stopped,
-        };
-        std::fs::set_permissions(&listener.path, std::fs::Permissions::from_mode(0o600))
-            .and_then(|()| listener.socket.set_nonblocking(true))
-            .map_err(|e| code(&e))?;
-        Ok(listener)
+        })
     }
 
     pub fn stopper(&self) -> Stopper {
@@ -175,12 +241,12 @@ impl Listener {
         mut answer: impl FnMut(&[u8], Client) -> Vec<u8>,
     ) -> Result<()> {
         loop {
-            match wait(&self.socket, READABLE, Some(&self.stopped), None) {
+            match wait(&self.claim.socket, READABLE, Some(&self.stopped), None) {
                 Ok(()) => {}
                 Err(STOPPED) => return Ok(()),
                 Err(code) => return Err(code),
             }
-            match self.socket.accept() {
+            match self.claim.socket.accept() {
                 Ok((stream, _)) => {
                     let _ = self.exchange(stream, max_request, &mut answer);
                 }
@@ -224,15 +290,6 @@ impl Listener {
     }
 }
 
-impl Drop for Listener {
-    fn drop(&mut self) {
-        let there = std::fs::metadata(&self.path).map(|file| (file.dev(), file.ino()));
-        if self.file.is_some() && there.ok() == self.file {
-            let _ = std::fs::remove_file(&self.path);
-        }
-    }
-}
-
 /// Asks the Argus listening on `name`, waiting up to `wait` while it answers
 /// another client and up to `timeout` for the reply. Fails with one of this
 /// module's codes or the system's.
@@ -257,7 +314,7 @@ pub fn ask(
 }
 
 /// Whether the process at the other end is the user's own.
-fn own_peer(stream: &UnixStream) -> Result<()> {
+pub(crate) fn own_peer(stream: &UnixStream) -> Result<()> {
     let (mut user, mut group) = (0, 0);
     if unsafe { getpeereid(stream.as_raw_fd(), &mut user, &mut group) } != 0 {
         return Err(code(&std::io::Error::last_os_error()));
@@ -446,6 +503,23 @@ mod tests {
         server.join().unwrap().unwrap();
         assert!(!Path::new(&name).exists());
         assert_eq!(ask(b"three"), Err(ABSENT));
+    }
+
+    #[test]
+    fn a_long_path_gives_way_to_a_short_one_that_is_always_the_same() {
+        let short = path_of("dev.argus.taskmanager", "x.sock").unwrap();
+        assert!(short.ends_with("dev.argus.taskmanager/x.sock"), "{short:?}");
+        let label = "a-very-long-label-".repeat(6);
+        let long = |file: &str| path_of(&format!("dev.argus.{label}"), file).unwrap();
+        let path = long("x.sock");
+        assert!(path.as_os_str().len() <= LONGEST_PATH, "{path:?}");
+        assert_eq!(path, long("x.sock"));
+        assert_ne!(path, long("y.sock"));
+        // A folder of this user's that others may not enter.
+        let folder = std::fs::metadata(path.parent().unwrap()).unwrap();
+        assert_eq!(folder.uid(), unsafe { geteuid() });
+        assert_eq!(folder.permissions().mode() & 0o077 & 0o022, 0);
+        drop(Listener::open(path.to_str().unwrap()).unwrap());
     }
 
     #[test]
