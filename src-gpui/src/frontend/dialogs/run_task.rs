@@ -596,9 +596,8 @@ impl Desktop {
                                                 ),
                                         ),
                                 )
-                                // 2. Identity selector row: on macOS
-                                // everything starts as the user.
-                                .when(!theme::mac(), |d| {
+                                // 2. Identity selector row
+                                .when(FEATURES.run_as, |d| {
                                     d.child(
                                         div()
                                             .flex()
@@ -635,7 +634,7 @@ impl Desktop {
                                     ))
                                 })
                                 // 4. Enable all privileges checkbox
-                                .when(!theme::mac(), |d| {
+                                .when(FEATURES.run_as, |d| {
                                     d.child(self.all_privileges_toggle(
                                         id,
                                         all_privileges,

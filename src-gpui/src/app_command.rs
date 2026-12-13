@@ -21,6 +21,7 @@ use argus_core::actions::{ActionError, IoPriority, MemoryPriority, Priority, Tre
 use argus_core::app_windows::WindowAction;
 use argus_core::connections::Connection;
 use argus_core::details::ProcessDetails;
+use argus_core::features::FEATURES;
 use argus_core::filelock::LockReport;
 use argus_core::hardware::disk_details::DiskDetails;
 use argus_core::history;
@@ -1249,6 +1250,47 @@ impl AppCommand {
 
     pub fn is_setter(&self) -> bool {
         self.command_name().starts_with("set_")
+    }
+
+    /// Whether this build carries it out (`argus_core::features`). One that
+    /// it does not is left out of the menus and refused by the host.
+    pub fn supported(&self) -> bool {
+        use argus_core::services::StartType;
+        match self {
+            Self::CloseConnection { .. } => FEATURES.close_connection,
+            Self::CreateDump { .. } => FEATURES.memory_dump,
+            Self::DebugProcess { .. } => FEATURES.debugger,
+            Self::ControlProcessWindow { .. } => FEATURES.app_windows,
+            Self::SignOutUser { .. } => FEATURES.sign_out,
+            Self::RunTask(options) => {
+                FEATURES.run_as
+                    || (options.identity == crate::tasks::TaskIdentity::Standard
+                        && !options.all_privileges)
+            }
+            // On and off are there without the rest.
+            Self::SetServiceStartType { start_type, .. } => {
+                FEATURES.service_start_types
+                    || matches!(start_type, StartType::Auto | StartType::Disabled)
+            }
+            Self::SetServiceStartTypeRegistry { .. } => FEATURES.service_start_types,
+            Self::DeleteService { .. } => FEATURES.delete_service,
+            Self::SetAdministratorMode { .. } | Self::ApplyAdministratorMode => {
+                FEATURES.administrator_mode
+            }
+            Self::ManagePrivilegedService { .. } | Self::SetKernelSensors { .. } => {
+                FEATURES.privileged_service
+            }
+            Self::ManageTaskManager { .. } | Self::OpenNativeTaskManager => {
+                FEATURES.replace_task_manager
+            }
+            Self::InstallUpdate => FEATURES.updates,
+            Self::ProcessBatch(request) => match request.operation {
+                BatchOperation::SetIoPriority(_) => FEATURES.io_priority,
+                BatchOperation::SetMemoryPriority(_) => FEATURES.memory_priority,
+                _ => true,
+            },
+            _ => true,
+        }
     }
 }
 

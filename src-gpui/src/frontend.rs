@@ -28,6 +28,7 @@ mod mirror;
 mod model;
 mod monitors;
 mod motion;
+mod offered;
 mod pages;
 mod picks;
 mod plain;
@@ -57,6 +58,7 @@ mod welcome;
 mod widgets;
 use crate::{Options, native_runtime::Host};
 use answers::Answer;
+use argus_core::features::FEATURES;
 use argus_core::tr;
 pub(in crate::frontend) use argus_view_logic::page::Page;
 pub(in crate::frontend) use argus_view_logic::views::{

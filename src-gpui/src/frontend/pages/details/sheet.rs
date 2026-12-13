@@ -344,18 +344,12 @@ impl Desktop {
                 },
             ),
         ];
-        // macOS has no integrity levels, and tells the I/O and the memory
-        // priority to the process itself only.
-        if theme::mac() {
-            facts.retain(|fact| {
-                !matches!(
-                    fact.look,
-                    Look::Selectable(
-                        "details-integrity" | "details-io-priority" | "details-memory-priority"
-                    )
-                )
-            });
-        }
+        facts.retain(|fact| match fact.look {
+            Look::Selectable("details-integrity") => FEATURES.integrity_levels,
+            Look::Selectable("details-io-priority") => FEATURES.io_priority,
+            Look::Selectable("details-memory-priority") => FEATURES.memory_priority,
+            _ => true,
+        });
         facts
     }
 
@@ -414,15 +408,12 @@ impl Desktop {
                 .quiet(peak(Col::PeakVirtualSize, &bytes)),
             );
         }
-        // macOS has neither the pools nor handles, counts no other I/O, and
-        // tells of no process how much GPU memory it holds.
-        let windows = !theme::mac();
         for (field, col) in [
             ("pagedPool", Col::PagedPool),
             ("nonPagedPool", Col::NonPagedPool),
         ]
         .into_iter()
-        .filter(|_| windows)
+        .filter(|_| FEATURES.kernel_pools)
         {
             facts.push(Fact::plain(
                 column(field),
@@ -457,7 +448,7 @@ impl Desktop {
             ("ioOther", Col::IoOther, Col::IoOtherOps),
         ]
         .into_iter()
-        .filter(|(field, ..)| windows || *field != "ioOther")
+        .filter(|(field, ..)| FEATURES.other_io || *field != "ioOther")
         {
             facts.push(
                 Fact::new(
@@ -495,7 +486,7 @@ impl Desktop {
                 Fact::plain(label("common.resource.gpu"), usage)
                     .quiet(engine.map(|engine| tr!("details.gpuEngine", engine = engine))),
             );
-            if windows {
+            if FEATURES.process_gpu_memory {
                 facts.push(Fact::plain(
                     label("details.gpuDedicated"),
                     members
@@ -557,7 +548,7 @@ impl Desktop {
             )
             .quiet(peak(Col::PeakThreads, &theme::count)),
         );
-        if windows {
+        if FEATURES.handle_count {
             facts.push(Fact::plain(
                 label("details.handles"),
                 measured(Col::Handles)
@@ -646,7 +637,7 @@ impl Desktop {
             ),
         ]
         .into_iter()
-        .filter(|(_, field, ..)| !theme::mac() || *field != "ioOther")
+        .filter(|(_, field, ..)| FEATURES.other_io || *field != "ioOther")
         {
             facts.push(
                 reading(id, column(field), total_col, transferred)

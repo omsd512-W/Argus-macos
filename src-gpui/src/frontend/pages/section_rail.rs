@@ -44,24 +44,6 @@ pub(in crate::frontend) struct SectionCard {
     absent: bool,
 }
 
-/// The settings of what this build does not have on macOS, where they would
-/// change nothing: the window's fades, the choice of what draws, the updates,
-/// and the menu bar item's looks.
-const NOT_ON_MACOS: [&str; 12] = [
-    "windowMotion",
-    "hardwareAcceleration",
-    "graphicsAdapter",
-    "updateCheck",
-    "updateNotify",
-    "updateChannel",
-    "updateRoute",
-    "updateProxy",
-    "trayVisible",
-    "trayIcon",
-    "trayCard",
-    "trayMenu",
-];
-
 /// Whether a card of a feature's settings shows (`SectionCard::folded`).
 pub(in crate::frontend) struct Fold {
     /// Names the card among the page's: what its unfolding is kept under.
@@ -84,7 +66,7 @@ impl SectionCard {
 
     /// The setting it is for, which tells whether this build has it.
     pub(in crate::frontend) fn named(mut self, id: &str) -> Self {
-        self.absent = theme::mac() && NOT_ON_MACOS.contains(&id);
+        self.absent = !offered::setting(id);
         self
     }
 

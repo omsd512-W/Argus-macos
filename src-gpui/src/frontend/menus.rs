@@ -159,14 +159,19 @@ fn enabled(items: &[MenuItem]) -> impl Iterator<Item = usize> + '_ {
         .map(|(index, _)| index)
 }
 
-/// Separators only between items, one at a time.
-fn tidy(items: Vec<MenuItem>) -> Vec<MenuItem> {
+/// Only what this build can carry out (`offered`), and separators only
+/// between items, one at a time.
+pub(super) fn tidy(items: Vec<MenuItem>) -> Vec<MenuItem> {
     let mut out: Vec<MenuItem> = Vec::with_capacity(items.len());
     for mut item in items {
         if item.separator && out.last().is_none_or(|last| last.separator) {
             continue;
         }
+        let owner = !item.children.is_empty();
         item.children = tidy(std::mem::take(&mut item.children));
+        if !item.action.offered() || (owner && item.children.is_empty()) {
+            continue;
+        }
         out.push(item);
     }
     if out.last().is_some_and(|last| last.separator) {
@@ -1769,15 +1774,12 @@ impl Desktop {
             )
             .icon("DumpIcon")
             .disabled(!identity_ready || kernel);
-            // macOS lets no other program read a process's memory.
-            if !theme::mac() {
-                items.push(if holds_credentials(&primary.name) {
-                    dump.disabled(true)
-                        .detail(label("processes.menu.dumpCredentials"))
-                } else {
-                    dump
-                });
-            }
+            items.push(if holds_credentials(&primary.name) {
+                dump.disabled(true)
+                    .detail(label("processes.menu.dumpCredentials"))
+            } else {
+                dump
+            });
         }
         if let Some(window_menu) = self.process_window_menu(row) {
             items.push(window_menu);
@@ -1997,11 +1999,7 @@ impl Desktop {
                 (|m: &argus_core::ProcessRow| m.memory_priority.map(|p| p.as_str()))
                     as fn(&argus_core::ProcessRow) -> Option<&'static str>,
             ),
-        ]
-        .into_iter()
-        // macOS lets only a process itself change these.
-        .filter(|_| !cfg!(target_os = "macos"))
-        {
+        ] {
             let current = shared_text(members, value_of);
             items.push(
                 MenuItem::new(
@@ -2108,9 +2106,8 @@ impl Desktop {
                 .disabled(!service.can_stop || pending),
             MenuItem::separator(),
         ];
-        // When one of launchd's jobs starts is up to its definition; it can
-        // only be turned off, and on again.
-        if cfg!(target_os = "macos") {
+        // Without start types to choose from, it is turned off and on again.
+        if !FEATURES.service_start_types {
             let off = current == "disabled";
             for (text, start_type, checked) in [
                 ("common.enable", StartType::Auto, !off),
@@ -2140,7 +2137,7 @@ impl Desktop {
         ];
         for (start_key, start_type) in start_types
             .into_iter()
-            .filter(|_| !cfg!(target_os = "macos"))
+            .filter(|_| FEATURES.service_start_types)
         {
             items.push(
                 MenuItem::new(
@@ -2186,30 +2183,24 @@ impl Desktop {
             )
             .icon("CopyIcon"),
             MenuItem::separator(),
+            // Asks first. Argus's own service goes with its uninstall.
+            MenuItem::new(
+                label("common.delete"),
+                FrontendAction::Dialog(
+                    "deleteService".into(),
+                    json!({
+                        "name": name,
+                        "title": display,
+                        "path": command,
+                        "state": state,
+                    }),
+                ),
+            )
+            .icon("TrashIcon")
+            .danger()
+            .disabled(argus_service::is_own_service(name)),
+            MenuItem::separator(),
         ]);
-        // launchd deletes none: the file that defines a job is what there is
-        // to delete, and the startup page lists those.
-        if !cfg!(target_os = "macos") {
-            items.extend([
-                // Asks first. Argus's own service goes with its uninstall.
-                MenuItem::new(
-                    label("common.delete"),
-                    FrontendAction::Dialog(
-                        "deleteService".into(),
-                        json!({
-                            "name": name,
-                            "title": display,
-                            "path": command,
-                            "state": state,
-                        }),
-                    ),
-                )
-                .icon("TrashIcon")
-                .danger()
-                .disabled(argus_service::is_own_service(name)),
-                MenuItem::separator(),
-            ]);
-        }
         items
     }
     fn connection_menu(&self, row: &Row) -> Vec<MenuItem> {

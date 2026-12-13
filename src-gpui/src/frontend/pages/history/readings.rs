@@ -5,6 +5,7 @@ use super::series::{Part, Points, nice_top};
 use crate::frontend::charts;
 use crate::frontend::theme::{self, Palette, label};
 use crate::frontend::units::{ByteUnit, GIGA, KILO, MEGA, TERA};
+use argus_core::features::FEATURES;
 use argus_core::tr;
 use gpui_kit::gpui::Hsla;
 
@@ -1029,11 +1030,15 @@ pub(super) fn watch_catalogue(p: &Palette) -> Vec<Reading> {
     readings
 }
 
-/// Whether an observation records the reading here. macOS counts no handles,
-/// and what a process commits and its I/O are its memory and its disk
-/// readings once more.
+/// Whether an observation records the reading here: without I/O other than
+/// with disks, a process's I/O is its disk readings once more.
 fn watched_here(id: &str) -> bool {
-    !theme::mac() || !matches!(id, "commit" | "io" | "handles")
+    match id {
+        "commit" => FEATURES.commit_charge,
+        "io" => FEATURES.other_io,
+        "handles" => FEATURES.handle_count,
+        _ => true,
+    }
 }
 
 /// The observation's tabs; its other readings are in the chooser.

@@ -446,8 +446,7 @@ impl Desktop {
             );
         }
         body = body
-            // Only Windows has a task manager to replace.
-            .children((!theme::mac()).then(|| {
+            .children(FEATURES.replace_task_manager.then(|| {
                 div()
                     .mt(px(12.))
                     .flex()

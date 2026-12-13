@@ -1104,8 +1104,11 @@ impl Desktop {
                 d.child(controls)
                     .child(div().w(px(1.)).h(px(20.)).mx_1().bg(p.stroke))
             })
-            // Which process a point of the screen belongs to is not known here on macOS.
-            .children((!theme::mac()).then(|| self.window_picker_button(cx)))
+            .children(
+                FEATURES
+                    .window_picker
+                    .then(|| self.window_picker_button(cx)),
+            )
             .child(self.more_button(cx))
             .child(probe(0));
         let stretch = div()
@@ -1756,9 +1759,10 @@ impl Desktop {
             ),
         ]
         .into_iter()
-        // macOS has neither.
-        .filter(|(key, _)| {
-            !theme::mac() || !matches!(*key, "shell.status.handles" | "shell.status.pagedPool")
+        .filter(|(key, _)| match *key {
+            "shell.status.handles" => FEATURES.handle_count,
+            "shell.status.pagedPool" => FEATURES.kernel_pools,
+            _ => true,
         })
         .enumerate()
         {

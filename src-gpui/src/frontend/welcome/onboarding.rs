@@ -12,10 +12,6 @@ use argus_service::taskmgr::TaskmgrState;
 use gpui_kit::component::dialog::Dialog;
 use widgets::{ButtonExt, ToastKind, Tone};
 
-/// The steps that set up something this build has on macOS: no tray icon to
-/// choose, no updates, and no rights beyond the user's.
-const MACOS_STEPS: [&str; 4] = ["welcome", "display", "background", "tips"];
-
 impl Desktop {
     pub(super) fn onboarding_steps(&self) -> Vec<&'static str> {
         let sensors = self.kernel_sensors_supported();
@@ -23,7 +19,7 @@ impl Desktop {
             .iter()
             .filter_map(Value::as_str)
             .filter(|step| sensors || *step != "sensors")
-            .filter(|step| !theme::mac() || MACOS_STEPS.contains(step))
+            .filter(|step| offered::onboarding_step(step))
             .collect()
     }
 
@@ -1126,8 +1122,7 @@ impl Desktop {
                     ),
                     label("onboarding.tips.menu").into_any_element(),
                 ];
-                // macOS does not tell whose a window is.
-                if !theme::mac() {
+                if FEATURES.window_picker {
                     tips.push(label("onboarding.tips.pick").into_any_element());
                 }
                 tips.push(label("onboarding.tips.drop").into_any_element());

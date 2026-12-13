@@ -116,6 +116,9 @@ impl Desktop {
     ) {
         self.close_menu(window, cx);
         self.close_select();
+        if !offered::dialog(kind) {
+            return;
+        }
         if self.held.settings.unread && matches!(kind, "onboarding" | "whatsnew") {
             self.notify_toast(ToastKind::Info, label("app.settingsUnread"));
             cx.notify();

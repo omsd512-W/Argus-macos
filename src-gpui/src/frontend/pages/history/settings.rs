@@ -266,7 +266,7 @@ impl Desktop {
             ));
         for (key, service, recorded) in GROUPS {
             let on = recorded(&settings.history_record);
-            let badge = (service && !theme::mac()).then(|| {
+            let badge = (service && FEATURES.privileged_service).then(|| {
                 if ready {
                     self.history_badge(
                         Some(("ShieldCheckIcon", p.muted)),

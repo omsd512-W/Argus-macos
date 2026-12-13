@@ -88,6 +88,11 @@ impl OnMain {
 }
 
 pub fn execute(host: &Host, command: AppCommand) -> Result<AppReply, HostActionError> {
+    if !command.supported() {
+        return Err(HostActionError::Action(
+            argus_core::actions::ActionError::UnsupportedPlatform,
+        ));
+    }
     let app = host.app();
     let dir = host.history_dir();
     match command {

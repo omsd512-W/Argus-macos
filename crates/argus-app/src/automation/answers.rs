@@ -17,6 +17,7 @@ use std::path::Path;
 use std::sync::Arc;
 
 use argus_core::Snapshot;
+use argus_core::features::FEATURES;
 use argus_core::history::{self, HistoryEvent, ResourceKind};
 use argus_core::process::{Coverage, ProcessRow};
 use argus_core::services::ServiceInfo;
@@ -321,7 +322,7 @@ fn overview(sources: &dyn Sources) -> Result<Value, Refused> {
         "processes": {
             "count": system.process_count,
             "threads": system.thread_count,
-            "handles": (!MAC).then_some(system.handle_count),
+            "handles": FEATURES.handle_count.then_some(system.handle_count),
         },
         "perProcessNetwork": snapshot.process_network,
         "suspectedLeaks": leaks,
@@ -529,7 +530,7 @@ fn process(sources: &dyn Sources, pid: u32) -> Result<Value, Refused> {
         "ownsWindow": p.app_window,
         // macOS tells the titles of windows to programs that may record the
         // screen, which Argus does not ask for.
-        "windows": (!MAC).then_some(windows),
+        "windows": FEATURES.app_windows.then_some(windows),
         if MAC { "macOSComponent" } else { "windowsComponent" }: p.windows_process,
         "suspended": p.suspended,
         "efficiencyMode": told.then_some(p.efficiency),
@@ -550,7 +551,7 @@ fn process(sources: &dyn Sources, pid: u32) -> Result<Value, Refused> {
         "gpuDedicatedMiB": p.gpu_dedicated.map(mib),
         "gpuSharedMiB": p.gpu_shared.map(mib),
         "threads": p.threads,
-        "handles": (!MAC).then_some(p.handles),
+        "handles": FEATURES.handle_count.then_some(p.handles),
         "suspectedLeak": leak,
     }))
 }

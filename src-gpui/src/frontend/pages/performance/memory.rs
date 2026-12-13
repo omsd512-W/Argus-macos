@@ -272,7 +272,7 @@ impl Desktop {
                 ),
             );
         }
-        if !theme::mac() {
+        if FEATURES.kernel_pools {
             stats.extend([
                 self.stat_parts(
                     label("performance.memory.pagedPool"),
