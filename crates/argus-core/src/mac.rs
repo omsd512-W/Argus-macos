@@ -1474,46 +1474,28 @@ struct Interface {
     ipv6: Vec<String>,
 }
 
-/// The bytes each interface received and sent, by its index: the 64-bit
-/// counters of `struct if_msghdr2`, which do not start again at 4 GiB.
-fn interface_bytes() -> HashMap<u16, (u64, u64)> {
+/// The bytes the interface at `index` received and sent, as `struct ifmibdata`
+/// counts them in 64 bits.
+///
+/// `NET_RT_IFLIST2` has counters of 64 bits too, but to a program without an
+/// entitlement of Apple's it tells only their lower half: they still start
+/// again at 4 GiB.
+fn interface_bytes(index: u16) -> Option<(u64, u64)> {
     const CTL_NET: c_int = 4;
-    const PF_ROUTE: c_int = 17;
-    const NET_RT_IFLIST2: c_int = 6;
-    interface_messages(&crate::mac_proc::entries(&mut [
+    const PF_LINK: c_int = 18;
+    const NETLINK_GENERIC: c_int = 0;
+    const IFMIB_IFDATA: c_int = 2;
+    const IFDATA_GENERAL: c_int = 1;
+    let answer = crate::mac_proc::entries(&mut [
         CTL_NET,
-        PF_ROUTE,
-        0,
-        0,
-        NET_RT_IFLIST2,
-        0,
-    ]))
-}
-
-fn interface_messages(mut list: &[u8]) -> HashMap<u16, (u64, u64)> {
-    const RTM_IFINFO2: u8 = 0x12;
-    let mut found = HashMap::new();
-    while let Some(length) = list.first_chunk().copied().map(u16::from_ne_bytes) {
-        let Some((message, rest)) = list.split_at_checked(length.into()) else {
-            break;
-        };
-        // A length of nothing would never end.
-        if message.is_empty() {
-            break;
-        }
-        list = rest;
-        let counter = |at: usize| {
-            let bytes = message.get(at..)?.first_chunk()?;
-            Some(u64::from_ne_bytes(*bytes))
-        };
-        if message.get(3) == Some(&RTM_IFINFO2)
-            && let Some(index) = message.get(12..).and_then(|bytes| bytes.first_chunk())
-            && let (Some(received), Some(sent)) = (counter(96), counter(104))
-        {
-            found.insert(u16::from_ne_bytes(*index), (received, sent));
-        }
-    }
-    found
+        PF_LINK,
+        NETLINK_GENERIC,
+        IFMIB_IFDATA,
+        index.into(),
+        IFDATA_GENERAL,
+    ]);
+    let counter = |at: usize| Some(u64::from_ne_bytes(*answer.get(at..)?.first_chunk()?));
+    Some((counter(116)?, counter(124)?))
 }
 
 fn interfaces() -> Option<Vec<Interface>> {
@@ -1521,7 +1503,6 @@ fn interfaces() -> Option<Vec<Interface>> {
     if unsafe { getifaddrs(&mut head) } != 0 || head.is_null() {
         return None;
     }
-    let bytes = interface_bytes();
     let mut by_name: HashMap<String, Interface> = HashMap::new();
     let mut current = head;
     while !current.is_null() {
@@ -1572,14 +1553,14 @@ fn interfaces() -> Option<Vec<Interface>> {
                         let mac = mac.filter(|mac| mac != "02:00:00:00:00:00");
                         if !entry.data.is_null() {
                             let counters = unsafe { &*entry.data.cast::<IfData>() };
-                            interface.data = Some(InterfaceData {
-                                counters: bytes
-                                    .get(&link.index)
-                                    .copied()
-                                    .unwrap_or((counters.ibytes.into(), counters.obytes.into())),
-                                baudrate: counters.baudrate,
-                                mac,
-                            });
+                            // Never those of `counters` instead: the rate
+                            // is the difference of two of the same kind.
+                            interface.data =
+                                interface_bytes(link.index).map(|bytes| InterfaceData {
+                                    counters: bytes,
+                                    baudrate: counters.baudrate,
+                                    mac,
+                                });
                         }
                     }
                     _ => {}
@@ -1669,28 +1650,37 @@ mod tests {
     }
 
     #[test]
-    fn interface_bytes_are_read_message_by_message() {
-        let message = |kind: u8, index: u16, received: u64, sent: u64| {
-            let mut bytes = vec![0u8; 160];
-            bytes[..2].copy_from_slice(&160u16.to_ne_bytes());
-            bytes[3] = kind;
-            bytes[12..14].copy_from_slice(&index.to_ne_bytes());
-            bytes[96..104].copy_from_slice(&received.to_ne_bytes());
-            bytes[104..112].copy_from_slice(&sent.to_ne_bytes());
-            bytes
-        };
-        // An address (RTM_NEWADDR) lies between two interfaces.
-        let mut list = message(0x12, 4, 7 << 32, 9);
-        list.extend(message(0x0c, 5, 1, 1));
-        list.extend(message(0x12, 11, 3, 4));
-        let found = interface_messages(&list);
-        assert_eq!(found, HashMap::from([(4, (7 << 32, 9)), (11, (3, 4))]));
-        // One cut short, and one that says it is nothing.
-        assert_eq!(interface_messages(&list[..400]).len(), 1);
-        assert!(interface_messages(&[0; 8]).is_empty());
-        // Every interface this Mac lists has them.
-        let here = interface_bytes();
-        assert!(!here.is_empty());
+    fn interface_bytes_are_whole_past_4_gib() {
+        // What comes with macOS may read them whole.
+        let netstat = std::process::Command::new("/usr/sbin/netstat")
+            .args(["-ibn"])
+            .output()
+            .unwrap();
+        let netstat = String::from_utf8(netstat.stdout).unwrap();
+        let mut compared = 0;
+        for line in netstat.lines() {
+            let columns: Vec<&str> = line.split_whitespace().collect();
+            let Some(index) = columns
+                .get(2)
+                .and_then(|network| network.strip_prefix("<Link#")?.strip_suffix('>'))
+            else {
+                continue;
+            };
+            // An interface without an address has a column less, so from the
+            // end: bytes received, packets and errors sent, bytes sent,
+            // collisions.
+            let from_end = |n: usize| columns[columns.len() - n].parse::<u64>().unwrap();
+            let Some((received, sent)) = interface_bytes(index.parse().unwrap()) else {
+                panic!("{line}");
+            };
+            for (here, there) in [(received, from_end(5)), (sent, from_end(2))] {
+                // Read a moment later.
+                assert!((there..there + (1 << 30)).contains(&here), "{here}: {line}");
+            }
+            compared += 1;
+        }
+        assert!(compared > 0, "{netstat}");
+        assert_eq!(interface_bytes(u16::MAX), None);
     }
 
     #[test]
