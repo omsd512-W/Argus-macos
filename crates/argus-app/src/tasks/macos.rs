@@ -60,6 +60,11 @@ pub(super) fn launch(command: &str) -> Result<(), TaskError> {
         names.insert(0, (command, ""));
     }
     for &(name, arguments) in &names {
+        // "mail" is the application, "mail -s …" the command: what follows
+        // is for the one that takes arguments.
+        if !arguments.is_empty() && is_command(file) {
+            return shell(command, home.as_deref());
+        }
         match application(name, arguments, home.as_deref()) {
             Err(error) if error.code == 2 => {}
             result => return result,
@@ -87,6 +92,40 @@ fn address(text: &str) -> bool {
                 .chars()
                 .all(|c| c.is_ascii_alphanumeric() || matches!(c, '+' | '-' | '.'))
     })
+}
+
+/// Whether the user's shell has a command of this name, spelled like it.
+/// Most volumes do not tell "Mail" from "mail", but a command is written in
+/// small letters and an application is not.
+fn is_command(name: &str) -> bool {
+    let plain = |c: char| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.' | '+');
+    if name.is_empty() || !name.chars().all(plain) {
+        return false;
+    }
+    let Ok(answer) = Command::new(user_shell())
+        .args(["-l", "-c", &format!("command -v {name}")])
+        .stdin(Stdio::null())
+        .output()
+    else {
+        return false;
+    };
+    // What the user's files print comes before it.
+    let said = String::from_utf8_lossy(&answer.stdout);
+    let Some(found) = said.lines().last().filter(|_| answer.status.success()) else {
+        return false;
+    };
+    match Path::new(found).parent().filter(|_| found.starts_with('/')) {
+        Some(folder) => std::fs::read_dir(folder)
+            .is_ok_and(|mut entries| entries.any(|e| e.is_ok_and(|e| e.file_name() == name))),
+        // Built into the shell.
+        None => found == name,
+    }
+}
+
+fn user_shell() -> std::ffi::OsString {
+    std::env::var_os("SHELL")
+        .filter(|shell| Path::new(shell).is_file())
+        .unwrap_or_else(|| "/bin/zsh".into())
 }
 
 /// `~` is the home folder, which a path that is not whole starts from too.
@@ -149,10 +188,7 @@ fn outcome(output: &Output) -> Result<(), TaskError> {
 
 /// Hands `command` to the user's shell, which goes on without Argus.
 fn shell(command: &str, home: Option<&Path>) -> Result<(), TaskError> {
-    let shell = std::env::var_os("SHELL")
-        .filter(|shell| Path::new(shell).is_file())
-        .unwrap_or_else(|| "/bin/zsh".into());
-    let mut running = Command::new(shell);
+    let mut running = Command::new(user_shell());
     running
         .args(["-l", "-c", command])
         .stdin(Stdio::null())
@@ -191,7 +227,7 @@ fn failed(stage: &'static str, error: &std::io::Error) -> TaskError {
 
 #[cfg(test)]
 mod tests {
-    use super::{address, full_path, launch};
+    use super::{address, full_path, is_command, launch};
     use crate::tasks::ErrorKind;
     use std::path::Path;
     use std::time::{Duration, Instant};
@@ -232,6 +268,25 @@ mod tests {
         }
         assert!(file.exists());
         std::fs::remove_file(&file).unwrap();
+    }
+
+    #[test]
+    fn a_command_is_told_from_the_application_of_its_name() {
+        // Both come with macOS, as an application too.
+        for name in ["mail", "shortcuts", "automator", "installer"] {
+            assert!(is_command(name), "{name}");
+        }
+        for name in [
+            "Mail",
+            "Shortcuts",
+            "Visual Studio Code",
+            "argus-no-such-thing",
+            "mail;true",
+            "$(true)",
+            "",
+        ] {
+            assert!(!is_command(name), "{name}");
+        }
     }
 
     #[test]
