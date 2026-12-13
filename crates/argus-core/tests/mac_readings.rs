@@ -3,7 +3,12 @@
 //! their memory as `top` and Activity Monitor define it, and their CPU time.
 #![cfg(target_os = "macos")]
 
-use std::{collections::HashMap, process::Command, time::Duration};
+use std::{
+    collections::HashMap,
+    process::Command,
+    sync::{PoisonError, RwLock, RwLockReadGuard, RwLockWriteGuard},
+    time::Duration,
+};
 
 use argus_core::{
     Collector, MetaStore, ProcessBirthMs,
@@ -61,8 +66,21 @@ fn footprints() -> HashMap<u32, f64> {
         .collect()
 }
 
+/// The tools the other tests run end before they are listed, yet count towards
+/// what the machine does: what compares the two runs by itself.
+static TOOLS: RwLock<()> = RwLock::new(());
+
+fn alone() -> RwLockWriteGuard<'static, ()> {
+    TOOLS.write().unwrap_or_else(PoisonError::into_inner)
+}
+
+fn beside_others() -> RwLockReadGuard<'static, ()> {
+    TOOLS.read().unwrap_or_else(PoisonError::into_inner)
+}
+
 #[test]
 fn processes_memory_and_cpu_time_agree_with_the_systems_tools() {
+    let _guard = beside_others();
     let mut collector = Collector::new(MetaStore::inactive());
     // `top` has reported by then, which tells other accounts' footprints.
     std::thread::sleep(Duration::from_secs(2));
@@ -143,6 +161,7 @@ fn processes_memory_and_cpu_time_agree_with_the_systems_tools() {
 
 #[test]
 fn the_processes_together_use_what_the_machine_does() {
+    let _guard = alone();
     let mut collector = Collector::new(MetaStore::inactive());
     std::thread::sleep(Duration::from_secs(2));
     let snapshot = collector.sample();
@@ -172,6 +191,7 @@ fn the_processes_together_use_what_the_machine_does() {
 
 #[test]
 fn the_chips_sensors_are_in_range_and_its_parts_add_up() {
+    let _guard = beside_others();
     let mut collector = Collector::new(MetaStore::inactive());
     // The sensors are read by a thread of their own, whose first interval
     // may begin later than that of the load.
@@ -220,6 +240,7 @@ fn the_chips_sensors_are_in_range_and_its_parts_add_up() {
 
 #[test]
 fn the_processes_gpu_shares_stay_within_the_adapters() {
+    let _guard = beside_others();
     let mut collector = Collector::new(MetaStore::inactive());
     std::thread::sleep(Duration::from_secs(2));
     let snapshot = collector.sample();
@@ -240,6 +261,7 @@ fn the_processes_gpu_shares_stay_within_the_adapters() {
 /// close right away, and adds up what the samples say of this process.
 #[test]
 fn a_processs_traffic_is_what_it_sent_and_received() {
+    let _guard = beside_others();
     const CONNECTIONS: usize = 16;
     const EACH: usize = 1_000_000;
     let interval = Duration::from_millis(1000);
@@ -288,6 +310,7 @@ fn a_processs_traffic_is_what_it_sent_and_received() {
 
 #[test]
 fn applications_come_with_their_icon_and_publisher() {
+    let _guard = beside_others();
     let meta = MetaStore::new();
     let mut collector = Collector::new(meta.clone());
     // Programs are read in the background, some hundreds of them.
@@ -307,6 +330,7 @@ fn applications_come_with_their_icon_and_publisher() {
 
 #[test]
 fn an_applications_helpers_name_the_application_they_work_for() {
+    let _guard = beside_others();
     let mut collector = Collector::new(MetaStore::new());
     let rows = collector.sample().processes.clone();
     let mains: HashMap<&str, &ProcessRow> = rows
@@ -333,6 +357,7 @@ fn an_applications_helpers_name_the_application_they_work_for() {
 /// processor draws at the same time.
 #[test]
 fn a_processs_watts_are_within_what_the_processor_draws() {
+    let _guard = beside_others();
     let mut collector = Collector::new(MetaStore::inactive());
     let stop = std::sync::atomic::AtomicBool::new(false);
     std::thread::scope(|scope| {
@@ -374,6 +399,7 @@ fn a_processs_watts_are_within_what_the_processor_draws() {
 
 #[test]
 fn the_drives_come_with_their_temperature() {
+    let _guard = beside_others();
     let mut collector = Collector::new(MetaStore::inactive());
     let started = std::time::Instant::now();
     let snapshot = collector.sample();
@@ -393,6 +419,7 @@ fn the_drives_come_with_their_temperature() {
 /// The account of every process, another one's included, as `ps` names it.
 #[test]
 fn every_process_has_the_account_ps_tells() {
+    let _guard = beside_others();
     let told = table("/bin/ps", &["-axo", "pid=,state=,user="]);
     let mut compared = 0;
     for (pid, fields) in &told {
@@ -418,6 +445,7 @@ fn every_process_has_the_account_ps_tells() {
 /// and said to be missing for the others.
 #[test]
 fn command_lines_are_those_ps_tells_and_only_of_this_account() {
+    let _guard = beside_others();
     let mut collector = Collector::new(MetaStore::inactive());
     let rows = collector.sample().processes;
     let told = table("/bin/ps", &["-axww", "-o", "pid=,args="]);
