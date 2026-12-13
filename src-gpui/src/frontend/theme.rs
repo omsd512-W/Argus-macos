@@ -143,6 +143,7 @@ mod mac_accent {
     /// Blue, which "Multicolour" is too.
     const BLUE: [u32; 2] = [0x007aff, 0x0a84ff];
     /// What blue has over white; a colour with less is hard to read.
+    #[cfg(any(target_os = "macos", test))]
     const READABLE: f32 = 3.5;
     /// By light and dark.
     static CURRENT: [AtomicU32; 2] = [AtomicU32::new(BLUE[0]), AtomicU32::new(BLUE[1])];
@@ -168,6 +169,7 @@ mod mac_accent {
 
     /// The colour for the light and the dark mode: darker or lighter than it
     /// was chosen where it would not stand out from the window.
+    #[cfg(any(target_os = "macos", test))]
     pub(super) fn readable([r, g, b]: [f32; 3]) -> [u32; 2] {
         let chosen = Rgba { r, g, b, a: 1. };
         let near = |blue: u32| {
