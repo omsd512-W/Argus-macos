@@ -123,11 +123,19 @@ const KEYS: [(&str, u16); 97] = [
     ("NumpadDivide", 0x4B),
 ];
 
+/// The keys whose events say that the Fn key is held whether it is or not: F1
+/// to F20, the arrows, and the keys above them.
+const FUNCTION_KEYS: [u16; 29] = [
+    0x7A, 0x78, 0x63, 0x76, 0x60, 0x61, 0x62, 0x64, 0x65, 0x6D, 0x67, 0x6F, 0x69, 0x6B, 0x71, 0x6A,
+    0x40, 0x4F, 0x50, 0x5A, 0x7B, 0x7C, 0x7D, 0x7E, 0x73, 0x77, 0x74, 0x79, 0x75,
+];
+
 /// Carbon's modifier bits.
 const COMMAND: u32 = 1 << 8;
 const SHIFTED: u32 = 1 << 9;
 const OPTION: u32 = 1 << 11;
 const CONTROL: u32 = 1 << 12;
+const FUNCTION: u32 = 1 << 17;
 
 /// `'keyb'`, and its events for a hotkey going down and coming up.
 const KEYBOARD: u32 = u32::from_be_bytes(*b"keyb");
@@ -136,7 +144,10 @@ const RELEASED: u32 = 6;
 /// Names this program's hotkeys among the process's.
 const SIGNATURE: u32 = u32::from_be_bytes(*b"Argu");
 const ALREADY_REGISTERED: c_int = -9878;
+/// For the next handler to look at.
+const NOT_HANDLED: c_int = -9874;
 
+#[derive(Default)]
 #[repr(C)]
 struct HotkeyId {
     signature: u32,
@@ -157,6 +168,15 @@ unsafe extern "C" {
 
     fn GetApplicationEventTarget() -> *mut c_void;
     fn GetEventKind(event: *mut c_void) -> u32;
+    fn GetEventParameter(
+        event: *mut c_void,
+        name: u32,
+        wanted: u32,
+        actual: *mut u32,
+        size: usize,
+        written: *mut usize,
+        value: *mut c_void,
+    ) -> c_int;
     fn InstallEventHandler(
         target: *mut c_void,
         handler: Handler,
@@ -301,7 +321,30 @@ pub(crate) fn on_press(pressed: impl Fn() + Send + Sync + 'static) {
     }
 }
 
+/// Whether the event is about a hotkey registered here, and not about one of
+/// a library or an input method in the same process.
+fn own(event: *mut c_void) -> bool {
+    const DIRECT_OBJECT: u32 = u32::from_be_bytes(*b"----");
+    const HOTKEY_ID: u32 = u32::from_be_bytes(*b"hkid");
+    let mut id = HotkeyId::default();
+    let status = unsafe {
+        GetEventParameter(
+            event,
+            DIRECT_OBJECT,
+            HOTKEY_ID,
+            std::ptr::null_mut(),
+            size_of::<HotkeyId>(),
+            std::ptr::null_mut(),
+            (&raw mut id).cast(),
+        )
+    };
+    status == 0 && id.signature == SIGNATURE
+}
+
 unsafe extern "C" fn handle(_call: *mut c_void, event: *mut c_void, _data: *mut c_void) -> c_int {
+    if !own(event) {
+        return NOT_HANDLED;
+    }
     let pressed = unsafe { GetEventKind(event) } == PRESSED;
     if !DOWN.swap(pressed, Ordering::Relaxed)
         && pressed
@@ -322,6 +365,16 @@ fn modifiers(a: &Accelerator) -> u32 {
     .into_iter()
     .filter(|(ours, _)| a.mods & ours != 0)
     .fold(0, |bits, (_, theirs)| bits | theirs)
+}
+
+/// Whether a combination of the system's own, as it is listed, is pressed with
+/// these keys. The list has the Fn key with every key that counts as a
+/// function key, such as an arrow, held or not; with any other it has to be
+/// held, which no hotkey here asks for.
+fn same_keys(listed: (i64, i64), key: u16, modifiers: u32) -> bool {
+    let function = FUNCTION_KEYS.contains(&key);
+    let held = listed.1 & !i64::from(if function { FUNCTION } else { 0 });
+    listed.0 == i64::from(key) && held == i64::from(modifiers)
 }
 
 /// Whether System Settings has the combination for something of the system's
@@ -349,8 +402,7 @@ fn system_shortcut(key: u16, modifiers: u32) -> bool {
         let found = (0..count).any(|index| {
             let entry: *mut AnyObject = msg_send![list, objectAtIndex: index];
             number(entry, &enabled) == 1
-                && number(entry, &code) == i64::from(key)
-                && number(entry, &held) == i64::from(modifiers)
+                && same_keys((number(entry, &code), number(entry, &held)), key, modifiers)
         });
         CFRelease(list.cast());
         found
@@ -421,6 +473,30 @@ mod tests {
         assert_eq!(bits("Ctrl+Alt+Escape"), CONTROL | OPTION);
         assert_eq!(bits("Shift+Cmd+KeyA"), SHIFTED | COMMAND);
         assert_eq!(bits("F13"), 0);
+    }
+
+    /// As macOS 27 lists them: Control and an arrow with the Fn key, and
+    /// Control and F the same only for the combination that needs it held.
+    #[test]
+    fn a_combination_of_the_systems_is_known_whatever_it_says_of_the_fn_key() {
+        let same = |listed, text: &str| {
+            let a = parse(text).unwrap();
+            same_keys(listed, key_code(&a.key().code).unwrap(), modifiers(&a))
+        };
+        assert!(same((0x7B, 0x21000), "Ctrl+ArrowLeft"));
+        assert!(same((0x7B, 0x1000), "Ctrl+ArrowLeft"));
+        assert!(!same((0x7B, 0x21800), "Ctrl+ArrowLeft"));
+        assert!(same((0x67, 0x20000), "F11"));
+        assert!(!same((0x03, 0x21000), "Ctrl+KeyF"));
+        assert!(same((0x31, 0x100), "Cmd+Space"));
+        for name in ["F1", "F20", "ArrowUp", "Home", "PageDown", "Delete"] {
+            assert!(FUNCTION_KEYS.contains(&key_code(name).unwrap()), "{name}");
+        }
+        assert!(
+            FUNCTION_KEYS
+                .iter()
+                .all(|key| KEYS.iter().any(|(_, code)| code == key))
+        );
     }
 
     #[test]
