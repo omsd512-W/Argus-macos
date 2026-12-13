@@ -118,11 +118,7 @@ impl Desktop {
                     .items_center()
                     .border_1()
                     .border_color(p.stroke)
-                    .rounded(px(if crate::frontend::theme::mac() {
-                        6.
-                    } else {
-                        4.
-                    }))
+                    .rounded(px(crate::frontend::theme::CONTROL_RADIUS))
                     .bg(p.control_face)
                     .on_key_down(cx.listener(move |this, event: &KeyDownEvent, window, cx| {
                         let up = match event.keystroke.key.as_str() {

@@ -871,7 +871,7 @@ impl Desktop {
         let focused = enabled && state.focus_handle(cx).is_focused(window);
         let empty = state.value().is_empty();
         let (height, pad) = match field {
-            Field::Boxed => (px(if mac { 28. } else { 32. }), px(10.)),
+            Field::Boxed => (px(theme::CONTROL_HEIGHT), px(10.)),
             Field::Bare => (px(if mac { 32. } else { 36. }), px(11.)),
         };
         let face = div()
@@ -883,7 +883,7 @@ impl Desktop {
             .when(field == Field::Boxed, |d| {
                 d.border_1()
                     .border_color(if mac && focused { p.accent } else { p.stroke })
-                    .rounded(px(if mac { 6. } else { 4. }))
+                    .rounded(px(theme::CONTROL_RADIUS))
                     .bg(p.control_face)
                     .when(!focused && !mac, |d| d.child(control_edge(&p)))
             })
@@ -975,7 +975,7 @@ impl Desktop {
         let height = if small {
             px(if mac { 22. } else { 24. })
         } else {
-            px(if mac { 28. } else { 32. })
+            px(theme::CONTROL_HEIGHT)
         };
         gpui_kit::base::Button::new(id.clone())
             .relative()
@@ -984,7 +984,7 @@ impl Desktop {
             .when(!icon_only, |b| b.px(if small { px(8.) } else { px(12.) }))
             .flex_shrink_0()
             .gap(px(6.))
-            .rounded(px(if mac { 6. } else { 4. }))
+            .rounded(px(theme::CONTROL_RADIUS))
             .border_1()
             .border_color(border)
             .bg(bg)
@@ -1473,7 +1473,7 @@ impl Desktop {
             .relative()
             .flex_shrink_0()
             .justify_start()
-            .rounded(px(if mac { 6. } else { 4. }))
+            .rounded(px(theme::CONTROL_RADIUS))
             .border_1()
             .hover(move |s| {
                 let s = s.bg(p.control_hover);
@@ -1501,7 +1501,7 @@ impl Desktop {
                         )
                 } else {
                     button
-                        .h(px(if mac { 28. } else { 32. }))
+                        .h(px(theme::CONTROL_HEIGHT))
                         .pl(px(11.))
                         .pr(px(10.))
                         .gap(px(10.))

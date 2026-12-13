@@ -92,6 +92,10 @@ fn remainder(under: Hsla, over: Hsla) -> Hsla {
 pub fn mac() -> bool {
     cfg!(target_os = "macos")
 }
+/// The height of a push button, a text field or a select, in logical pixels.
+pub const CONTROL_HEIGHT: f32 = if cfg!(target_os = "macos") { 28. } else { 32. };
+/// Their corners' radius, and that of what is drawn like them.
+pub const CONTROL_RADIUS: f32 = if cfg!(target_os = "macos") { 6. } else { 4. };
 /// The macOS values of the design tokens that differ from the Windows theme:
 /// the system accent, the control faces and the strokes of its buttons and
 /// fields. Mac-only; `None` everywhere else.

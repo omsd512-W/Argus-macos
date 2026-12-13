@@ -634,7 +634,7 @@ impl Desktop {
             .size_full()
             .flex()
             .items_center()
-            .rounded(px(if mac { 6. } else { 4. }))
+            .rounded(px(theme::CONTROL_RADIUS))
             .border_1()
             .border_color(border)
             .bg(background)
@@ -667,7 +667,7 @@ impl Desktop {
             .id(anchor.clone())
             .relative()
             .w_full()
-            .h(px(if mac { 28. } else { 32. }))
+            .h(px(theme::CONTROL_HEIGHT))
             .child(face)
             .when_some(edge, |d, width| {
                 d.child(widgets::accent_edge(p.accent, width))

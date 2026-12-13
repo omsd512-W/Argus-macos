@@ -445,7 +445,7 @@ impl Desktop {
                 .flex()
                 .flex_shrink_0()
                 .items_center()
-                .rounded(px(if theme::mac() { 6. } else { 4. }))
+                .rounded(px(theme::CONTROL_RADIUS))
                 .px(px(spacing))
                 .text_color(if chosen { p.ink } else { p.muted })
                 // The chosen page keeps its fill while hovered or pressed
@@ -809,7 +809,7 @@ impl Desktop {
         let id: SharedString = id.into();
         let p = self.nav.palette;
         let mac = theme::mac();
-        let size = px(if mac { 28. } else { 32. });
+        let size = px(theme::CONTROL_HEIGHT);
         let color = if pressed { p.accent } else { p.ink };
         Button::new(id.clone())
             .relative()
@@ -821,7 +821,7 @@ impl Desktop {
             .gap(px(6.))
             .when(text.is_empty(), |b| b.w(size))
             .when(!text.is_empty(), |b| b.px(px(12.)))
-            .rounded(px(if mac { 6. } else { 4. }))
+            .rounded(px(theme::CONTROL_RADIUS))
             .border_1()
             .border_color(p.stroke)
             .bg(p.control_face)
@@ -972,7 +972,7 @@ impl Desktop {
                     .size_full()
                     .flex()
                     .items_center()
-                    .rounded(px(if mac { 6. } else { 4. }))
+                    .rounded(px(theme::CONTROL_RADIUS))
                     .border_1()
                     .border_color(border)
                     .bg(background)
@@ -1029,7 +1029,7 @@ impl Desktop {
                 let search = div()
                     .id("toolbar-search")
                     .relative()
-                    .h(px(if mac { 28. } else { 32. }))
+                    .h(px(theme::CONTROL_HEIGHT))
                     .occlude()
                     .child(face)
                     .when_some(edge, |d, width| {
@@ -1045,7 +1045,7 @@ impl Desktop {
                     )
                     .absolute()
                     .left_at(centered.max(left).min(right - width))
-                    .top((height - px(if mac { 28. } else { 32. })) / 2.)
+                    .top((height - px(theme::CONTROL_HEIGHT)) / 2.)
                     .w(width);
                 toolbar = toolbar.child(search);
             }
