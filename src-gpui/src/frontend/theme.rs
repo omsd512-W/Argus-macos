@@ -104,9 +104,10 @@ fn platform_token(name: &str, dark: bool) -> Option<Hsla> {
         return None;
     }
     let color = match (name, dark) {
-        ("accent", false) => Hsla::from(rgb(0x007aff)),
-        ("accent", true) => Hsla::from(rgb(0x0a84ff)),
-        ("on-accent", _) => Hsla::from(rgb(0xffffff)),
+        ("accent" | "on-accent", _) => {
+            let (accent, on_accent) = mac_accent::current(dark);
+            if name == "accent" { accent } else { on_accent }
+        }
         ("danger", false) => Hsla::from(rgb(0xff3b30)),
         ("danger", true) => Hsla::from(rgb(0xff453a)),
         ("on-danger", _) => Hsla::from(rgb(0xffffff)),
@@ -131,6 +132,103 @@ fn platform_token(name: &str, dark: bool) -> Option<Hsla> {
         _ => return None,
     };
     Some(color)
+}
+/// The colour chosen in System Settings to highlight with, as the interface
+/// uses it: on its surfaces as well as under white text.
+mod mac_accent {
+    use std::sync::atomic::{AtomicU32, Ordering};
+
+    use gpui_kit::gpui::{Hsla, Rgba, rgb};
+
+    /// Blue, which "Multicolour" is too.
+    const BLUE: [u32; 2] = [0x007aff, 0x0a84ff];
+    /// What blue has over white; a colour with less is hard to read.
+    const READABLE: f32 = 3.5;
+    /// By light and dark.
+    static CURRENT: [AtomicU32; 2] = [AtomicU32::new(BLUE[0]), AtomicU32::new(BLUE[1])];
+
+    pub(super) fn current(dark: bool) -> (Hsla, Hsla) {
+        let accent = rgb(CURRENT[usize::from(dark)].load(Ordering::Relaxed));
+        // White as macOS has it, unless it cannot be told from the colour.
+        let white = contrast(accent, rgb(0xffffff)) >= 2.5;
+        let on_accent = rgb(if white { 0xffffff } else { 0x1d1d1f });
+        (accent.into(), on_accent.into())
+    }
+
+    /// Takes over the system's colour, asked anew whenever the theme is
+    /// applied.
+    pub(super) fn refresh() {
+        #[cfg(target_os = "macos")]
+        if let Some(chosen) = crate::macos_native::accent_color() {
+            let [light, dark] = readable(chosen.map(|part| part as f32));
+            CURRENT[0].store(light, Ordering::Relaxed);
+            CURRENT[1].store(dark, Ordering::Relaxed);
+        }
+    }
+
+    /// The colour for the light and the dark mode: darker or lighter than it
+    /// was chosen where it would not stand out from the window.
+    pub(super) fn readable([r, g, b]: [f32; 3]) -> [u32; 2] {
+        let chosen = Rgba { r, g, b, a: 1. };
+        let near = |blue: u32| {
+            let blue = rgb(blue);
+            [(r, blue.r), (g, blue.g), (b, blue.b)]
+                .iter()
+                .all(|(a, b)| (a - b).abs() < 0.05)
+        };
+        if BLUE.iter().any(|blue| near(*blue)) {
+            return BLUE;
+        }
+        [(rgb(0xffffff), -0.01), (rgb(0x202020), 0.01)].map(|(window, step)| {
+            let mut color = Hsla::from(chosen);
+            while contrast(color.into(), window) < READABLE && (0.02..=0.98).contains(&color.l) {
+                color.l += step;
+            }
+            let color = Rgba::from(color);
+            let part = |value: f32| (value.clamp(0., 1.) * 255.).round() as u32;
+            part(color.r) << 16 | part(color.g) << 8 | part(color.b)
+        })
+    }
+
+    /// As WCAG measures it, from 1 to 21.
+    pub(super) fn contrast(a: Rgba, b: Rgba) -> f32 {
+        let luminance = |color: Rgba| {
+            let part = |value: f32| {
+                if value <= 0.04045 {
+                    value / 12.92
+                } else {
+                    ((value + 0.055) / 1.055).powf(2.4)
+                }
+            };
+            0.2126 * part(color.r) + 0.7152 * part(color.g) + 0.0722 * part(color.b)
+        };
+        let (a, b) = (luminance(a), luminance(b));
+        (a.max(b) + 0.05) / (a.min(b) + 0.05)
+    }
+
+    #[cfg(test)]
+    mod tests {
+        use super::*;
+
+        #[test]
+        fn every_highlight_colour_of_macos_can_be_read_on_the_window() {
+            assert_eq!(readable([0., 0.478, 1.]), BLUE);
+            assert_eq!(readable([0.039, 0.518, 1.]), BLUE);
+            // Purple, pink, red, orange, yellow, green and graphite.
+            for color in [
+                0xa550a7, 0xf74f9e, 0xff5257, 0xf7821b, 0xffc600, 0x62ba46, 0x8c8c8c,
+            ] {
+                let chosen = rgb(color);
+                let [light, dark] = readable([chosen.r, chosen.g, chosen.b]);
+                assert!(contrast(rgb(light), rgb(0xffffff)) >= READABLE - 0.1);
+                assert!(contrast(rgb(dark), rgb(0x202020)) >= READABLE - 0.1);
+                // It is still the colour that was chosen.
+                let hue = |color: u32| Hsla::from(rgb(color)).h;
+                assert!((hue(light) - hue(color)).abs() < 0.02, "{color:06x}");
+                assert!((hue(dark) - hue(color)).abs() < 0.02, "{color:06x}");
+            }
+        }
+    }
 }
 /// A colour token of the active mode, falling back to the light value.
 pub fn token(name: &str, dark: bool) -> Hsla {
@@ -255,6 +353,7 @@ impl Palette {
 }
 pub fn apply(mode: ThemeMode, window: &mut Window, cx: &mut App) {
     Theme::change(mode, Some(window), cx);
+    mac_accent::refresh();
     let design = design();
     let colors = &design[if mode == ThemeMode::Dark {
         "dark"
@@ -550,7 +649,8 @@ fn theme_list(key: &str) -> Vec<&'static str> {
         return match key {
             "sans" | "display" | "tooltip" => vec![".SystemUIFont"],
             "mono" => vec!["Menlo", "SF Mono", "Monaco"],
-            "fallback" => vec![
+            // The system's own font has Hebrew and Arabic letters.
+            "fallback" | "hebrew" | "arabic" => vec![
                 "PingFang SC",
                 "Hiragino Sans",
                 "Apple SD Gothic Neo",

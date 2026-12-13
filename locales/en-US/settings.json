@@ -99,6 +99,7 @@
     "searchTitle": "Search",
     "search": "Search the current page, or go to process search when the page has no search box. The / key also works when not typing, and on the Processes page typing a letter or digit starts a search.",
     "runTask": "Start a program or open a file or folder from any page. Not while typing.",
+    "runTask@mac": "Start a program or open a file or folder from any page.",
     "pause": "Hold to pause updates on Processes or Performance; release to return to the previous state.",
     "end": "End the selected process or app group, with confirmation.",
     "taskManager": "Open Argus when Task Manager replacement is enabled.",

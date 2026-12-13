@@ -891,12 +891,13 @@ impl Desktop {
                     div()
                         // Exactly the room before the caption buttons; on
                         // macOS the native traffic lights sit at the start, so
-                        // the brand starts after them.
+                        // the brand starts after them. They are gone in full
+                        // screen.
                         .size_full()
                         .overflow_hidden()
                         .flex()
                         .items_center()
-                        .pl(px(if theme::mac() { 82. } else { 12. }))
+                        .pl(px(caption::leading_inset(window)))
                         .pr(px(4.))
                         .child(start)
                         .on_prepaint(track_title(2, self.nav.toolbar_regions.clone(), owner)),

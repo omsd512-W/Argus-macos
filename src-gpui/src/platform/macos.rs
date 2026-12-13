@@ -12,6 +12,7 @@ use crate::{
     native_runtime::{HWND, Host, HostEvent},
     sampler::Control,
 };
+use argus_view_logic::page::Page;
 use gpui_kit::base::input;
 use gpui_kit::gpui::{App, KeyBinding, Menu, MenuItem, OsAction, Subscription, Window};
 
@@ -37,13 +38,20 @@ mod menu {
             CloseWindow,
             MinimizeWindow,
             ZoomWindow,
+            RunTask,
+            TogglePause,
         ]
     );
+
+    /// A page by its place in the navigation, which is its number key too.
+    #[derive(Clone, PartialEq, gpui_kit::gpui::Action)]
+    #[action(namespace = argus, no_json)]
+    pub struct OpenPage(pub usize);
 }
 
 use menu::{
-    CloseWindow, HideApp, HideOthers, MinimizeWindow, QuitApp, ShowAbout, ShowAll, ShowSettings,
-    ZoomWindow,
+    CloseWindow, HideApp, HideOthers, MinimizeWindow, OpenPage, QuitApp, RunTask, ShowAbout,
+    ShowAll, ShowSettings, TogglePause, ZoomWindow,
 };
 
 /// Whether an appearance AppKit reports is one of its dark ones.
@@ -71,6 +79,11 @@ pub(crate) fn attach_window(host: &Host, options: &Options, window: &mut Window,
         crate::shell::sync_system_theme(&follower);
     });
     APPEARANCE.with(|slot| *slot.borrow_mut() = Some(subscription));
+    // The highlight colour changes without a new appearance.
+    let colors = host.clone();
+    crate::macos_native::on_system_colors(Box::new(move || {
+        crate::shell::apply_theme(&colors, colors.settings().get().theme);
+    }));
     // A close hides to the menu bar item or leaves Argus, never destroys the
     // window: the platform never closes it on its own.
     let closer = host.clone();
@@ -125,14 +138,33 @@ fn install_app_integration(host: &Host, cx: &mut App) {
         KeyBinding::new("cmd-m", MinimizeWindow, None),
         KeyBinding::new("cmd-h", HideApp, None),
         KeyBinding::new("cmd-alt-h", HideOthers, None),
+        KeyBinding::new("cmd-n", RunTask, None),
     ]);
+    const NUMBER_KEYS: [&str; Page::ALL.len()] = [
+        "cmd-1", "cmd-2", "cmd-3", "cmd-4", "cmd-5", "cmd-6", "cmd-7", "cmd-8", "cmd-9",
+    ];
+    cx.bind_keys(
+        (0..)
+            .zip(NUMBER_KEYS)
+            .map(|(index, keys)| KeyBinding::new(keys, OpenPage(index), None)),
+    );
+    let pages = host.clone();
+    cx.on_action(move |OpenPage(index): &OpenPage, _cx| {
+        if let Some(page) = Page::ALL.get(*index) {
+            pages.emit(HostEvent::ShowPage(*page));
+        }
+    });
+    let task = host.clone();
+    cx.on_action(move |_: &RunTask, _cx| task.emit(HostEvent::RunTask));
+    let pause = host.clone();
+    cx.on_action(move |_: &TogglePause, _cx| pause.emit(HostEvent::TogglePause));
     let about = host.clone();
     cx.on_action(move |_: &ShowAbout, _cx| {
-        about.emit(HostEvent::ShowPage(argus_view_logic::page::Page::About));
+        about.emit(HostEvent::ShowPage(Page::About));
     });
     let settings = host.clone();
     cx.on_action(move |_: &ShowSettings, _cx| {
-        settings.emit(HostEvent::ShowPage(argus_view_logic::page::Page::Settings));
+        settings.emit(HostEvent::ShowPage(Page::Settings));
     });
     cx.on_action(|_: &HideApp, cx| cx.hide());
     cx.on_action(|_: &HideOthers, cx| cx.hide_other_apps());
@@ -172,7 +204,15 @@ fn app_menus() -> Vec<Menu> {
         MenuItem::separator(),
         MenuItem::action(argus_core::tr!("menu.quit", app = title.as_str()), QuitApp),
     ]);
+    let file = Menu::new(argus_core::tr!("menu.file")).items([
+        MenuItem::action(argus_core::tr!("menu.runTask"), RunTask),
+        MenuItem::separator(),
+        MenuItem::action(argus_core::tr!("menu.close"), CloseWindow),
+    ]);
     let edit = Menu::new(argus_core::tr!("menu.edit")).items([
+        MenuItem::os_action(argus_core::tr!("menu.undo"), input::Undo, OsAction::Undo),
+        MenuItem::os_action(argus_core::tr!("menu.redo"), input::Redo, OsAction::Redo),
+        MenuItem::separator(),
         MenuItem::os_action(
             argus_core::tr!("common.edit.cut"),
             input::Cut,
@@ -194,16 +234,29 @@ fn app_menus() -> Vec<Menu> {
             OsAction::SelectAll,
         ),
     ]);
+    // Settings and About are in the application's own menu.
+    let pages = Page::ALL
+        .into_iter()
+        .enumerate()
+        .filter(|(_, page)| !matches!(page, Page::Settings | Page::About))
+        .map(|(index, page)| {
+            MenuItem::action(
+                argus_core::i18n::text(&format!("shell.page.{page}")),
+                OpenPage(index),
+            )
+        });
+    let view = Menu::new(argus_core::tr!("menu.view")).items(pages.chain([
+        MenuItem::separator(),
+        MenuItem::action(crate::shell::pause_label(), TogglePause),
+    ]));
     // By the literal name GPUI tells AppKit that this is its windows menu, to
     // list the open windows in. It is named in the user's language afterwards
     // (`name_windows_menu`).
     let window = Menu::new("Window").items([
         MenuItem::action(argus_core::tr!("menu.minimize"), MinimizeWindow),
         MenuItem::action(argus_core::tr!("menu.zoom"), ZoomWindow),
-        MenuItem::separator(),
-        MenuItem::action(argus_core::tr!("menu.close"), CloseWindow),
     ]);
-    vec![app, edit, window]
+    vec![app, file, edit, view, window]
 }
 
 /// Runs `f` with the active window, or the only one open.

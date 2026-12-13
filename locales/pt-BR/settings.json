@@ -99,6 +99,7 @@
     "searchTitle": "Pesquisar",
     "search": "Pesquisa na página atual, ou vai para a pesquisa de processos quando a página não tem caixa de pesquisa. A tecla / também funciona quando você não está digitando e, na página Processos, digitar uma letra ou um número inicia uma pesquisa.",
     "runTask": "Inicia um programa ou abre um arquivo ou pasta em qualquer página. Inativo durante a digitação.",
+    "runTask@mac": "Inicia um programa ou abre um arquivo ou pasta em qualquer página.",
     "pause": "Mantenha pressionado para pausar atualizações em Processos ou Desempenho; solte para voltar ao estado anterior.",
     "end": "Encerra o processo ou grupo de aplicativos selecionado, com confirmação.",
     "taskManager": "Abre o Argus quando “Substituir o Gerenciador de Tarefas” está ativado.",

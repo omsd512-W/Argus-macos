@@ -520,7 +520,21 @@ impl Desktop {
                 HostEvent::ShowPage(page) => {
                     changed = true;
                     self.show_main(window, cx);
-                    self.act(FrontendAction::Page(page), window, cx);
+                    // As with the shortcuts, a dialog is answered first.
+                    if self.overlay.modal.is_none() {
+                        self.act(FrontendAction::Page(page), window, cx);
+                    }
+                }
+                HostEvent::RunTask => {
+                    changed = true;
+                    self.show_main(window, cx);
+                    if self.overlay.modal.is_none() {
+                        self.act(FrontendAction::Dialog("task".into(), json!({})), window, cx);
+                    }
+                }
+                HostEvent::TogglePause => {
+                    changed = true;
+                    self.act(FrontendAction::Pause, window, cx);
                 }
                 HostEvent::TestControl(value) => self.test_control(&value, window, cx),
                 HostEvent::SettingsNotSaved { command, error } => {
@@ -1434,6 +1448,11 @@ impl Desktop {
             }
             FrontendAction::Pause => {
                 self.paused = !self.paused;
+                #[cfg(target_os = "macos")]
+                {
+                    crate::shell::note_paused(self.paused);
+                    crate::platform::rebuild_app_menu(cx);
+                }
                 self.charts
                     .clock
                     .borrow_mut()

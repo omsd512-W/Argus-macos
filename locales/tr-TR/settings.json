@@ -99,6 +99,7 @@
     "searchTitle": "Ara",
     "search": "Geçerli sayfada arayın; sayfada arama kutusu yoksa işlem aramasına gidin. / tuşu yazı yazmıyorken de çalışır; İşlemler sayfasında bir harf veya rakam yazmak aramayı başlatır.",
     "runTask": "Herhangi bir sayfadan bir program başlatın veya bir dosya ya da klasör açın. Yazı yazarken çalışmaz.",
+    "runTask@mac": "Herhangi bir sayfadan bir program başlatın veya bir dosya ya da klasör açın.",
     "pause": "İşlemler veya Performans'ta güncellemeleri duraklatmak için basılı tutun; önceki duruma dönmek için bırakın.",
     "end": "Seçili işlemi veya uygulama grubunu onayla sonlandırın.",
     "taskManager": "Görev Yöneticisi değiştirmesi etkinken Argus'u açın.",

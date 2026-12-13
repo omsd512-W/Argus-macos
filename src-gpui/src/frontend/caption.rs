@@ -25,6 +25,16 @@ pub(super) const KEEP_ON_TOP: &str = "alwaysOnTop";
 /// The keep-on-top button, and its test anchor.
 pub(super) const KEEP_ON_TOP_BUTTON: &str = "caption-on-top";
 
+/// The room before the title: macOS's traffic lights, which are not there in
+/// full screen, or a margin.
+pub(super) fn leading_inset(window: &Window) -> f32 {
+    if theme::mac() && !window.is_fullscreen() {
+        MAC_INSET
+    } else {
+        12.
+    }
+}
+
 pub(super) fn compact(window: &Window) -> bool {
     // macOS draws only the keep-on-top button here; its other caption buttons
     // are the native traffic lights.

@@ -182,6 +182,10 @@ pub enum HostEvent {
     ShowMain,
     /// A menu command asked for a page, such as Settings or About.
     ShowPage(argus_view_logic::page::Page),
+    /// A menu command: the dialog that starts a program.
+    RunTask,
+    /// A menu command: hold the readings, or go on with them.
+    TogglePause,
     /// A change `command` made in effect at once was not saved (saved off
     /// the interface thread, after the command answered).
     SettingsNotSaved {
@@ -222,6 +226,8 @@ impl HostEvent {
             Self::WindowPicked(_) => "argus-window-picked",
             Self::ShowMain => "argus-show-main",
             Self::ShowPage(_) => "argus-show-page",
+            Self::RunTask => "argus-run-task",
+            Self::TogglePause => "argus-toggle-pause",
             Self::SettingsNotSaved { .. } => "argus-settings-not-saved",
             Self::HistoryNotSaved(_) => "argus-history-not-saved",
             Self::HistorySavingChanged => "argus-history-saving-changed",

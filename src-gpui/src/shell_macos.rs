@@ -42,6 +42,8 @@ static APPLIED_DARK: AtomicU8 = AtomicU8::new(0);
 static TRAY_CPU: AtomicU8 = AtomicU8::new(0);
 static TRAY_MEMORY: AtomicU8 = AtomicU8::new(0);
 static TRAY_READY: AtomicBool = AtomicBool::new(false);
+/// Whether the interface holds its readings.
+static PAUSED: AtomicBool = AtomicBool::new(false);
 /// Set when the menu bar item exists, so the sampling thread hands text
 /// updates to the main thread through the host.
 static TRAY_HOST: OnceLock<Host> = OnceLock::new();
@@ -257,7 +259,7 @@ pub fn apply_language(app: &Host) {
 fn refresh_tray_text() {
     let cpu = TRAY_CPU.load(Ordering::Acquire);
     let memory = TRAY_MEMORY.load(Ordering::Acquire);
-    let title = argus_core::tr!("tray.title", cpu = cpu);
+    let title = tray_title(cpu);
     let mut tooltip = if TRAY_READY.load(Ordering::Acquire) {
         format!(
             "{}\n{}",
@@ -274,6 +276,66 @@ fn refresh_tray_text() {
     macos_native::update_status_item(&title, &tooltip);
 }
 
+/// The reading, as wide with one digit as with two.
+fn tray_title(cpu: u8) -> String {
+    argus_core::tr!("tray.title", cpu = format!("{cpu:\u{2007}>2}"))
+}
+
+/// Notes whether the interface holds its readings, for the menu to offer the
+/// other.
+pub(crate) fn note_paused(paused: bool) {
+    PAUSED.store(paused, Ordering::Release);
+}
+
+pub(crate) fn pause_label() -> String {
+    if PAUSED.load(Ordering::Acquire) {
+        argus_core::tr!("shell.resume")
+    } else {
+        argus_core::tr!("shell.pause")
+    }
+}
+
+/// What a secondary click on the menu bar item offers: what there is to do
+/// while the window is hidden.
+fn tray_menu() -> Vec<macos_native::StatusMenuItem> {
+    fn with(act: impl FnOnce(&Host)) {
+        if let Some(app) = TRAY_HOST.get() {
+            act(app);
+        }
+    }
+    let (visible, minimized) = macos_native::main_window_state();
+    let window = if visible && !minimized {
+        argus_core::tr!("menu.hide", app = app_title())
+    } else {
+        argus_core::tr!("tray.show")
+    };
+    vec![
+        Some((window, || {
+            with(|app| {
+                let (visible, minimized) = macos_native::main_window_state();
+                match app.get_window("main") {
+                    Some(window) if visible && !minimized => hide_main(&window),
+                    _ => show_main(app),
+                }
+            });
+        })),
+        Some((pause_label(), || {
+            with(|app| app.emit(HostEvent::TogglePause))
+        })),
+        Some((argus_core::tr!("menu.runTask"), || {
+            with(|app| app.emit(HostEvent::RunTask));
+        })),
+        None,
+        Some((argus_core::tr!("menu.settings"), || {
+            with(|app| app.emit(HostEvent::ShowPage(argus_view_logic::page::Page::Settings)));
+        })),
+        None,
+        Some((argus_core::tr!("menu.quit", app = app_title()), || {
+            with(|app| app.exit(0));
+        })),
+    ]
+}
+
 pub fn build_tray(app: &Host) -> anyhow::Result<()> {
     if app.exit_code().is_some() {
         return Ok(());
@@ -283,9 +345,8 @@ pub fn build_tray(app: &Host) -> anyhow::Result<()> {
         let app = app.clone();
         Box::new(move || toggle_main(&app))
     };
-    let cpu = TRAY_CPU.load(Ordering::Acquire);
-    let title = argus_core::tr!("tray.title", cpu = cpu);
-    macos_native::install_status_item(clicked, &title, &app_title())?;
+    let title = tray_title(TRAY_CPU.load(Ordering::Acquire));
+    macos_native::install_status_item(clicked, Box::new(tray_menu), &title, &app_title())?;
     refresh_tray_text();
     Ok(())
 }
