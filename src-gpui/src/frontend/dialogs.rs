@@ -1,4 +1,11 @@
 use super::*;
+
+/// What the licenses of the libraries in this build ask to be shown.
+#[cfg(target_os = "macos")]
+const NOTICES: &str = include_str!("../../../THIRD-PARTY-NOTICES-macOS.txt");
+#[cfg(not(target_os = "macos"))]
+const NOTICES: &str = include_str!("../../../THIRD-PARTY-NOTICES.txt");
+
 mod file_lock;
 mod frame;
 mod hide_tray;
@@ -358,11 +365,7 @@ impl Desktop {
                 include_str!("../../../LICENSE").into(),
                 None,
             ),
-            "notices" => (
-                label("settings.about.notices.dialog"),
-                include_str!("../../../THIRD-PARTY-NOTICES.txt").into(),
-                None,
-            ),
+            "notices" => (label("settings.about.notices.dialog"), NOTICES.into(), None),
             "shortcuts" => (label("settings.shortcuts.title"), String::new(), None),
             "fonts" => (
                 label(match args["role"].as_str() {
