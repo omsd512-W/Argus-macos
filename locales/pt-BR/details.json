@@ -108,6 +108,7 @@
   "gpuShared": "Memória GPU compartilhada",
   "powerTrend": "{level} · tendência: {trend}",
   "netNeedsAdmin": "Execute o Argus como administrador para visualizar",
+  "netNeedsAdmin@mac": "Ainda sem leitura",
   "threads": "Threads",
   "handles": "Identificadores",
   "noAccess": "A linha de comando e as informações de usuário não estão disponíveis com as permissões atuais. Tente executar o Argus como administrador.",
@@ -116,6 +117,7 @@
   "version": "Versão",
   "copy": {
     "action": "Copiar detalhes (Ctrl+Shift+C)",
+    "action@mac": "Copiar detalhes (⇧⌘C)",
     "heading": "[{name}]",
     "field": "{name}: {value}"
   },

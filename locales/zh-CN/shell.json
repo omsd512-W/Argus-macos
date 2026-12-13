@@ -17,6 +17,7 @@
     "about": "关于"
   },
   "pageTitle": "{page}（Ctrl+{key}）",
+  "pageTitle@mac": "{page}（⌘{key}）",
   "elevation": {
     "admin": "管理员",
     "adminHint": "Argus 正以管理员身份运行，可查看和结束绝大多数进程",
@@ -37,13 +38,16 @@
       },
       "tray": {
         "title": "缩短后台常驻时的刷新间隔？",
-        "body": "隐藏到托盘后，Argus 将每 {seconds} 秒采样一次全部进程与硬件数据。短于 5 秒的间隔会明显增加 CPU 占用与耗电，使用电池时更为明显。历史记录与规则在默认的 5 秒下即可正常运行。"
+        "title@mac": "缩短后台常驻时的刷新间隔？",
+        "body": "隐藏到托盘后，Argus 将每 {seconds} 秒采样一次全部进程与硬件数据。短于 5 秒的间隔会明显增加 CPU 占用与耗电，使用电池时更为明显。历史记录与规则在默认的 5 秒下即可正常运行。",
+        "body@mac": "隐藏到菜单栏后，Argus 将每 {seconds} 秒采样一次全部进程与硬件数据。短于 5 秒的间隔会明显增加 CPU 占用与耗电，使用电池时更为明显。历史记录与规则在默认的 5 秒下即可正常运行。"
       },
       "accept": "仍然改为 {seconds} 秒"
     },
     "notice": {
       "minimized": "最小化期间，刷新间隔由 {from} 秒放宽至 {to} 秒，以降低后台开销。",
       "tray": "后台常驻期间，刷新间隔由 {from} 秒放宽至 {to} 秒，以降低后台开销。",
+      "tray@mac": "后台常驻期间，刷新间隔由 {from} 秒放宽至 {to} 秒，以降低后台开销。",
       "adjust": "调整间隔",
       "quiet": "不再提醒"
     }
@@ -100,6 +104,7 @@
     "orderHeldHint": "指针位于进程列表上，行位置保持不变，读数照常刷新；移出列表后按当前排序重新排列。",
     "paused": "已暂停刷新",
     "holdHint": "在进程页和性能页按住 Ctrl 可临时暂停",
+    "holdHint@mac": "在进程页和性能页按住 ⌘ 可临时暂停",
     "interval": "每 {seconds} 秒刷新",
     "version": "v{version}",
     "versionHint": "Argus {version} · {build}\n单击查看本版本的更新内容，右键复制版本号"

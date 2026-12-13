@@ -371,6 +371,7 @@
     "held": {
       "title": "Lectura automática en pausa",
       "reason": "Argus se cerró de forma inesperada durante la última lectura o poco después. Si Windows sufrió un bloqueo, podría volver a ocurrir al reintentar. La lectura automática se reanuda si Argus funciona con normalidad durante 2 minutos tras la lectura.",
+      "reason@mac": "Argus se cerró de forma inesperada durante la última lectura o poco después. Si macOS sufrió un bloqueo, podría volver a ocurrir al reintentar. La lectura automática se reanuda si Argus funciona con normalidad durante 2 minutos tras la lectura.",
       "read": "Leer de todos modos"
     },
     "openFailed": "Este disco no se pudo abrir.",

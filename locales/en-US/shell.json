@@ -17,6 +17,7 @@
     "about": "About"
   },
   "pageTitle": "{page} (Ctrl+{key})",
+  "pageTitle@mac": "{page} (⌘{key})",
   "elevation": {
     "admin": "Administrator",
     "adminHint": "Argus is running as administrator and can view and end almost every process",
@@ -37,13 +38,16 @@
       },
       "tray": {
         "title": "Refresh more often in the tray?",
-        "body": "While hidden in the tray, Argus will sample every process and sensor every {seconds} s. Intervals under 5 seconds noticeably increase CPU use and power draw, especially on battery. History and rules work fine at the default 5 seconds."
+        "title@mac": "Refresh more often in the menu bar?",
+        "body": "While hidden in the tray, Argus will sample every process and sensor every {seconds} s. Intervals under 5 seconds noticeably increase CPU use and power draw, especially on battery. History and rules work fine at the default 5 seconds.",
+        "body@mac": "While hidden in the menu bar, Argus will sample every process and sensor every {seconds} s. Intervals under 5 seconds noticeably increase CPU use and power draw, especially on battery. History and rules work fine at the default 5 seconds."
       },
       "accept": "Use {seconds} s anyway"
     },
     "notice": {
       "minimized": "While the window was minimized, Argus refreshed every {to} s instead of every {from} s to save resources.",
       "tray": "While Argus was in the tray, it refreshed every {to} s instead of every {from} s to save resources.",
+      "tray@mac": "While Argus was in the menu bar, it refreshed every {to} s instead of every {from} s to save resources.",
       "adjust": "Adjust",
       "quiet": "Don't remind me"
     }
@@ -103,6 +107,7 @@
     "orderHeldHint": "The pointer is over the process list: rows keep their places while readings update, and re-sort once the pointer leaves the list.",
     "paused": "Updates paused",
     "holdHint": "Hold Ctrl on the Processes or Performance page to pause briefly",
+    "holdHint@mac": "Hold ⌘ on the Processes or Performance page to pause briefly",
     "interval": "Updates every {seconds} s",
     "version": "v{version}",
     "versionHint": "Argus {version} · {build}\nClick to see what’s new in this version; right-click to copy the version number"

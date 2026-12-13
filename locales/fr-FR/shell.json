@@ -17,6 +17,7 @@
     "about": "À propos"
   },
   "pageTitle": "{page} (Ctrl+{key})",
+  "pageTitle@mac": "{page} (⌘{key})",
   "elevation": {
     "admin": "Administrateur",
     "adminHint": "Argus s’exécute en tant qu’administrateur et peut afficher et terminer presque tous les processus",
@@ -37,13 +38,16 @@
       },
       "tray": {
         "title": "Actualiser plus souvent dans la zone de notification ?",
-        "body": "Lorsqu’il est masqué dans la zone de notification, Argus collecte les données de tous les processus et du matériel toutes les {seconds} s. Un intervalle inférieur à 5 secondes augmente nettement l’utilisation du CPU et la consommation d’énergie, surtout sur batterie. L’historique et les règles fonctionnent avec l’intervalle par défaut de 5 secondes."
+        "title@mac": "Actualiser plus souvent dans la barre des menus ?",
+        "body": "Lorsqu’il est masqué dans la zone de notification, Argus collecte les données de tous les processus et du matériel toutes les {seconds} s. Un intervalle inférieur à 5 secondes augmente nettement l’utilisation du CPU et la consommation d’énergie, surtout sur batterie. L’historique et les règles fonctionnent avec l’intervalle par défaut de 5 secondes.",
+        "body@mac": "Lorsqu’il est masqué dans la barre des menus, Argus collecte les données de tous les processus et du matériel toutes les {seconds} s. Un intervalle inférieur à 5 secondes augmente nettement l’utilisation du CPU et la consommation d’énergie, surtout sur batterie. L’historique et les règles fonctionnent avec l’intervalle par défaut de 5 secondes."
       },
       "accept": "Utiliser {seconds} s quand même"
     },
     "notice": {
       "minimized": "Lorsque la fenêtre est réduite, l’intervalle passe de {from} s à {to} s pour limiter la consommation en arrière-plan.",
       "tray": "Dans la zone de notification, l’intervalle passe de {from} s à {to} s pour limiter la consommation en arrière-plan.",
+      "tray@mac": "Dans la barre des menus, l’intervalle passe de {from} s à {to} s pour limiter la consommation en arrière-plan.",
       "adjust": "Ajuster",
       "quiet": "Ne plus rappeler"
     }
@@ -104,6 +108,7 @@
     "orderHeldHint": "Le pointeur est sur la liste des processus : les lignes restent en place et les valeurs continuent d’être actualisées. Elles sont triées de nouveau dès que le pointeur quitte la liste.",
     "paused": "Actualisation suspendue",
     "holdHint": "Maintenez Ctrl enfoncée sur les pages Processus et Performances pour suspendre brièvement",
+    "holdHint@mac": "Maintenez ⌘ enfoncée sur les pages Processus et Performances pour suspendre brièvement",
     "interval": "Actualisation toutes les {seconds} s",
     "version": "v{version}",
     "versionHint": "Argus {version} · {build}\nCliquez pour voir les nouveautés de cette version ; faites un clic droit pour copier le numéro de version"

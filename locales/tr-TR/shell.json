@@ -17,6 +17,7 @@
     "about": "Hakkında"
   },
   "pageTitle": "{page} (Ctrl+{key})",
+  "pageTitle@mac": "{page} (⌘{key})",
   "elevation": {
     "admin": "Yönetici",
     "adminHint": "Argus yönetici olarak çalışıyor; neredeyse tüm işlemleri görüntüleyip sonlandırabilir",
@@ -37,13 +38,16 @@
       },
       "tray": {
         "title": "Sistem tepsisindeyken daha sık yenilensin mi?",
-        "body": "Sistem tepsisinde gizliyken Argus, tüm işlemlerden ve sensörlerden her {seconds} saniyede bir örnek alacak. 5 saniyenin altındaki aralıklar, özellikle pille çalışırken CPU kullanımını ve güç tüketimini belirgin şekilde artırır. Geçmiş ve kurallar varsayılan 5 saniyede sorunsuz çalışır."
+        "title@mac": "Menü çubuğundayken daha sık yenilensin mi?",
+        "body": "Sistem tepsisinde gizliyken Argus, tüm işlemlerden ve sensörlerden her {seconds} saniyede bir örnek alacak. 5 saniyenin altındaki aralıklar, özellikle pille çalışırken CPU kullanımını ve güç tüketimini belirgin şekilde artırır. Geçmiş ve kurallar varsayılan 5 saniyede sorunsuz çalışır.",
+        "body@mac": "Menü çubuğunda gizliyken Argus, tüm işlemlerden ve sensörlerden her {seconds} saniyede bir örnek alacak. 5 saniyenin altındaki aralıklar, özellikle pille çalışırken CPU kullanımını ve güç tüketimini belirgin şekilde artırır. Geçmiş ve kurallar varsayılan 5 saniyede sorunsuz çalışır."
       },
       "accept": "Yine de {seconds} sn kullan"
     },
     "notice": {
       "minimized": "Pencere simge durumundayken Argus, kaynak tasarrufu için her {from} sn yerine her {to} sn'de bir yenilendi.",
       "tray": "Argus sistem tepsisindeyken, kaynak tasarrufu için her {from} sn yerine her {to} sn'de bir yenilendi.",
+      "tray@mac": "Argus menü çubuğundayken, kaynak tasarrufu için her {from} sn yerine her {to} sn'de bir yenilendi.",
       "adjust": "Ayarla",
       "quiet": "Bana hatırlatma"
     }
@@ -103,6 +107,7 @@
     "orderHeldHint": "İşaretçi işlem listesinin üzerinde: değerler güncellenirken satırlar yerinde kalır ve işaretçi listeden ayrılınca yeniden sıralanır.",
     "paused": "Güncellemeler duraklatıldı",
     "holdHint": "Kısa süreliğine duraklatmak için İşlemler veya Performans sayfasında Ctrl tuşunu basılı tutun",
+    "holdHint@mac": "Kısa süreliğine duraklatmak için İşlemler veya Performans sayfasında ⌘ tuşunu basılı tutun",
     "interval": "Her {seconds} sn'de güncellenir",
     "version": "v{version}",
     "versionHint": "Argus {version} · {build}\nBu sürümdeki yenilikleri görmek için tıklayın; sürüm numarasını kopyalamak için sağ tıklayın"

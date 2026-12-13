@@ -140,7 +140,8 @@
     },
     "sessionId": {
       "label": "מזהה הפעלה",
-      "title": "הפעלת Windows שמכילה את התהליך."
+      "title": "הפעלת Windows שמכילה את התהליך.",
+      "title@mac": "מספר ההפעלה של החשבון שאליו שייך התהליך; 0 לתהליכי מערכת."
     },
     "createTime": {
       "label": "שעת התחלה",
@@ -383,6 +384,7 @@
     "disconnected": "מנותק",
     "manage": "נהל חשבונות משתמשים",
     "manageFailed": "לא ניתן היה לפתוח את \"חשבונות משתמשים\" בלוח הבקרה.",
+    "manageFailed@mac": "לא ניתן היה לפתוח את \"משתמשים וקבוצות\" בהגדרות המערכת.",
     "signOut": {
       "action": "צא",
       "title": "להוציא את {name} מהמערכת?",
@@ -502,7 +504,9 @@
     "virtualAliases": "זיכרון וירטואלי בתים וירטואליים שמירת כתובות virtual memory virtual bytes address reservation"
   },
   "basePriorityBetween": "עדיפות בסיס שנקבעה על ידי Windows, בין {below} ל-{above}.",
+  "basePriorityBetween@mac": "עדיפות בסיס שנקבעה על ידי macOS, בין {below} ל-{above}.",
   "basePriorityCustom": "עדיפות בסיס שנקבעה על ידי Windows עבור תהליך זה.",
+  "basePriorityCustom@mac": "עדיפות בסיס שנקבעה על ידי macOS עבור תהליך זה.",
   "leak": {
     "kind": {
       "handles": "דליפת ידיות",

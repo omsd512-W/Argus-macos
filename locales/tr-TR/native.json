@@ -61,6 +61,7 @@
   },
   "host": {
     "desktopShellTerminate": "Masaüstü Gezgini doğrudan sonlandırılamaz. Bunun yerine Yeniden başlat'ı kullanın.",
+    "desktopShellTerminate@mac": "Finder doğrudan sonlandırılamaz. Bunun yerine Yeniden başlat seçeneğini kullanın.",
     "serviceReply": "Ayrıcalıklı hizmet tanınmayan bir sonuç döndürdü; hizmeti güncelleyin.",
     "fileMissing": "Dosya mevcut değil.",
     "noLogFolder": "Günlük klasörü bulunamadı.",

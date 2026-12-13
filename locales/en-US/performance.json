@@ -364,6 +364,7 @@
     "held": {
       "title": "Automatic reading paused",
       "reason": "Argus closed unexpectedly during or shortly after the last read. If Windows crashed, trying again could trigger another crash. Automatic reads resume after Argus runs normally for 2 minutes following the read.",
+      "reason@mac": "Argus closed unexpectedly during or shortly after the last read. If macOS crashed, trying again could trigger another crash. Automatic reads resume after Argus runs normally for 2 minutes following the read.",
       "read": "Read anyway"
     },
     "performanceUnavailable": "Disk performance counters are temporarily unavailable.",

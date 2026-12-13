@@ -41,9 +41,8 @@ pub(super) fn setting(id: &str) -> bool {
     match id {
         "windowMotion" => FEATURES.window_motion,
         "hardwareAcceleration" | "graphicsAdapter" => FEATURES.graphics_choice,
-        "updateCheck" | "updateNotify" | "updateChannel" | "updateRoute" | "updateProxy" => {
-            FEATURES.updates
-        }
+        "updateCheck" | "updateNotify" | "updateChannel" | "updateRoute" | "updateProxy"
+        | "customProxy" => FEATURES.updates,
         "trayVisible" | "trayIcon" | "trayCard" | "trayMenu" => FEATURES.tray_styles,
         _ => true,
     }

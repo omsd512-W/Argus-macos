@@ -96,6 +96,7 @@
   "gpuShared": "공유 GPU 메모리",
   "powerTrend": "{level} · 추세: {trend}",
   "netNeedsAdmin": "Argus를 관리자 권한으로 실행하면 볼 수 있습니다",
+  "netNeedsAdmin@mac": "아직 측정값 없음",
   "threads": "스레드",
   "handles": "핸들",
   "noAccess": "현재 권한으로는 명령줄과 사용자 정보를 읽을 수 없습니다. Argus를 관리자 권한으로 실행해 보세요.",
@@ -104,6 +105,7 @@
   "version": "버전",
   "copy": {
     "action": "세부 정보 복사 (Ctrl+Shift+C)",
+    "action@mac": "세부 정보 복사 (⇧⌘C)",
     "heading": "[{name}]",
     "field": "{name}: {value}"
   },

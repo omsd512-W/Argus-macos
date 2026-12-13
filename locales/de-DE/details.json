@@ -105,6 +105,7 @@
   "gpuShared": "Gemeinsamer GPU-Speicher",
   "powerTrend": "{level} · Trend: {trend}",
   "netNeedsAdmin": "Führen Sie Argus als Administrator aus, um es anzuzeigen",
+  "netNeedsAdmin@mac": "Noch kein Messwert",
   "threads": "Threads",
   "handles": "Handles",
   "noAccess": "Die aktuellen Rechte reichen zum Lesen von Befehlszeile und Benutzerinformationen nicht aus. Argus als Administrator starten und erneut versuchen.",
@@ -113,6 +114,7 @@
   "version": "Version",
   "copy": {
     "action": "Details kopieren (Ctrl+Shift+C)",
+    "action@mac": "Details kopieren (⇧⌘C)",
     "heading": "[{name}]",
     "field": "{name}: {value}"
   },

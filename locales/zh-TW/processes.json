@@ -114,7 +114,8 @@
     },
     "sessionId": {
       "label": "工作階段識別碼",
-      "title": "處理程序所屬的 Windows 工作階段編號。"
+      "title": "處理程序所屬的 Windows 工作階段編號。",
+      "title@mac": "處理程序所屬帳戶的工作階段編號，系統處理程序為 0。"
     },
     "createTime": {
       "label": "啟動時間",
@@ -353,6 +354,7 @@
     "disconnected": "已中斷連線",
     "manage": "管理使用者帳戶",
     "manageFailed": "無法開啟控制台的使用者帳戶頁面。",
+    "manageFailed@mac": "無法開啟系統設定的「使用者與群組」頁面。",
     "signOut": {
       "action": "登出",
       "title": "登出 {name}？",
@@ -486,7 +488,9 @@
     "clear": "顯示全部並清除篩選"
   },
   "basePriorityBetween": "Windows 設定的基本優先順序，介於{below}與{above}之間。",
+  "basePriorityBetween@mac": "macOS 設定的基本優先順序，介於{below}與{above}之間。",
   "basePriorityCustom": "Windows 為此處理程序設定的基本優先順序。",
+  "basePriorityCustom@mac": "macOS 為此處理程序設定的基本優先順序。",
   "leak": {
     "kind": {
       "handles": "控制代碼洩漏",

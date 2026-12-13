@@ -108,6 +108,7 @@
   "gpuShared": "זיכרון GPU משותף",
   "powerTrend": "{level} · מגמה: {trend}",
   "netNeedsAdmin": "יש להפעיל את Argus כמנהל מערכת כדי להציג",
+  "netNeedsAdmin@mac": "אין מדידה עדיין",
   "threads": "הליכי משנה",
   "handles": "ידיות",
   "noAccess": "שורת הפקודה ופרטי המשתמש אינם זמינים בהרשאות הנוכחיות. ניתן לנסות להפעיל את Argus כמנהל מערכת.",
@@ -116,6 +117,7 @@
   "version": "גרסה",
   "copy": {
     "action": "העתק פרטים (Ctrl+Shift+C)",
+    "action@mac": "העתק פרטים (⇧⌘C)",
     "heading": "[{name}]",
     "field": "{name}: {value}"
   },

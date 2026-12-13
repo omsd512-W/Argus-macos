@@ -136,7 +136,8 @@
     },
     "sessionId": {
       "label": "セッション ID",
-      "title": "プロセスを含む Windows セッション。"
+      "title": "プロセスを含む Windows セッション。",
+      "title@mac": "プロセスが属するアカウントのセッション番号です。システム プロセスは 0 です。"
     },
     "createTime": {
       "label": "開始時刻",
@@ -377,6 +378,7 @@
     "disconnected": "切断済み",
     "manage": "ユーザー アカウントの管理",
     "manageFailed": "コントロール パネルのユーザー アカウントを開けませんでした。",
+    "manageFailed@mac": "システム設定の「ユーザとグループ」を開けませんでした。",
     "signOut": {
       "action": "サインアウト",
       "title": "{name} をサインアウトしますか？",
@@ -494,7 +496,9 @@
     "virtualAliases": "仮想メモリ 仮想バイト アドレス予約"
   },
   "basePriorityBetween": "Windows が設定した基本優先度です。{below} と {above} の間にあります。",
+  "basePriorityBetween@mac": "macOS が設定した基本優先度です。{below} と {above} の間にあります。",
   "basePriorityCustom": "Windows がこのプロセスに設定した基本優先度です。",
+  "basePriorityCustom@mac": "macOS がこのプロセスに設定した基本優先度です。",
   "leak": {
     "kind": {
       "handles": "ハンドル リーク",

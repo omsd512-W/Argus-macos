@@ -40,6 +40,7 @@
     "temperature": "溫度"
   },
   "languageSystem": "跟隨系統",
+  "languageSystem@mac": "跟隨系統",
   "followSystem": "跟隨系統",
   "systemFont": "系統字體",
   "keys": {

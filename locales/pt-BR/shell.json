@@ -17,6 +17,7 @@
     "about": "Sobre"
   },
   "pageTitle": "{page} (Ctrl+{key})",
+  "pageTitle@mac": "{page} (⌘{key})",
   "elevation": {
     "admin": "Administrador",
     "adminHint": "O Argus está sendo executado como administrador e pode visualizar e finalizar quase todos os processos",
@@ -37,13 +38,16 @@
       },
       "tray": {
         "title": "Atualizar com mais frequência na bandeja do sistema?",
-        "body": "Enquanto estiver oculto na bandeja do sistema, o Argus coletará dados de todos os processos e sensores a cada {seconds} s. Intervalos menores que 5 segundos aumentam sensivelmente o uso de CPU e o consumo de energia, especialmente na bateria. O histórico e as regras funcionam bem no padrão de 5 segundos."
+        "title@mac": "Atualizar com mais frequência na barra de menus?",
+        "body": "Enquanto estiver oculto na bandeja do sistema, o Argus coletará dados de todos os processos e sensores a cada {seconds} s. Intervalos menores que 5 segundos aumentam sensivelmente o uso de CPU e o consumo de energia, especialmente na bateria. O histórico e as regras funcionam bem no padrão de 5 segundos.",
+        "body@mac": "Enquanto estiver oculto na barra de menus, o Argus coletará dados de todos os processos e sensores a cada {seconds} s. Intervalos menores que 5 segundos aumentam sensivelmente o uso de CPU e o consumo de energia, especialmente na bateria. O histórico e as regras funcionam bem no padrão de 5 segundos."
       },
       "accept": "Usar {seconds} s mesmo assim"
     },
     "notice": {
       "minimized": "Enquanto a janela esteve minimizada, o Argus atualizou a cada {to} s em vez de a cada {from} s para economizar recursos.",
       "tray": "Enquanto o Argus esteve na bandeja do sistema, ele atualizou a cada {to} s em vez de a cada {from} s para economizar recursos.",
+      "tray@mac": "Enquanto o Argus esteve na barra de menus, ele atualizou a cada {to} s em vez de a cada {from} s para economizar recursos.",
       "adjust": "Ajustar",
       "quiet": "Não lembrar novamente"
     }
@@ -104,6 +108,7 @@
     "orderHeldHint": "O ponteiro está sobre a lista de processos: as linhas mantêm sua posição enquanto os valores são atualizados, e serão reordenadas quando o ponteiro sair da lista.",
     "paused": "Atualizações pausadas",
     "holdHint": "Segure Ctrl na página Processos ou Desempenho para pausar brevemente",
+    "holdHint@mac": "Segure ⌘ na página Processos ou Desempenho para pausar brevemente",
     "interval": "Atualiza a cada {seconds} s",
     "version": "v{version}",
     "versionHint": "Argus {version} · {build}\nClique para ver as novidades desta versão; clique com o botão direito para copiar o número da versão"

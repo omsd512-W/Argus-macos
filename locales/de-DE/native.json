@@ -61,6 +61,7 @@
   },
   "host": {
     "desktopShellTerminate": "Der Desktop-Explorer kann nicht direkt beendet werden. Verwenden Sie „Neu starten“.",
+    "desktopShellTerminate@mac": "Der Finder kann nicht direkt beendet werden. Verwenden Sie „Neu starten“.",
     "serviceReply": "Der privilegierte Dienst hat ein unbekanntes Ergebnis zurückgegeben. Aktualisieren Sie den Dienst.",
     "fileMissing": "Die Datei existiert nicht.",
     "noLogFolder": "Der Protokollordner wurde nicht gefunden.",

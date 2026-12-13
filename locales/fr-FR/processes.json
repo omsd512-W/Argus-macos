@@ -140,7 +140,8 @@
     },
     "sessionId": {
       "label": "ID de session",
-      "title": "Session Windows qui contient le processus."
+      "title": "Session Windows qui contient le processus.",
+      "title@mac": "Numéro de session du compte auquel appartient le processus ; 0 pour les processus système."
     },
     "createTime": {
       "label": "Heure de démarrage",
@@ -383,6 +384,7 @@
     "disconnected": "Déconnecté",
     "manage": "Gérer les comptes d’utilisateurs",
     "manageFailed": "Impossible d’ouvrir Comptes d’utilisateurs dans le Panneau de configuration.",
+    "manageFailed@mac": "Impossible d’ouvrir Utilisateurs et groupes dans Réglages Système.",
     "signOut": {
       "action": "Fermer la session",
       "title": "Fermer la session de {name} ?",
@@ -502,7 +504,9 @@
     "virtualAliases": "mémoire virtuelle octets virtuels réservation d’adresses"
   },
   "basePriorityBetween": "Priorité de base définie par Windows, entre {below} et {above}.",
+  "basePriorityBetween@mac": "Priorité de base définie par macOS, entre {below} et {above}.",
   "basePriorityCustom": "Priorité de base définie par Windows pour ce processus.",
+  "basePriorityCustom@mac": "Priorité de base définie par macOS pour ce processus.",
   "leak": {
     "kind": {
       "handles": "Fuite de handles",

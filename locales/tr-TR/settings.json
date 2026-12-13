@@ -2,6 +2,7 @@
   "sections": {
     "language": "Dil ve görünüm",
     "startup": "Başlangıç ve sistem tepsisi",
+    "startup@mac": "Başlangıç ve menü çubuğu",
     "hotkey": "Klavye kısayolları",
     "privilege": "İzinler",
     "motion": "Animasyonlar",
@@ -46,6 +47,7 @@
   "theme": {
     "title": "Tema",
     "system": "Windows ile aynı",
+    "system@mac": "macOS ile aynı",
     "light": "Açık",
     "dark": "Koyu",
     "notSaved": "Tema değiştirildi ancak kaydedilemedi; Argus bir sonraki başlangıçta önceki temaya dönebilir. {error}"
@@ -331,6 +333,7 @@
     },
     "tray": {
       "title": "Sistem tepsisindeyken yenileme hızı",
+      "title@mac": "Menü çubuğundayken yenileme hızı",
       "desc": "Uzun aralıklar arka planda daha az maliyetlidir; ancak kuralların yeni başlatılan programlara uygulanması bir aralık kadar sürebilir ve 5 saniyenin üzerinde geçmiş daha seyrek kaydedilir. Masaüstü veya görev çubuğu izleyicisi gösterilirken örnekleme yenileme hızını izler.",
       "desc@mac": "Uzun aralıklar arka planda daha az maliyetlidir; ancak kuralların yeni başlatılan programlara uygulanması bir aralık kadar sürebilir ve 5 saniyenin üzerinde geçmiş daha seyrek kaydedilir. Masaüstü izleyicisi gösterilirken örnekleme yenileme hızını izler."
     },
@@ -682,6 +685,7 @@
       "display": "Geçerli ekran çözünürlüğü",
       "window": "Pencere istemci alanı",
       "systemScale": "Windows ölçeklendirmesi",
+      "systemScale@mac": "macOS ölçeklendirmesi",
       "fontSize": "Yazı tipi boyutu",
       "language": "Arayüz dili",
       "refresh": "Ön plan yenileme aralığı",
@@ -801,7 +805,7 @@
     "title": "Yapılandırma dosyası",
     "desc": "Başka bir bilgisayarda veya yeniden kurulum sonrasında içe aktarmak üzere ayarları ve arayüz tercihlerini bir dosyaya dışa aktarır. İçe aktarma sonrasında Argus yeniden başlatılır.",
     "excluded": "Kaydedilen geçmiş, oturum açıldığında başlatma, yönetici olarak çalıştırma, çekirdek sensörleri, yapay zekâ erişimi, geçmiş klasörü, donanım hızlandırma ve ekran kartı seçimi ile pencere ve masaüstü izleyicisinin ekrandaki konumları dahil edilmez.",
-    "excluded@mac": "Kaydedilen geçmiş, oturum açıldığında başlatma, geçmiş klasörü ve pencerenin ekrandaki konumu dahil edilmez.",
+    "excluded@mac": "Kaydedilen geçmiş, oturum açıldığında başlatma, yapay zekâ erişimi, geçmiş klasörü ile pencere ve masaüstü izleyicisinin ekrandaki konumları dahil edilmez.",
     "export": "Dışa aktar…",
     "import": "İçe aktar…",
     "filter": "Argus yapılandırması",

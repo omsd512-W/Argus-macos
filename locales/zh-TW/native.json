@@ -58,6 +58,7 @@
   },
   "host": {
     "desktopShellTerminate": "無法直接結束桌面檔案總管，請使用「重新啟動」。",
+    "desktopShellTerminate@mac": "無法直接結束 Finder，請使用「重新啟動」。",
     "serviceReply": "特殊權限服務傳回了無法識別的結果，請更新服務。",
     "fileMissing": "檔案不存在。",
     "noLogFolder": "找不到記錄檔資料夾。",

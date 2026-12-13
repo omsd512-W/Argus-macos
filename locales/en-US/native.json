@@ -61,6 +61,7 @@
   },
   "host": {
     "desktopShellTerminate": "Desktop Explorer cannot be ended directly. Use Restart instead.",
+    "desktopShellTerminate@mac": "The Finder cannot be ended directly. Use Restart instead.",
     "serviceReply": "The privileged service returned an unrecognized result; update the service.",
     "fileMissing": "The file doesn't exist.",
     "noLogFolder": "Couldn't find the log folder.",

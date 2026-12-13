@@ -102,6 +102,7 @@
   "gpuShared": "共有 GPU メモリ",
   "powerTrend": "{level} · 傾向：{trend}",
   "netNeedsAdmin": "Argus を管理者として実行して表示します",
+  "netNeedsAdmin@mac": "まだ測定値がありません",
   "threads": "スレッド",
   "handles": "ハンドル",
   "noAccess": "現在の権限ではコマンドラインとユーザー情報を読み取れません。Argus を管理者として実行して再試行できます。",
@@ -110,6 +111,7 @@
   "version": "バージョン",
   "copy": {
     "action": "詳細をコピー（Ctrl+Shift+C）",
+    "action@mac": "詳細をコピー（⇧⌘C）",
     "heading": "【{name}】",
     "field": "{name}：{value}"
   },

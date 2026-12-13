@@ -364,6 +364,7 @@
     "held": {
       "title": "Otomatik okuma duraklatıldı",
       "reason": "Argus son okuma sırasında veya hemen sonrasında beklenmedik şekilde kapandı. Windows çöktüyse yeniden denemek başka bir çökmeyi tetikleyebilir. Otomatik okumalar, okumanın ardından Argus 2 dakika normal çalıştıktan sonra sürer.",
+      "reason@mac": "Argus son okuma sırasında veya hemen sonrasında beklenmedik şekilde kapandı. macOS çöktüyse yeniden denemek başka bir çökmeyi tetikleyebilir. Otomatik okumalar, okumanın ardından Argus 2 dakika normal çalıştıktan sonra sürer.",
       "read": "Yine de oku"
     },
     "performanceUnavailable": "Disk performans sayaçları geçici olarak kullanılamıyor.",

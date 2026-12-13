@@ -40,6 +40,7 @@
     "temperature": "درجة الحرارة"
   },
   "languageSystem": "مثل لغة Windows",
+  "languageSystem@mac": "مثل لغة macOS",
   "keys": {
     "space": "مسافة"
   },

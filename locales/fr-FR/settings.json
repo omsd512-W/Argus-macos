@@ -2,6 +2,7 @@
   "sections": {
     "language": "Langue et apparence",
     "startup": "Démarrage et zone de notification",
+    "startup@mac": "Démarrage et barre des menus",
     "hotkey": "Raccourcis clavier",
     "privilege": "Autorisations",
     "motion": "Animations",
@@ -46,6 +47,7 @@
   "theme": {
     "title": "Thème",
     "system": "Comme Windows",
+    "system@mac": "Comme macOS",
     "light": "Clair",
     "dark": "Sombre",
     "notSaved": "Le thème a été changé, mais le paramètre n’a pas pu être enregistré ; Argus reviendra peut-être au thème précédent au prochain démarrage. {error}"
@@ -331,6 +333,7 @@
     },
     "tray": {
       "title": "Actualisation dans la zone de notification",
+      "title@mac": "Actualisation dans la barre des menus",
       "desc": "Un intervalle plus long réduit la consommation en arrière-plan, mais peut retarder l’application des règles aux nouveaux programmes d’un intervalle au maximum. Au-delà de 5 secondes, l’historique est aussi enregistré moins souvent. Tant que le moniteur de bureau ou de barre des tâches est affiché, l’échantillonnage suit la fréquence d’actualisation.",
       "desc@mac": "Un intervalle plus long réduit la consommation en arrière-plan, mais peut retarder l’application des règles aux nouveaux programmes d’un intervalle au maximum. Au-delà de 5 secondes, l’historique est aussi enregistré moins souvent. Tant que le moniteur de bureau est affiché, l’échantillonnage suit la fréquence d’actualisation."
     },
@@ -691,6 +694,7 @@
       "display": "Résolution de l’écran actuel",
       "window": "Zone cliente de la fenêtre",
       "systemScale": "Mise à l’échelle de Windows",
+      "systemScale@mac": "Mise à l’échelle de macOS",
       "fontSize": "Taille de police",
       "language": "Langue de l’interface",
       "refresh": "Intervalle d’actualisation au premier plan",
@@ -811,7 +815,7 @@
     "title": "Fichier de configuration",
     "desc": "Exporte les paramètres et les préférences de l’interface dans un fichier afin de les importer sur un autre ordinateur ou après une réinstallation. Argus redémarre après l’importation.",
     "excluded": "N’inclut pas l’historique enregistré, le démarrage à l’ouverture de session, l’exécution en tant qu’administrateur, les capteurs du noyau, l’accès IA, le dossier de l’historique, l’accélération matérielle et le choix de la carte graphique, ni la position à l’écran de la fenêtre et du moniteur de bureau.",
-    "excluded@mac": "N’inclut pas l’historique enregistré, le démarrage à l’ouverture de session, le dossier de l’historique, ni la position de la fenêtre à l’écran.",
+    "excluded@mac": "N’inclut pas l’historique enregistré, le démarrage à l’ouverture de session, l’accès IA, le dossier de l’historique, ni la position à l’écran de la fenêtre et du moniteur de bureau.",
     "export": "Exporter…",
     "import": "Importer…",
     "filter": "Configuration Argus",

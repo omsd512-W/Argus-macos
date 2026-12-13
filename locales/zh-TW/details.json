@@ -96,6 +96,7 @@
   "gpuShared": "共用 GPU 記憶體",
   "powerTrend": "{level} · 趨勢：{trend}",
   "netNeedsAdmin": "以系統管理員身分執行後可檢視",
+  "netNeedsAdmin@mac": "尚無讀數",
   "threads": "執行緒",
   "handles": "控制代碼",
   "noAccess": "目前的權限無法讀取命令列和使用者資訊，可使用系統管理員權限重試。",
@@ -104,6 +105,7 @@
   "version": "版本",
   "copy": {
     "action": "複製詳細資料（Ctrl+Shift+C）",
+    "action@mac": "複製詳細資料（⇧⌘C）",
     "heading": "【{name}】",
     "field": "{name}：{value}"
   },

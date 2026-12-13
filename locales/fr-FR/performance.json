@@ -371,6 +371,7 @@
     "held": {
       "title": "Lecture automatique suspendue",
       "reason": "Argus s’est fermé de façon inattendue pendant ou peu après la dernière lecture. Si Windows a planté à ce moment-là, un nouvel essai pourrait provoquer le même problème. La lecture automatique reprend si Argus fonctionne normalement pendant 2 minutes après la lecture.",
+      "reason@mac": "Argus s’est fermé de façon inattendue pendant ou peu après la dernière lecture. Si macOS a planté à ce moment-là, un nouvel essai pourrait provoquer le même problème. La lecture automatique reprend si Argus fonctionne normalement pendant 2 minutes après la lecture.",
       "read": "Lire quand même"
     },
     "openFailed": "Ce disque n’a pas pu être ouvert.",

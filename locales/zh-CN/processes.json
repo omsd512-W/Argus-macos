@@ -132,7 +132,8 @@
     },
     "sessionId": {
       "label": "会话 ID",
-      "title": "进程所属的 Windows 会话编号。"
+      "title": "进程所属的 Windows 会话编号。",
+      "title@mac": "进程所属账户的会话编号，系统进程为 0。"
     },
     "createTime": {
       "label": "启动时间",
@@ -371,6 +372,7 @@
     "disconnected": "已断开连接",
     "manage": "管理用户账户",
     "manageFailed": "无法打开控制面板的用户账户页面。",
+    "manageFailed@mac": "无法打开系统设置的“用户与群组”页面。",
     "signOut": {
       "action": "注销",
       "title": "注销 {name}？",
@@ -486,7 +488,9 @@
     "virtualAliases": "虚拟内存 虚拟字节 地址预留"
   },
   "basePriorityBetween": "Windows 设置的基本优先级，介于{below}与{above}之间。",
+  "basePriorityBetween@mac": "macOS 设置的基本优先级，介于{below}与{above}之间。",
   "basePriorityCustom": "Windows 为此进程设置的基本优先级。",
+  "basePriorityCustom@mac": "macOS 为此进程设置的基本优先级。",
   "leak": {
     "kind": {
       "handles": "句柄泄漏",

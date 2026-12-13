@@ -40,6 +40,7 @@
     "temperature": "טמפרטורה"
   },
   "languageSystem": "כמו ב-Windows",
+  "languageSystem@mac": "כמו ב-macOS",
   "keys": {
     "space": "רווח"
   },

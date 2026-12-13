@@ -146,7 +146,8 @@
     },
     "sessionId": {
       "label": "معرّف الجلسة",
-      "title": "جلسة Windows التي تحتوي العملية."
+      "title": "جلسة Windows التي تحتوي العملية.",
+      "title@mac": "رقم جلسة الحساب الذي تنتمي إليه العملية؛ 0 لعمليات النظام."
     },
     "createTime": {
       "label": "وقت البدء",
@@ -392,6 +393,7 @@
     "disconnected": "غير متصل",
     "manage": "إدارة حسابات المستخدمين",
     "manageFailed": "تعذّر فتح حسابات المستخدمين في لوحة التحكم.",
+    "manageFailed@mac": "تعذّر فتح «المستخدمون والمجموعات» في إعدادات النظام.",
     "signOut": {
       "action": "تسجيل الخروج",
       "title": "هل تريد تسجيل خروج {name}؟",
@@ -514,7 +516,9 @@
     "virtualAliases": "الذاكرة الافتراضية بايتات افتراضية مساحة العناوين حجز"
   },
   "basePriorityBetween": "الأولوية الأساسية التي حدّدها Windows، بين {below} و{above}.",
+  "basePriorityBetween@mac": "الأولوية الأساسية التي حدّدها macOS، بين {below} و{above}.",
   "basePriorityCustom": "الأولوية الأساسية التي حدّدها Windows لهذه العملية.",
+  "basePriorityCustom@mac": "الأولوية الأساسية التي حدّدها macOS لهذه العملية.",
   "leak": {
     "kind": {
       "handles": "تسرّب المقابض",

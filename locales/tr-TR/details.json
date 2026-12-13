@@ -105,6 +105,7 @@
   "gpuShared": "Paylaşılan GPU belleği",
   "powerTrend": "{level} · eğilim: {trend}",
   "netNeedsAdmin": "Görüntülemek için Argus'u yönetici olarak çalıştırın",
+  "netNeedsAdmin@mac": "Henüz ölçüm yok",
   "threads": "İş parçacıkları",
   "handles": "Tanıtıcılar",
   "noAccess": "Geçerli izinlerle komut satırı ve kullanıcı bilgileri kullanılamıyor. Argus'u yönetici olarak çalıştırmayı deneyin.",
@@ -113,6 +114,7 @@
   "version": "Sürüm",
   "copy": {
     "action": "Ayrıntıları kopyala (Ctrl+Shift+C)",
+    "action@mac": "Ayrıntıları kopyala (⇧⌘C)",
     "heading": "[{name}]",
     "field": "{name}: {value}"
   },

@@ -40,6 +40,7 @@
     "temperature": "온도"
   },
   "languageSystem": "Windows 표시 언어 사용",
+  "languageSystem@mac": "macOS 표시 언어 사용",
   "followSystem": "시스템 설정 따르기",
   "systemFont": "시스템 글꼴",
   "keys": {

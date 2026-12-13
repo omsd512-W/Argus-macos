@@ -1895,7 +1895,7 @@ impl Desktop {
         );
         // Enter and a double click bring it to the front, as in Windows Task Manager.
         if let Some(front) = items.first_mut() {
-            front.hint = Some("Enter");
+            front.hint = Some(chords::written("Enter"));
         }
         items.push(MenuItem::separator());
         items.push(

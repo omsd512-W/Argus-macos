@@ -2,6 +2,7 @@
   "sections": {
     "language": "Language and appearance",
     "startup": "Startup and tray",
+    "startup@mac": "Startup and menu bar",
     "hotkey": "Keyboard shortcuts",
     "privilege": "Permissions",
     "motion": "Animations",
@@ -46,6 +47,7 @@
   "theme": {
     "title": "Theme",
     "system": "Same as Windows",
+    "system@mac": "Same as macOS",
     "light": "Light",
     "dark": "Dark",
     "notSaved": "The theme was changed but couldn't be saved; Argus may return to the previous theme the next time it starts. {error}"
@@ -331,6 +333,7 @@
     },
     "tray": {
       "title": "Refresh rate in the tray",
+      "title@mac": "Refresh rate in the menu bar",
       "desc": "Longer intervals cost less in the background, but rules can take up to one interval to apply to newly started programs, and above 5 seconds history is recorded more sparsely. While the desktop or taskbar monitor is shown, sampling follows the refresh rate.",
       "desc@mac": "Longer intervals cost less in the background, but rules can take up to one interval to apply to newly started programs, and above 5 seconds history is recorded more sparsely. While the desktop monitor is shown, sampling follows the refresh rate."
     },
@@ -682,6 +685,7 @@
       "display": "Current display resolution",
       "window": "Window client area",
       "systemScale": "Windows scaling",
+      "systemScale@mac": "macOS scaling",
       "fontSize": "Font size",
       "language": "Interface language",
       "refresh": "Foreground refresh interval",
@@ -801,7 +805,7 @@
     "title": "Configuration file",
     "desc": "Export settings and interface preferences to a file to import on another computer or after reinstalling. Argus restarts after importing.",
     "excluded": "Excludes recorded history, startup at sign-in, running as administrator, kernel sensors, AI access, the history folder, hardware acceleration and graphics adapter selection, and the on-screen positions of the window and desktop monitor.",
-    "excluded@mac": "Excludes recorded history, startup at sign-in, the history folder, and the on-screen position of the window.",
+    "excluded@mac": "Excludes recorded history, startup at sign-in, AI access, the history folder, and the on-screen positions of the window and desktop monitor.",
     "export": "Export…",
     "import": "Import…",
     "filter": "Argus configuration",

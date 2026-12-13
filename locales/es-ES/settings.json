@@ -2,6 +2,7 @@
   "sections": {
     "language": "Idioma y apariencia",
     "startup": "Inicio y bandeja",
+    "startup@mac": "Inicio y barra de menús",
     "hotkey": "Atajos de teclado",
     "privilege": "Permisos",
     "motion": "Animaciones",
@@ -46,6 +47,7 @@
   "theme": {
     "title": "Tema",
     "system": "Igual que Windows",
+    "system@mac": "Igual que macOS",
     "light": "Claro",
     "dark": "Oscuro",
     "notSaved": "Se cambió el tema, pero no se pudo guardar; es posible que Argus vuelva al tema anterior la próxima vez que se inicie. {error}"
@@ -331,6 +333,7 @@
     },
     "tray": {
       "title": "Actualización en la bandeja",
+      "title@mac": "Actualización en la barra de menús",
       "desc": "Un intervalo mayor reduce el consumo en segundo plano, pero puede retrasar hasta un intervalo la aplicación de reglas a programas nuevos. Si supera los 5 segundos, los registros del historial quedan más espaciados. Mientras se muestra el monitor de escritorio o el de la barra de tareas, el muestreo sigue la frecuencia de actualización.",
       "desc@mac": "Un intervalo mayor reduce el consumo en segundo plano, pero puede retrasar hasta un intervalo la aplicación de reglas a programas nuevos. Si supera los 5 segundos, los registros del historial quedan más espaciados. Mientras se muestra el monitor de escritorio, el muestreo sigue la frecuencia de actualización."
     },
@@ -691,6 +694,7 @@
       "display": "Resolución de la pantalla actual",
       "window": "Área de cliente de la ventana",
       "systemScale": "Escala de Windows",
+      "systemScale@mac": "Escala de macOS",
       "fontSize": "Tamaño de fuente",
       "language": "Idioma de la interfaz",
       "refresh": "Intervalo de actualización en primer plano",
@@ -811,7 +815,7 @@
     "title": "Archivo de configuración",
     "desc": "Exporta los ajustes y las preferencias de la interfaz a un archivo para importarlos en otro equipo o tras reinstalar. Argus se reiniciará después de importar.",
     "excluded": "No incluye el historial grabado, el inicio al iniciar sesión, la ejecución como administrador, los sensores del núcleo, el acceso de IA, la carpeta del historial, la aceleración por hardware y la selección de tarjeta gráfica, ni la posición en pantalla de la ventana y del monitor de escritorio.",
-    "excluded@mac": "No incluye el historial grabado, el inicio al iniciar sesión, la carpeta del historial ni la posición de la ventana en pantalla.",
+    "excluded@mac": "No incluye el historial grabado, el inicio al iniciar sesión, el acceso de IA, la carpeta del historial ni la posición en pantalla de la ventana y del monitor de escritorio.",
     "export": "Exportar…",
     "import": "Importar…",
     "filter": "Configuración de Argus",

@@ -117,6 +117,7 @@
   "gpuShared": "ذاكرة GPU المشتركة",
   "powerTrend": "{level} · الاتجاه: {trend}",
   "netNeedsAdmin": "شغّل Argus كمسؤول للعرض",
+  "netNeedsAdmin@mac": "لا توجد قراءة بعد",
   "threads": "مؤشرات الترابط",
   "handles": "المقابض",
   "noAccess": "سطر الأوامر ومعلومات المستخدم غير متاحة بالصلاحيات الحالية. جرّب تشغيل Argus كمسؤول.",
@@ -125,6 +126,7 @@
   "version": "الإصدار",
   "copy": {
     "action": "نسخ التفاصيل (Ctrl+Shift+C)",
+    "action@mac": "نسخ التفاصيل (⇧⌘C)",
     "heading": "[{name}]",
     "field": "{name}: {value}"
   },

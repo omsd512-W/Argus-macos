@@ -473,9 +473,11 @@ fn processes(
         out["processes"] = json!(shown);
     }
     if !network {
-        out["note"] = json!(
+        out["note"] = json!(if FEATURES.privileged_service {
             "Per-process network traffic is not measured: it needs administrator rights or the Argus privileged service."
-        );
+        } else {
+            "Per-process network traffic is not measured at the moment: its first readings come a few seconds after Argus starts."
+        });
     }
     Ok(out)
 }

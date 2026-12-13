@@ -138,7 +138,8 @@
     },
     "sessionId": {
       "label": "Oturum kimliği",
-      "title": "İşlemi içeren Windows oturumu."
+      "title": "İşlemi içeren Windows oturumu.",
+      "title@mac": "İşlemin ait olduğu hesabın oturum numarası; sistem işlemleri için 0."
     },
     "createTime": {
       "label": "Başlangıç zamanı",
@@ -380,6 +381,7 @@
     "disconnected": "Bağlantısı kesik",
     "manage": "Kullanıcı hesaplarını yönet",
     "manageFailed": "Denetim Masası'nda Kullanıcı Hesapları açılamadı.",
+    "manageFailed@mac": "Sistem Ayarları'nda Kullanıcılar ve Gruplar açılamadı.",
     "signOut": {
       "action": "Oturumu kapat",
       "title": "{name} oturumu kapatılsın mı?",
@@ -498,7 +500,9 @@
     "virtualAliases": "sanal bellek sanal bayt adres ayırma virtual memory virtual bytes address reservation"
   },
   "basePriorityBetween": "Windows tarafından {below} ile {above} arasında ayarlanan temel öncelik.",
+  "basePriorityBetween@mac": "macOS tarafından {below} ile {above} arasında ayarlanan temel öncelik.",
   "basePriorityCustom": "Windows tarafından bu işlem için ayarlanan temel öncelik.",
+  "basePriorityCustom@mac": "macOS tarafından bu işlem için ayarlanan temel öncelik.",
   "leak": {
     "kind": {
       "handles": "Tanıtıcı sızıntısı",

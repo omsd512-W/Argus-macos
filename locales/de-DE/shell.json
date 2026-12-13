@@ -17,6 +17,7 @@
     "about": "Info"
   },
   "pageTitle": "{page} (Strg+{key})",
+  "pageTitle@mac": "{page} (⌘{key})",
   "elevation": {
     "admin": "Administrator",
     "adminHint": "Argus wird als Administrator ausgeführt und kann fast alle Prozesse anzeigen und beenden",
@@ -37,13 +38,16 @@
       },
       "tray": {
         "title": "Öfter im Infobereich aktualisieren?",
-        "body": "Bei ausgeblendetem Fenster erfasst Argus alle Prozesse und Sensoren alle {seconds} s. Intervalle unter 5 Sekunden erhöhen CPU-Auslastung und Energieverbrauch spürbar, besonders im Akkubetrieb. Verlauf und Regeln funktionieren mit dem Standardintervall von 5 Sekunden."
+        "title@mac": "Öfter in der Menüleiste aktualisieren?",
+        "body": "Bei ausgeblendetem Fenster erfasst Argus alle Prozesse und Sensoren alle {seconds} s. Intervalle unter 5 Sekunden erhöhen CPU-Auslastung und Energieverbrauch spürbar, besonders im Akkubetrieb. Verlauf und Regeln funktionieren mit dem Standardintervall von 5 Sekunden.",
+        "body@mac": "Bei ausgeblendetem Fenster erfasst Argus alle Prozesse und Sensoren alle {seconds} s. Intervalle unter 5 Sekunden erhöhen CPU-Auslastung und Energieverbrauch spürbar, besonders im Akkubetrieb. Verlauf und Regeln funktionieren mit dem Standardintervall von 5 Sekunden."
       },
       "accept": "Trotzdem {seconds} s verwenden"
     },
     "notice": {
       "minimized": "Bei minimiertem Fenster hat Argus alle {to} s statt alle {from} s aktualisiert, um Ressourcen zu sparen.",
       "tray": "Während Argus im Infobereich ausgeblendet war, wurde alle {to} s statt alle {from} s aktualisiert, um Ressourcen zu sparen.",
+      "tray@mac": "Während Argus in der Menüleiste ausgeblendet war, wurde alle {to} s statt alle {from} s aktualisiert, um Ressourcen zu sparen.",
       "adjust": "Anpassen",
       "quiet": "Nicht erneut erinnern"
     }
@@ -103,6 +107,7 @@
     "orderHeldHint": "Der Zeiger befindet sich über der Prozessliste: Die Zeilen bleiben an ihrem Platz, die Werte werden weiter aktualisiert. Sobald der Zeiger die Liste verlässt, werden die Zeilen neu sortiert.",
     "paused": "Aktualisierung angehalten",
     "holdHint": "Auf den Seiten „Prozesse“ und „Leistung“ Strg gedrückt halten, um kurz anzuhalten",
+    "holdHint@mac": "Auf den Seiten „Prozesse“ und „Leistung“ ⌘ gedrückt halten, um kurz anzuhalten",
     "interval": "Aktualisiert alle {seconds} s",
     "version": "v{version}",
     "versionHint": "Argus {version} · {build}\nKlicken, um die Neuerungen dieser Version anzuzeigen; rechtsklicken, um die Versionsnummer zu kopieren"

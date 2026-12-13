@@ -58,6 +58,7 @@
   },
   "host": {
     "desktopShellTerminate": "바탕 화면을 관리하는 탐색기는 직접 종료할 수 없습니다. 대신 ‘다시 시작’을 사용하세요.",
+    "desktopShellTerminate@mac": "Finder는 직접 종료할 수 없습니다. 대신 ‘재시작’을 사용하세요.",
     "serviceReply": "특권 서비스의 응답을 인식할 수 없습니다. 서비스를 업데이트하세요.",
     "fileMissing": "파일이 없습니다.",
     "noLogFolder": "로그 폴더를 찾을 수 없습니다.",

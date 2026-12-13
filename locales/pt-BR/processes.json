@@ -140,7 +140,8 @@
     },
     "sessionId": {
       "label": "ID da sessão",
-      "title": "Sessão do Windows à qual o processo pertence."
+      "title": "Sessão do Windows à qual o processo pertence.",
+      "title@mac": "Número da sessão da conta à qual o processo pertence; 0 para processos do sistema."
     },
     "createTime": {
       "label": "Hora de início",
@@ -383,6 +384,7 @@
     "disconnected": "Desconectado",
     "manage": "Gerenciar contas de usuário",
     "manageFailed": "Não foi possível abrir Contas de Usuário no Painel de Controle.",
+    "manageFailed@mac": "Não foi possível abrir Usuários e Grupos nos Ajustes do Sistema.",
     "signOut": {
       "action": "Sair",
       "title": "Encerrar sessão de {name}?",
@@ -502,7 +504,9 @@
     "virtualAliases": "memória virtual bytes virtuais reserva de endereços"
   },
   "basePriorityBetween": "Prioridade base definida pelo Windows, entre {below} e {above}.",
+  "basePriorityBetween@mac": "Prioridade base definida pelo macOS, entre {below} e {above}.",
   "basePriorityCustom": "Prioridade base definida pelo Windows para este processo.",
+  "basePriorityCustom@mac": "Prioridade base definida pelo macOS para este processo.",
   "leak": {
     "kind": {
       "handles": "Vazamento de identificadores",

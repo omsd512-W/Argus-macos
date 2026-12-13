@@ -34,6 +34,8 @@ pub(super) fn written(shortcut: &'static str) -> &'static str {
         "Ctrl+F" => "⌘F",
         "Ctrl+N" => "⌘N",
         "Ctrl+Shift+C" => "⇧⌘C",
+        "Del" => "⌘⌫",
+        "Enter" => "↩",
         other => other,
     }
 }
@@ -70,11 +72,13 @@ mod tests {
 
     #[test]
     fn shortcuts_are_written_as_the_platform_writes_them() {
+        assert_eq!(written("Del"), if MAC { "⌘⌫" } else { "Del" });
+        assert_eq!(written("Enter"), if MAC { "↩" } else { "Enter" });
         for shortcut in ["Ctrl+C", "Ctrl+F", "Ctrl+N", "Ctrl+Shift+C"] {
             assert_eq!(written(shortcut).contains("Ctrl"), !MAC);
             assert_eq!(keys(shortcut).contains("Ctrl"), !MAC);
         }
-        assert_eq!(written("Enter"), "Enter");
+        assert_eq!(written("Tab"), "Tab");
         assert_eq!(keys("Delete"), if MAC { "⌘+⌫" } else { "Delete" });
     }
 

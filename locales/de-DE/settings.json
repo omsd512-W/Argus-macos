@@ -2,6 +2,7 @@
   "sections": {
     "language": "Sprache und Aussehen",
     "startup": "Autostart und Infobereich",
+    "startup@mac": "Autostart und Menüleiste",
     "hotkey": "Tastenkombinationen",
     "privilege": "Berechtigungen",
     "motion": "Animationen",
@@ -46,6 +47,7 @@
   "theme": {
     "title": "Design",
     "system": "Wie Windows",
+    "system@mac": "Wie macOS",
     "light": "Hell",
     "dark": "Dunkel",
     "notSaved": "Das Design wurde geändert, konnte aber nicht gespeichert werden; beim nächsten Start verwendet Argus möglicherweise wieder das vorherige Design. {error}"
@@ -331,6 +333,7 @@
     },
     "tray": {
       "title": "Intervall im Infobereich",
+      "title@mac": "Intervall in der Menüleiste",
       "desc": "Längere Intervalle verringern den Hintergrundaufwand, verzögern die Anwendung von Regeln auf neue Programme aber um bis zu ein Intervall. Über 5 Sekunden wird auch der Verlauf seltener aufgezeichnet. Solange die Desktop- oder Taskleistenanzeige zu sehen ist, gilt das Aktualisierungsintervall.",
       "desc@mac": "Längere Intervalle verringern den Hintergrundaufwand, verzögern die Anwendung von Regeln auf neue Programme aber um bis zu ein Intervall. Über 5 Sekunden wird auch der Verlauf seltener aufgezeichnet. Solange die Desktopanzeige zu sehen ist, gilt das Aktualisierungsintervall."
     },
@@ -682,6 +685,7 @@
       "display": "Auflösung des aktuellen Bildschirms",
       "window": "Clientbereich des Fensters",
       "systemScale": "Windows-Skalierung",
+      "systemScale@mac": "macOS-Skalierung",
       "fontSize": "Schriftgröße",
       "language": "Oberflächensprache",
       "refresh": "Aktualisierungsintervall im Vordergrund",
@@ -801,7 +805,7 @@
     "title": "Konfigurationsdatei",
     "desc": "Einstellungen und Oberflächeneinstellungen in eine Datei exportieren, um sie auf einem anderen Computer oder nach einer Neuinstallation zu importieren. Argus wird nach dem Import neu gestartet.",
     "excluded": "Nicht enthalten sind aufgezeichneter Verlauf, Autostart bei der Anmeldung, Ausführung als Administrator, Kernelsensoren, KI-Zugriff, der Verlaufsordner, Hardwarebeschleunigung und Grafikkartenauswahl sowie die Bildschirmpositionen von Fenster und Desktop-Monitor.",
-    "excluded@mac": "Nicht enthalten sind aufgezeichneter Verlauf, Autostart bei der Anmeldung, der Verlaufsordner sowie die Bildschirmposition des Fensters.",
+    "excluded@mac": "Nicht enthalten sind aufgezeichneter Verlauf, Autostart bei der Anmeldung, KI-Zugriff, der Verlaufsordner sowie die Bildschirmpositionen von Fenster und Desktopanzeige.",
     "export": "Exportieren…",
     "import": "Importieren…",
     "filter": "Argus-Konfiguration",

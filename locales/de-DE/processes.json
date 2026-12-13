@@ -138,7 +138,8 @@
     },
     "sessionId": {
       "label": "Sitzungs-ID",
-      "title": "Nummer der Windows-Sitzung, zu der der Prozess gehört."
+      "title": "Nummer der Windows-Sitzung, zu der der Prozess gehört.",
+      "title@mac": "Sitzungsnummer des Kontos, zu dem der Prozess gehört; 0 bei Systemprozessen."
     },
     "createTime": {
       "label": "Startzeit",
@@ -380,6 +381,7 @@
     "disconnected": "Getrennt",
     "manage": "Benutzerkonten verwalten",
     "manageFailed": "Die Benutzerkonten in der Systemsteuerung konnten nicht geöffnet werden.",
+    "manageFailed@mac": "„Benutzer:innen & Gruppen“ konnte in den Systemeinstellungen nicht geöffnet werden.",
     "signOut": {
       "action": "Abmelden",
       "title": "{name} abmelden?",
@@ -498,7 +500,9 @@
     "virtualAliases": "Virtueller Speicher virtuelle Bytes Adressreservierung"
   },
   "basePriorityBetween": "Von Windows festgelegte Basispriorität zwischen {below} und {above}.",
+  "basePriorityBetween@mac": "Von macOS festgelegte Basispriorität zwischen {below} und {above}.",
   "basePriorityCustom": "Von Windows festgelegte Basispriorität dieses Prozesses.",
+  "basePriorityCustom@mac": "Von macOS festgelegte Basispriorität dieses Prozesses.",
   "leak": {
     "kind": {
       "handles": "Handle-Leck",
