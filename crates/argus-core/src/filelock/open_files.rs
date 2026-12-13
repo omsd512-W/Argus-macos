@@ -22,7 +22,7 @@ use crate::{
     handles::{HandleSummary, MAX_LOCKERS, MAX_PATH_BYTES, PathValidationError},
     identity::ProcessBirthMs,
     mac_files::{Vnode, descriptors, folders, mapped_files, open_vnode},
-    mac_proc::{ProcessInfo, process_lineage, process_path},
+    mac_proc::{ProcessInfo, process_identity, process_lineage, process_path},
 };
 
 const DEADLINE: Duration = Duration::from_secs(12);
@@ -56,11 +56,15 @@ impl Target {
         })
     }
 
-    /// The file itself, under whichever of its names it was opened, or
-    /// anything in the folder.
-    fn holds(&self, vnode: &Vnode, path: &Path) -> bool {
-        (vnode.device == self.device && vnode.inode == self.inode)
-            || (self.folder && path.starts_with(&self.path))
+    /// Where `vnode` is, if that is the file itself, under whichever of its
+    /// names it was opened, or anything in the folder. The name it was opened
+    /// by may be gone while the file has another.
+    fn holds(&self, vnode: &Vnode, path: Option<&Path>) -> Option<PathBuf> {
+        if vnode.device == self.device && vnode.inode == self.inode {
+            return Some(path.unwrap_or(&self.path).to_owned());
+        }
+        let path = path.filter(|path| self.folder && path.starts_with(&self.path))?;
+        Some(path.to_owned())
     }
 }
 
@@ -73,6 +77,8 @@ enum Answer {
         asked: usize,
     },
     Refused,
+    /// It ended before it was asked, and holds nothing.
+    Ended,
 }
 
 /// The processes using `paths`, or anything in them where they are folders.
@@ -125,6 +131,7 @@ pub fn find_lockers(paths: &[String]) -> Result<LockReport, ActionError> {
                 report.lockers.push(locker(process, &held));
             }
             Ok(Answer::Refused) => summary.denied_processes += 1,
+            Ok(Answer::Ended) => {}
             Err(mpsc::RecvTimeoutError::Disconnected) => break,
             Err(mpsc::RecvTimeoutError::Timeout) => {
                 summary.timeouts = 1;
@@ -156,17 +163,23 @@ fn locker(process: ProcessInfo, held: &HashSet<PathBuf>) -> Locker {
 fn ask(process: ProcessInfo, targets: &[Target]) -> Answer {
     let pid = process.pid;
     let Some(descriptors) = descriptors(pid) else {
-        return Answer::Refused;
+        let still = process_identity(pid).is_some_and(|now| now.birth_ms == process.birth_ms);
+        return if still {
+            Answer::Refused
+        } else {
+            Answer::Ended
+        };
     };
     let mut held = HashSet::new();
     let mut asked = 0;
     let mut check = |vnode: &Vnode| {
         asked += 1;
-        if let Some(path) = vnode.path()
-            && targets.iter().any(|target| target.holds(vnode, &path))
-        {
-            held.insert(path);
-        }
+        let path = vnode.path();
+        held.extend(
+            targets
+                .iter()
+                .find_map(|target| target.holds(vnode, path.as_deref())),
+        );
     };
     for descriptor in descriptors {
         if let Some(open) = open_vnode(pid, descriptor) {
@@ -220,6 +233,31 @@ mod tests {
         drop(file);
         assert!(ours(&find(&folder)).is_none());
         std::fs::remove_dir_all(folder).unwrap();
+    }
+
+    #[test]
+    fn a_file_is_found_after_the_name_it_was_opened_by_is_gone() {
+        let folder = folder("renamed");
+        let (name, other) = (folder.join("held.txt"), folder.join("other.txt"));
+        let file = std::fs::File::create(&name).unwrap();
+        std::fs::hard_link(&name, &other).unwrap();
+        std::fs::remove_file(&name).unwrap();
+        assert!(ours(&find(&other)).is_some());
+        drop(file);
+        std::fs::remove_dir_all(folder).unwrap();
+    }
+
+    #[test]
+    fn a_process_that_ended_is_not_counted_as_refusing() {
+        let mut child = std::process::Command::new("/usr/bin/true").spawn().unwrap();
+        let process = process_identity(child.id());
+        child.wait().unwrap();
+        if let Some(process) = process {
+            assert!(matches!(ask(process, &[]), Answer::Ended));
+        }
+        // launchd is root's, and refuses.
+        let launchd = process_identity(1).unwrap();
+        assert!(matches!(ask(launchd, &[]), Answer::Refused));
     }
 
     #[test]

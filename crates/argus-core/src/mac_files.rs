@@ -155,10 +155,17 @@ pub(crate) fn mapped_files(pid: u32) -> Vec<MappedFile> {
     files
 }
 
-/// What `flavor` lists of `pid`; none where the kernel refuses.
+/// What `flavor` lists of `pid`, which may be nothing; none where the kernel
+/// refuses, or the process has ended.
 pub(crate) fn list<T: Copy + Default>(pid: u32, flavor: c_int) -> Option<Vec<T>> {
+    unsafe extern "C" {
+        fn __error() -> *mut c_int;
+    }
     let pid = c_int::try_from(pid).ok()?;
+    // No bytes are both an empty list and a failure: only the latter sets
+    // `errno`.
     let ask = |buffer: *mut c_void, size: usize| unsafe {
+        *__error() = 0;
         proc_pidinfo(pid, flavor, 0, buffer, size as c_int)
     };
     let size = size_of::<T>();
@@ -173,7 +180,8 @@ pub(crate) fn list<T: Copy + Default>(pid: u32, flavor: c_int) -> Option<Vec<T>>
         let mut found = vec![T::default(); room];
         let filled = ask(found.as_mut_ptr().cast(), room * size);
         if filled <= 0 {
-            return None;
+            let failed = std::io::Error::last_os_error().raw_os_error() != Some(0);
+            return (!failed).then(Vec::new);
         }
         let count = filled as usize / size;
         if count < room || room >= 1 << 20 {

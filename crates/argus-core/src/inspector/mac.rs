@@ -128,7 +128,12 @@ fn read(request: Request, report: &mut Report) -> Result<(), ActionError> {
                 break;
             }
             Err(mpsc::RecvTimeoutError::Disconnected) => {
-                reading.join().map_err(|_| ActionError::Failed)??;
+                let scanned = reading.join().map_err(|_| ActionError::Failed)?;
+                if scanned.is_err() {
+                    // One that ended meanwhile did not refuse.
+                    confirm(request)?;
+                }
+                scanned?;
                 break;
             }
         }
