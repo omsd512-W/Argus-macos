@@ -24,6 +24,8 @@ struct Control {
     rules: Option<Vec<ProcessRule>>,
     /// Whether any rule does something: nothing is compared otherwise.
     active: bool,
+    /// No sample was taken over for a while: the last one is of no use.
+    outdated: bool,
     /// The last sample; a newer one replaces one not looked at yet.
     targets: Option<Vec<Target>>,
     stats: HashMap<String, RuleStats>,
@@ -65,8 +67,10 @@ impl RuleRunner {
         }
     }
 
+    /// Takes over the rules, for the processes of the last sample too.
     pub fn set_rules(&self, rules: Vec<ProcessRule>) {
         let mut control = self.shared.control();
+        control.outdated |= !control.active;
         control.active = rules
             .iter()
             .any(|rule| rule.enabled && (rule.priority.is_some() || rule.efficiency.is_some()));
@@ -125,6 +129,9 @@ fn run(shared: &Shared) {
             if let Some(rules) = control.rules.take() {
                 engine.set_rules(rules);
                 engine.reset_executor();
+            }
+            if std::mem::take(&mut control.outdated) {
+                targets.clear();
             }
             if let Some(sample) = control.targets.take() {
                 targets = sample;
@@ -200,6 +207,32 @@ mod tests {
         runner.observe(std::slice::from_ref(&row));
         std::thread::sleep(Duration::from_millis(50));
         assert_eq!(applied(&runner), 1, "each process is changed once");
+    }
+
+    #[test]
+    fn rules_turned_on_again_wait_for_the_next_sample() {
+        let child = Asleep(Command::new("/bin/sleep").arg("30").spawn().unwrap());
+        let identity = argus_core::mac_proc::process_identity(child.0.id()).unwrap();
+        let row = ProcessRow {
+            pid: child.0.id(),
+            create_time: identity.birth_ms.into(),
+            name: "sleep".into(),
+            ..ProcessRow::default()
+        };
+        let runner = RuleRunner::spawn(false);
+        runner.set_rules(vec![rule(Some(true))]);
+        runner.observe(std::slice::from_ref(&row));
+        assert_eq!(applied(&runner), 1);
+        // A change takes the last sample, which is as good as new.
+        runner.set_rules(vec![rule(Some(false))]);
+        assert_eq!(applied(&runner), 1);
+        // One after nothing was compared does not.
+        runner.set_rules(Vec::new());
+        runner.set_rules(vec![rule(Some(true))]);
+        std::thread::sleep(Duration::from_millis(100));
+        assert!(runner.stats().is_empty() || runner.stats()["test"].applied == 0);
+        runner.observe(std::slice::from_ref(&row));
+        assert_eq!(applied(&runner), 1);
     }
 
     #[test]

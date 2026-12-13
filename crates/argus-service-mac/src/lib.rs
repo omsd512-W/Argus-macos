@@ -394,7 +394,7 @@ impl Operation {
             | Self::Suspend {
                 pid, create_time, ..
             } => {
-                if *pid <= 4
+                if *pid <= 1
                     || *pid == std::process::id()
                     || !matches!(create_time.birth(), BirthTime::Verified(_))
                 {
@@ -406,7 +406,7 @@ impl Operation {
                 create_time,
                 priority,
             } => {
-                if *pid <= 4
+                if *pid <= 1
                     || *pid == std::process::id()
                     || !matches!(create_time.birth(), BirthTime::Verified(_))
                     || !priority.settable()
