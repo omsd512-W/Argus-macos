@@ -21,14 +21,16 @@
 
 use std::{
     collections::BTreeMap,
-    ffi::{c_int, c_void},
+    ffi::{c_char, c_int, c_void},
+    sync::LazyLock,
     time::Instant,
 };
 
 use super::{
-    CFArrayGetCount, CFArrayGetValueAtIndex, CFArrayRef, CFDictionaryRef, CFMutableDictionaryRef,
-    CFRelease, CFStringRef, CFTypeRef, IOObjectRelease, IORegistryEntryGetRegistryEntryID,
-    cf_string, clpc, cpu, dictionary, property_string, services, string, sysctl_string,
+    CFArrayGetCount, CFArrayGetTypeID, CFArrayGetValueAtIndex, CFArrayRef, CFDictionaryRef,
+    CFGetTypeID, CFMutableDictionaryRef, CFRelease, CFStringRef, CFTypeRef, IOObjectRelease,
+    IORegistryEntryGetRegistryEntryID, cf_string, clpc, cpu, dictionary, is_dictionary,
+    property_string, services, string, sysctl_string,
 };
 use crate::hardware::CpuPower;
 
@@ -59,8 +61,57 @@ unsafe extern "C" {
     fn CFNumberCreate(allocator: *const c_void, kind: c_int, value: *const c_void) -> CFTypeRef;
 }
 
-#[link(name = "IOReport", kind = "dylib")]
 unsafe extern "C" {
+    fn dlopen(path: *const c_char, mode: c_int) -> *mut c_void;
+    fn dlsym(library: *mut c_void, name: *const c_char) -> *mut c_void;
+}
+
+/// The library's functions, looked up rather than linked against: Apple
+/// documents it nowhere, and a macOS without it, or without one of them, would
+/// not start Argus at all. Without it they answer with nothing.
+macro_rules! library {
+    ($(fn $name:ident($($argument:ident: $kind:ty),* $(,)?) -> $answer:ty;)*) => {
+        #[allow(non_snake_case)]
+        struct Library {
+            $($name: unsafe extern "C" fn($($kind),*) -> $answer,)*
+        }
+
+        static LIBRARY: LazyLock<Option<Library>> = LazyLock::new(|| {
+            const LAZILY: c_int = 1;
+            // SAFETY: each symbol is looked up by name, and is a function of
+            // the signature it is declared with below.
+            unsafe {
+                let library = dlopen(c"/usr/lib/libIOReport.dylib".as_ptr(), LAZILY);
+                if library.is_null() {
+                    return None;
+                }
+                Some(Library {
+                    $($name: {
+                        let symbol = dlsym(library, concat!(stringify!($name), "\0").as_ptr().cast());
+                        if symbol.is_null() {
+                            return None;
+                        }
+                        std::mem::transmute::<
+                            *mut c_void,
+                            unsafe extern "C" fn($($kind),*) -> $answer,
+                        >(symbol)
+                    },)*
+                })
+            }
+        });
+
+        $(#[allow(non_snake_case)]
+        unsafe fn $name($($argument: $kind),*) -> $answer {
+            match &*LIBRARY {
+                Some(library) => unsafe { (library.$name)($($argument),*) },
+                // SAFETY: a pointer or a number, for which zero is nothing.
+                None => unsafe { std::mem::zeroed() },
+            }
+        })*
+    };
+}
+
+library! {
     fn IOReportCopyAllChannels(a: u64, b: u64) -> CFDictionaryRef;
     fn IOReportCreateSubscription(
         a: CFTypeRef,
@@ -172,9 +223,16 @@ pub(super) enum Domain {
     Package,
 }
 
+/// The channel's name without the die it is of: `DIE_0_CPU Energy` and the
+/// like on chips of several dies. None where it is the whole chip's.
+fn of_die(channel: &str) -> Option<&str> {
+    let (die, name) = channel.strip_prefix("DIE_")?.split_once('_')?;
+    (!die.is_empty() && die.bytes().all(|b| b.is_ascii_digit())).then_some(name)
+}
+
 impl Domain {
-    /// `DIE_0_CPU Energy` and the like on chips of several dies.
     fn of(channel: &str) -> Option<Self> {
+        let channel = of_die(channel).unwrap_or(channel);
         if channel.ends_with("CPU Energy") {
             Some(Self::Cores)
         } else if channel == "GPU Energy" {
@@ -259,15 +317,13 @@ impl Channel {
 
 /// The channels of a channel list or of a sample.
 fn channels(list: &Owned) -> impl Iterator<Item = Channel> {
-    let array: CFArrayRef = dictionary(list.0, CHANNELS).unwrap_or(std::ptr::null());
-    let count = if array.is_null() {
-        0
-    } else {
-        unsafe { CFArrayGetCount(array) }
-    };
+    let array: Option<CFArrayRef> = dictionary(list.0, CHANNELS)
+        .filter(|array| unsafe { CFGetTypeID(*array) == CFArrayGetTypeID() });
+    let count = array.map_or(0, |array| unsafe { CFArrayGetCount(array) });
     (0..count)
-        .map(move |index| Channel(unsafe { CFArrayGetValueAtIndex(array, index) }))
-        .filter(|channel| !channel.0.is_null())
+        .filter_map(move |index| Some(unsafe { CFArrayGetValueAtIndex(array?, index) }))
+        .filter(|channel| is_dictionary(*channel))
+        .map(Channel)
 }
 
 /// The channels of the AppleCLPC driver, which IOReport leaves out of its
@@ -422,22 +478,38 @@ impl Subscription {
 pub(super) struct IoReport {
     subscription: Subscription,
     clocks: Clocks,
+    /// While the AppleCLPC driver has yet to show that it counts: how many
+    /// samples in a row told nothing of the cores.
+    trial: Option<u32>,
 }
+
+/// The samples after which the driver's counters are given up. The cores are
+/// never without any work that long.
+const TRIAL: u32 = 5;
 
 impl IoReport {
     /// None where IOReport has none of the channels, as in a virtual machine.
-    pub(super) fn open(ChannelList(all): &ChannelList) -> Option<Self> {
+    pub(super) fn open(list: &ChannelList) -> Option<Self> {
+        // A version of macOS whose driver counts under other numbers may
+        // refuse the known ones, and the rest along with them.
+        Some(clpc_channels())
+            .filter(|clpc| !clpc.is_empty())
+            .and_then(|clpc| Self::with(list, &clpc))
+            .or_else(|| Self::with(list, &[]))
+    }
+
+    fn with(ChannelList(all): &ChannelList, clpc: &[Owned]) -> Option<Self> {
         let selected = Owned::array(&[])?;
-        let clpc = clpc_channels();
         for channel in channels(all).filter(|channel| channel.wanted(clpc.is_empty())) {
             selected.push(channel.0);
         }
-        for channel in &clpc {
+        for channel in clpc {
             selected.push(channel.0);
         }
         Some(Self {
             subscription: Subscription::open(all, &selected)?,
             clocks: Clocks::read(all),
+            trial: (!clpc.is_empty()).then_some(0),
         })
     }
 
@@ -449,11 +521,27 @@ impl IoReport {
     /// The activity since the last call, or since `open`. `system_watts` is
     /// what the whole machine draws, to tell counters that catch up.
     pub(super) fn sample(&mut self, system_watts: Option<f32>) -> Activity {
-        match self.subscription.sample() {
-            Some((delta, seconds)) => activity(&delta, seconds, system_watts, &self.clocks),
-            None => Activity::default(),
+        let Some((delta, seconds)) = self.subscription.sample() else {
+            return Activity::default();
+        };
+        let activity = activity(&delta, seconds, system_watts, &self.clocks);
+        self.trial = judge(self.trial, activity.power.cores.is_some());
+        if self.trial.is_some_and(|silent| silent >= TRIAL) {
+            // Nor did `Energy Model` say it: the histograms are left, which
+            // were not asked along with the driver.
+            self.trial = None;
+            if let Some(other) = ChannelList::read().and_then(|list| Self::with(&list, &[])) {
+                *self = other;
+            }
         }
+        activity
     }
+}
+
+/// The trial after another sample: over with the first one that tells of the
+/// cores.
+fn judge(trial: Option<u32>, told: bool) -> Option<u32> {
+    trial.filter(|_| !told).map(|silent| silent + 1)
 }
 
 /// How much of the time the neural engine moved data: a histogram of its
@@ -577,10 +665,10 @@ fn moving(residencies: &[(String, i64)]) -> Option<f32> {
     })
 }
 
-/// The energies one source counted, in joules.
+/// The energies one source counted, in joules, and whether of one die alone.
 #[derive(Default)]
 struct Meter {
-    joules: Vec<(Domain, f64)>,
+    joules: Vec<(Domain, f64, bool)>,
 }
 
 impl Meter {
@@ -592,17 +680,27 @@ impl Meter {
             _ => return,
         };
         if let Some(domain) = Domain::of(channel).filter(|_| value >= 0) {
-            self.joules.push((domain, value as f64 * scale));
+            let die = of_die(channel).is_some();
+            self.joules.push((domain, value as f64 * scale, die));
         }
     }
 
-    /// The dies' counters of one domain add up.
+    /// The dies' counters of one domain add up, unless the chip has one for
+    /// all of them too.
     fn power(&self, seconds: f64, system_watts: Option<f32>) -> CpuPower {
         let mut power = CpuPower::default();
-        if !self.joules.iter().any(|(_, joules)| *joules > 0.) {
+        if !self.joules.iter().any(|(_, joules, _)| *joules > 0.) {
             return power;
         }
-        for (domain, joules) in &self.joules {
+        let whole = |wanted: Domain| {
+            self.joules
+                .iter()
+                .any(|(domain, joules, die)| *domain == wanted && !die && *joules > 0.)
+        };
+        for (domain, joules, die) in &self.joules {
+            if *die && whole(*domain) {
+                continue;
+            }
             // Where the processor's own counters stand still, one that runs
             // says nothing about the others: zero is only believed of the
             // graphics cores, which do idle.
@@ -707,6 +805,39 @@ mod tests {
         assert_eq!(power.cores, Some(3.));
         assert_eq!(power.graphics, Some(0.5));
         assert_eq!((power.memory, power.package), (None, None));
+    }
+
+    #[test]
+    fn the_dies_add_up_for_every_domain_and_count_once() {
+        let mut meter = Meter::default();
+        for die in 0..2 {
+            for part in ["GPU Energy", "DRAM", "Package Energy"] {
+                meter.add(&format!("DIE_{die}_{part}"), 1_000, "mJ");
+            }
+        }
+        let power = meter.power(1., None);
+        assert_eq!(power.graphics, Some(2.));
+        assert_eq!((power.memory, power.package), (Some(2.), Some(2.)));
+        meter.add("GPU Energy", 2_500, "mJ");
+        assert_eq!(meter.power(1., None).graphics, Some(2.5));
+        assert_eq!(Domain::of("DIE_X_GPU Energy"), None);
+    }
+
+    #[test]
+    fn a_driver_that_never_counts_the_cores_is_given_up() {
+        let after = |samples: &[bool]| {
+            samples
+                .iter()
+                .fold(Some(0), |trial, told| judge(trial, *told))
+        };
+        assert_eq!(after(&[false; TRIAL as usize]), Some(TRIAL));
+        // It counted once: what it leaves out later is no reason.
+        assert_eq!(after(&[false, true, false, false]), None);
+    }
+
+    #[test]
+    fn this_machines_library_is_found() {
+        assert!(LIBRARY.is_some());
     }
 
     #[test]

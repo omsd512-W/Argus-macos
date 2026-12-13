@@ -327,7 +327,7 @@ pub(super) fn clock(residencies: &[(String, i64)], steps: &[u32]) -> Option<Cloc
 
 /// A core's residency channel: the letter of its kind, and its place among
 /// them as (die, cluster, core). `ECPU0`, `MCPU12` (cluster 1, core 2),
-/// `PACC0_PCPU1`, and `DIE_1_PCPU1_CPU0` on chips of two dies.
+/// `PACC1_PCPU0`, and `DIE_1_PCPU1_CPU0` on chips of two dies.
 pub(super) fn core_channel(name: &str) -> Option<(u8, (u32, u32, u32))> {
     let number = |digits: &str| {
         if digits.is_empty() {
@@ -341,14 +341,18 @@ pub(super) fn core_channel(name: &str) -> Option<(u8, (u32, u32, u32))> {
     if !matches!(letter, b'P' | b'M' | b'E') {
         return None;
     }
-    let die = match name[..at].strip_prefix("DIE_") {
+    let before = &name[..at];
+    let die = match before.strip_prefix("DIE_") {
         Some(rest) => number(rest.split('_').next()?)?,
         None => 0,
     };
+    let named = before
+        .split('_')
+        .find_map(|part| part.strip_prefix(['P', 'M', 'E'])?.strip_prefix("ACC"));
     let rest = &name[at + 4..];
     let (cluster, core) = match rest.split_once("_CPU") {
         Some((cluster, core)) => (number(cluster)?, core.parse().ok()?),
-        None => (0, rest.parse().ok()?),
+        None => (number(named.unwrap_or_default())?, rest.parse().ok()?),
     };
     Some((letter, (die, cluster, core)))
 }
@@ -548,6 +552,8 @@ mod tests {
         assert_eq!(core_channel("ECPU0"), Some((b'E', (0, 0, 0))));
         assert_eq!(core_channel("MCPU12"), Some((b'M', (0, 0, 12))));
         assert_eq!(core_channel("PACC0_PCPU1"), Some((b'P', (0, 0, 1))));
+        assert_eq!(core_channel("PACC1_PCPU0"), Some((b'P', (0, 1, 0))));
+        assert_eq!(core_channel("DIE_1_EACC2_ECPU3"), Some((b'E', (1, 2, 3))));
         assert_eq!(core_channel("DIE_1_PCPU1_CPU3"), Some((b'P', (1, 1, 3))));
         assert_eq!(core_channel("DIE_0_PCPU_CPU2"), Some((b'P', (0, 0, 2))));
         assert_eq!(core_channel("PCPM"), None);
@@ -562,6 +568,13 @@ mod tests {
         assert_eq!(found["MCPU10"], 6);
         assert_eq!(found["MCPU15"], 11);
         assert_eq!(found["PCPU0"], 12);
+        // The same cores under the names that have the cluster apart, in the
+        // order of the list rather than of the clusters.
+        let apart: Vec<String> = (0..6)
+            .flat_map(|core| (0..2).map(move |cluster| format!("MACC{cluster}_MCPU{core}")))
+            .collect();
+        let placed = channel_processors(&apart, &m5_max());
+        assert_eq!((placed["MACC0_MCPU5"], placed["MACC1_MCPU0"]), (5, 6));
         // A core less than there are processors: none of that kind is placed.
         let found = channel_processors(&names[1..], &m5_max());
         assert_eq!(found.len(), 6);

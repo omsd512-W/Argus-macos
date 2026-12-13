@@ -276,17 +276,18 @@ fn plausible(celsius: f32) -> Option<f32> {
 }
 
 /// A temperature in one of the types its keys have: a little-endian float, or
-/// big-endian fixed point with eight bits after the point.
+/// big-endian fixed point with eight bits after the point (`sp78`) or two
+/// (`fpe2`), as their names say.
 fn celsius(kind: [u8; 4], bytes: &[u8]) -> Option<f32> {
     match (&kind, bytes) {
         (b"flt ", &[a, b, c, d]) => Some(f32::from_le_bytes([a, b, c, d])),
         (b"sp78", &[a, b]) => Some(f32::from(i16::from_be_bytes([a, b])) / 256.),
-        (b"fpe2", &[a, b]) => Some(f32::from(u16::from_be_bytes([a, b])) / 256.),
+        (b"fpe2", &[a, b]) => Some(f32::from(u16::from_be_bytes([a, b])) / 4.),
         _ => None,
     }
 }
 
-/// Any other number; here `fpe2` has two bits after the point, as fans use it.
+/// Any other number; `fpe2` in whole ones, as fans use it.
 fn number(kind: [u8; 4], bytes: &[u8]) -> Option<f32> {
     match (&kind, bytes) {
         (b"flt ", &[a, b, c, d]) => Some(f32::from_le_bytes([a, b, c, d])),
@@ -339,7 +340,7 @@ mod tests {
         assert_eq!(celsius(*b"flt ", &50f32.to_le_bytes()), Some(50.));
         assert_eq!(celsius(*b"sp78", &[0x32, 0x80]), Some(50.5));
         assert_eq!(celsius(*b"sp78", &[0xfb, 0x00]), Some(-5.));
-        assert_eq!(celsius(*b"fpe2", &[0x32, 0x80]), Some(50.5));
+        assert_eq!(celsius(*b"fpe2", &[0x00, 0xca]), Some(50.5));
         assert_eq!(celsius(*b"ui16", &[0x32, 0x80]), None);
         assert_eq!(celsius(*b"sp78", &[0x32]), None);
         assert_eq!(number(*b"fpe2", &(1200u16 << 2).to_be_bytes()), Some(1200.));
