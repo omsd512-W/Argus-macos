@@ -82,7 +82,8 @@
     },
     "io": {
       "label": "I/O",
-      "title": "Dosyalar, ağ ve cihazlar dahil tüm okuma, yazma ve diğer I/O"
+      "title": "Dosyalar, ağ ve cihazlar dahil tüm okuma, yazma ve diğer I/O",
+      "title@mac": "Disk okuma ve yazma toplamı; macOS diğer I/O'yu işlem bazında bildirmez"
     },
     "gpu": {
       "label": "GPU",
@@ -208,11 +209,13 @@
     },
     "ioRead": {
       "label": "I/O okuma",
-      "title": "Dosyalar, ağ ve cihazlar dahil saniyede okunan I/O baytı."
+      "title": "Dosyalar, ağ ve cihazlar dahil saniyede okunan I/O baytı.",
+      "title@mac": "Saniyede diskten okunan bayt; macOS diğer I/O'yu işlem bazında bildirmez."
     },
     "ioWrite": {
       "label": "I/O yazma",
-      "title": "Dosyalar, ağ ve cihazlar dahil saniyede yazılan I/O baytı."
+      "title": "Dosyalar, ağ ve cihazlar dahil saniyede yazılan I/O baytı.",
+      "title@mac": "Saniyede diske yazılan bayt; macOS diğer I/O'yu işlem bazında bildirmez."
     },
     "ioOther": {
       "label": "Diğer I/O",

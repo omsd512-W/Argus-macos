@@ -84,7 +84,8 @@
     },
     "io": {
       "label": "I/O",
-      "title": "Total de leitura, gravação e outras operações de I/O, incluindo arquivos, rede e dispositivos"
+      "title": "Total de leitura, gravação e outras operações de I/O, incluindo arquivos, rede e dispositivos",
+      "title@mac": "Soma da leitura e da gravação em disco; o macOS não informa outras operações de I/O por processo"
     },
     "gpu": {
       "label": "GPU",
@@ -210,11 +211,13 @@
     },
     "ioRead": {
       "label": "Leitura de I/O",
-      "title": "Bytes de I/O lidos por segundo, incluindo arquivos, rede e dispositivos."
+      "title": "Bytes de I/O lidos por segundo, incluindo arquivos, rede e dispositivos.",
+      "title@mac": "Bytes lidos do disco por segundo; o macOS não informa outras operações de I/O por processo."
     },
     "ioWrite": {
       "label": "Gravação de I/O",
-      "title": "Bytes de I/O gravados por segundo, incluindo arquivos, rede e dispositivos."
+      "title": "Bytes de I/O gravados por segundo, incluindo arquivos, rede e dispositivos.",
+      "title@mac": "Bytes gravados em disco por segundo; o macOS não informa outras operações de I/O por processo."
     },
     "ioOther": {
       "label": "Outras I/O",

@@ -82,7 +82,8 @@
     },
     "io": {
       "label": "I/O",
-      "title": "All read, write and other I/O, including files, network and devices"
+      "title": "All read, write and other I/O, including files, network and devices",
+      "title@mac": "Disk reads and writes together; macOS does not report other I/O per process"
     },
     "gpu": {
       "label": "GPU",
@@ -208,11 +209,13 @@
     },
     "ioRead": {
       "label": "I/O read",
-      "title": "I/O bytes read per second, including files, network and devices."
+      "title": "I/O bytes read per second, including files, network and devices.",
+      "title@mac": "Bytes read from disk per second; macOS does not report other I/O per process."
     },
     "ioWrite": {
       "label": "I/O write",
-      "title": "I/O bytes written per second, including files, network and devices."
+      "title": "I/O bytes written per second, including files, network and devices.",
+      "title@mac": "Bytes written to disk per second; macOS does not report other I/O per process."
     },
     "ioOther": {
       "label": "Other I/O",
