@@ -7,7 +7,8 @@ pub(super) struct DayFile {
     pub(super) day: i64,
     pub(super) out: BufWriter<File>,
     pub(super) writer: DayWriter,
-    _owner: fs::File,
+    _owner: maintenance::Locked,
+    _written: maintenance::Written,
 }
 
 impl DayFile {
@@ -327,6 +328,7 @@ pub(super) fn open_day(dir: &Path, day: i64) -> io::Result<DayFile> {
     let owner = owned_directory(dir)?;
     let path = day_path(dir, day);
     let mut file = open_writable(&path)?;
+    let written = maintenance::written(&path)?;
     let mut bytes = read_bounded(&mut file)?;
     // A day begun by a release writing another version (v1/v2, no longer
     // read) starts over in this one, as an empty or torn header does.
@@ -407,6 +409,7 @@ pub(super) fn open_day(dir: &Path, day: i64) -> io::Result<DayFile> {
     file.seek(SeekFrom::End(0))?;
     Ok(DayFile {
         _owner: owner,
+        _written: written,
         recorded_until: idx.last.map(|s| s.ts + s.span),
         out: BufWriter::new(file),
         writer,

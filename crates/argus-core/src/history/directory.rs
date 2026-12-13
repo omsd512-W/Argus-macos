@@ -3,15 +3,17 @@ use super::*;
 pub(super) const MARKER: &str = ".argus-history";
 
 /// Keep the marker pinned against removal while opening destructive writers.
-pub(crate) fn owned_directory(dir: &Path) -> io::Result<fs::File> {
+pub(crate) fn owned_directory(dir: &Path) -> io::Result<maintenance::Locked> {
     let marker = pin_marker(dir, false)?;
     if dir.join(migration::PUBLISH).try_exists()? {
         return Err(invalid());
     }
     Ok(marker)
 }
+/// The folder's marker, held. Many may hold it at once, or one alone
+/// (`exclusive`), who moves records in or out.
 #[cfg(windows)]
-pub(super) fn pin_marker(dir: &Path, exclusive: bool) -> io::Result<fs::File> {
+pub(super) fn pin_marker(dir: &Path, exclusive: bool) -> io::Result<maintenance::Locked> {
     use std::os::windows::fs::{MetadataExt, OpenOptionsExt};
     use windows::Win32::Storage::FileSystem::{
         FILE_ATTRIBUTE_REPARSE_POINT, FILE_FLAG_OPEN_REPARSE_POINT,
@@ -29,7 +31,7 @@ pub(super) fn pin_marker(dir: &Path, exclusive: bool) -> io::Result<fs::File> {
 }
 
 #[cfg(not(windows))]
-pub(super) fn pin_marker(dir: &Path, _exclusive: bool) -> io::Result<fs::File> {
+pub(super) fn pin_marker(dir: &Path, exclusive: bool) -> io::Result<maintenance::Locked> {
     let path = dir.join(MARKER);
     let symlink_meta = fs::symlink_metadata(&path)?;
     if !symlink_meta.file_type().is_file() {
@@ -40,7 +42,7 @@ pub(super) fn pin_marker(dir: &Path, _exclusive: bool) -> io::Result<fs::File> {
     if !meta.is_file() {
         return Err(invalid());
     }
-    Ok(marker)
+    maintenance::lock_as(marker, exclusive)
 }
 
 pub(super) fn mark(dir: &Path) -> io::Result<()> {

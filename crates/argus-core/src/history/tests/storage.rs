@@ -98,6 +98,29 @@ fn a_move_counts_the_records_the_folder_given_up_keeps() {
     fs::remove_dir_all(new).unwrap();
 }
 
+#[cfg(unix)]
+#[test]
+fn a_move_out_of_a_folder_that_may_not_be_changed_leaves_its_records() {
+    use std::os::unix::fs::PermissionsExt;
+    let old = temp_dir("left-behind-old");
+    let new = temp_dir("left-behind-new");
+    let files = ["2026-01-01.hist", "2026-01-01.idx", "2026-01-02.hist"];
+    for name in files {
+        fs::write(old.join(name), name).unwrap();
+    }
+    let allow = |mode| fs::set_permissions(&old, fs::Permissions::from_mode(mode)).unwrap();
+    allow(0o500);
+    let moved = move_records(&old, &new, || Ok(())).unwrap();
+    allow(0o700);
+    assert_eq!(moved.left_behind, files.len());
+    for name in files {
+        assert_eq!(fs::read(new.join(name)).unwrap(), name.as_bytes());
+        assert!(old.join(name).exists());
+    }
+    fs::remove_dir_all(old).unwrap();
+    fs::remove_dir_all(new).unwrap();
+}
+
 #[test]
 fn a_folder_refused_to_standard_rights_is_told_apart() {
     let refused = io::Error::new(io::ErrorKind::PermissionDenied, StandardRightsDenied);

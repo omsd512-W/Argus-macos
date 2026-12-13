@@ -107,6 +107,7 @@ pub use options::*;
 mod directory;
 pub(crate) use directory::owned_directory;
 pub use directory::{prepare_directory, select_directory, validate_directory};
+pub(crate) use maintenance::Locked;
 mod maintenance;
 pub use maintenance::{maintain, maintain_at, maintain_until};
 mod migration;

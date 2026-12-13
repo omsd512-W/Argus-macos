@@ -84,7 +84,12 @@ pub fn clear(dir: &Path) -> io::Result<()> {
     for entry in entries {
         let entry = entry?;
         if owned_day(&entry.file_name()).is_some() {
-            fs::remove_file(entry.path())?;
+            let path = entry.path();
+            // A day still being written stays, as it does on Windows.
+            let _unwritten = day_of(&entry.file_name())
+                .map(|_| maintenance::written(&path))
+                .transpose()?;
+            fs::remove_file(path)?;
         }
     }
     Ok(())

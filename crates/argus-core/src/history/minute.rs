@@ -533,6 +533,7 @@ pub(super) fn merge(dir: &Path, day: i64, cap: u32) -> io::Result<()> {
         {
             return Err(invalid());
         }
+        let _unwritten = maintenance::written(&path)?;
         maintenance::rename_file(&tmp, &path, maintenance::RenameMode::Replace)?;
         forget(dir);
         maintenance::remove_sidecars(&path)

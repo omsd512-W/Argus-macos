@@ -1,7 +1,3 @@
-// Retention opens files with Windows sharing modes to prove a live writer
-// keeps its files; the cases here are written against those semantics.
-#![cfg(windows)]
-
 use super::*;
 
 const DAY: i64 = 20_737;
@@ -47,7 +43,12 @@ fn limits_evict_whole_oldest_days_and_protect_writer_and_today() {
         )
         .unwrap();
         assert_eq!(days(&dir), expected);
-        assert_eq!(fs::read_dir(&dir).unwrap().count(), expected.len() * 5 + 3);
+        // The lock of a maintenance run goes with it on Windows alone.
+        let lock = usize::from(cfg!(not(windows)));
+        assert_eq!(
+            fs::read_dir(&dir).unwrap().count(),
+            expected.len() * 5 + 3 + lock
+        );
         maintenance::maintain_at(
             &dir,
             options(None, Some(0), HistoryDetail::Full),
@@ -59,6 +60,50 @@ fn limits_evict_whole_oldest_days_and_protect_writer_and_today() {
         assert_eq!(days(&dir), vec![DAY]);
         fs::remove_dir_all(dir).unwrap();
     }
+}
+
+/// Another Argus, such as a build of its own, may record in the same folder.
+#[test]
+fn a_day_still_being_written_is_neither_evicted_nor_cleared_nor_recorded_twice() {
+    let dir = temp_dir("live-writer");
+    let mut writer = HistoryRecorder::new(dir.clone());
+    for n in 0..3 {
+        writer.record(&snapshot(BASE + n * FRAME_MS, 1., vec![]));
+    }
+    let path = day_path(&dir, DAY);
+    let evict = || {
+        maintenance::maintain_at(
+            &dir,
+            options(Some(1), None, HistoryDetail::Full),
+            DAY + 9,
+            DAY + 9,
+            || false,
+        )
+    };
+    assert!(evict().is_err());
+    assert!(clear(&dir).is_err());
+    assert!(path.exists());
+    assert!(writer::open_day(&dir, DAY).is_err());
+    drop(writer);
+    drop(writer::open_day(&dir, DAY).unwrap());
+    evict().unwrap();
+    assert!(!path.exists());
+    fs::remove_dir_all(dir).unwrap();
+}
+
+/// Records are moved by one Argus alone, and not while any has the folder.
+#[test]
+fn a_folder_in_use_is_not_moved_into_or_out_of() {
+    let (old, new) = (temp_dir("in-use-old"), temp_dir("in-use-new"));
+    for held in [&old, &new] {
+        let holder = owned_directory(held).unwrap();
+        let another = owned_directory(held).unwrap();
+        assert!(move_records(&old, &new, || Ok(())).is_err());
+        drop((holder, another));
+    }
+    move_records(&old, &new, || Ok(())).unwrap();
+    fs::remove_dir_all(old).unwrap();
+    fs::remove_dir_all(new).unwrap();
 }
 
 #[test]
@@ -274,6 +319,12 @@ fn recovery_discards_only_unpublished_partial_copies() {
     fs::remove_dir_all(dest).unwrap();
 }
 
+#[cfg(unix)]
+fn volume_id(path: &Path) -> u64 {
+    std::os::unix::fs::MetadataExt::dev(&fs::metadata(path).unwrap())
+}
+
+#[cfg(windows)]
 fn volume_id(path: &Path) -> u32 {
     use std::os::windows::io::AsRawHandle;
     use windows::Win32::{Foundation::HANDLE, Storage::FileSystem::GetFileInformationByHandle};
@@ -297,9 +348,13 @@ fn interrupt_after_primary(tag: &str, destination_root: &Path, same_volume: bool
     let expected = serde_json::to_value(frame(&source, ts).unwrap()).unwrap();
     let primary = day_path(&source, day);
     let processes = fs::read(primary.with_extension("proc")).unwrap();
-    use std::os::windows::process::CommandExt;
-    let status = std::process::Command::new(std::env::current_exe().unwrap())
-        .creation_flags(windows::Win32::System::Threading::CREATE_NO_WINDOW.0)
+    let mut child = std::process::Command::new(std::env::current_exe().unwrap());
+    #[cfg(windows)]
+    std::os::windows::process::CommandExt::creation_flags(
+        &mut child,
+        windows::Win32::System::Threading::CREATE_NO_WINDOW.0,
+    );
+    let status = child
         .args([
             "--exact",
             "history::tests::retention::migration_exit_child",

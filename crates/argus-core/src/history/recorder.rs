@@ -788,10 +788,23 @@ fn uptime_ms() -> i64 {
     {
         (unsafe { windows::Win32::System::SystemInformation::GetTickCount64() }) as i64
     }
-    #[cfg(not(windows))]
+    #[cfg(target_os = "macos")]
+    {
+        // CLOCK_MONOTONIC_RAW, which goes on while the Mac sleeps.
+        mac_clock_ms(4)
+    }
+    #[cfg(not(any(windows, target_os = "macos")))]
     {
         0
     }
+}
+/// The time since the Mac was started, by one of its clocks.
+#[cfg(target_os = "macos")]
+fn mac_clock_ms(clock: std::ffi::c_int) -> i64 {
+    unsafe extern "C" {
+        fn clock_gettime_nsec_np(clock: std::ffi::c_int) -> u64;
+    }
+    (unsafe { clock_gettime_nsec_np(clock) } / 1_000_000) as i64
 }
 
 fn unbiased_ms() -> i64 {
@@ -805,7 +818,12 @@ fn unbiased_ms() -> i64 {
             -1
         }
     }
-    #[cfg(not(windows))]
+    #[cfg(target_os = "macos")]
+    {
+        // CLOCK_UPTIME_RAW, which stands still while the Mac sleeps.
+        mac_clock_ms(8)
+    }
+    #[cfg(not(any(windows, target_os = "macos")))]
     {
         -1
     }
