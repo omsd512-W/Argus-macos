@@ -69,6 +69,11 @@
       "accessDeniedPrivileged": "Windows a refusé la modification, même avec les droits d’administrateur. Ce processus est peut-être protégé par Windows ou par un logiciel de sécurité.",
       "refused": "Argus n’autorise pas cette modification pour ce processus.",
       "serviceOutdated": "Accès refusé. La version du service privilégié est incompatible ; mettez le service à jour et réessayez."
+    },
+    "lower": {
+      "title": "Abaisser la priorité de {name} ?",
+      "body": "macOS ne permet qu’à root de relever une priorité : Argus ne pourra pas annuler ce changement. Le programme retrouve sa priorité par défaut lorsqu’il est relancé.",
+      "confirm": "Abaisser la priorité"
     }
   },
   "ioPriority": {
@@ -253,6 +258,11 @@
         "one": "Définir la priorité de {count} processus sélectionné sur Temps réel ?",
         "many": "Définir la priorité des {count} processus sélectionnés sur Temps réel ?",
         "other": "Définir la priorité des {count} processus sélectionnés sur Temps réel ?"
+      },
+      "lowerTitle": {
+        "one": "Abaisser la priorité de {count} processus sélectionné ?",
+        "many": "Abaisser la priorité des {count} processus sélectionnés ?",
+        "other": "Abaisser la priorité des {count} processus sélectionnés ?"
       },
       "failed": "Impossible de modifier la priorité des processus sélectionnés. {error}",
       "done": {

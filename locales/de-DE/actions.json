@@ -63,6 +63,11 @@
       "accessDeniedPrivileged": "Windows hat die Änderung auch mit Administratorrechten abgelehnt. Möglicherweise schützt Windows oder eine Sicherheitssoftware diesen Prozess.",
       "refused": "Argus lässt diese Änderung für diesen Prozess nicht zu.",
       "serviceOutdated": "Zugriff verweigert. Die Version des privilegierten Dienstes ist nicht kompatibel; aktualisieren Sie den Dienst und versuchen Sie es erneut."
+    },
+    "lower": {
+      "title": "Priorität von {name} senken?",
+      "body": "macOS erlaubt nur root, eine Priorität anzuheben. Argus kann dies daher nicht rückgängig machen. Nach einem Neustart hat das Programm wieder seine Standardpriorität.",
+      "confirm": "Priorität senken"
     }
   },
   "ioPriority": {
@@ -234,6 +239,10 @@
       "confirmTitle": {
         "one": "Priorität von {count} ausgewählten Prozess auf Echtzeit setzen?",
         "other": "Priorität von {count} ausgewählten Prozessen auf Echtzeit setzen?"
+      },
+      "lowerTitle": {
+        "one": "Priorität von {count} ausgewählten Prozess senken?",
+        "other": "Priorität von {count} ausgewählten Prozessen senken?"
       },
       "failed": "Die Priorität der ausgewählten Prozesse konnte nicht geändert werden. {error}",
       "done": {

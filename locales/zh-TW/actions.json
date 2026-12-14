@@ -45,6 +45,11 @@
       "accessDeniedPrivileged": "即使以系統管理員權限執行，Windows 仍拒絕了這項變更。該處理程序可能受到系統或安全性軟體保護。",
       "refused": "Argus 不允許對此處理程序執行這項變更。",
       "serviceOutdated": "沒有權限。特殊權限服務版本不相容，請更新服務後重試。"
+    },
+    "lower": {
+      "title": "降低 {name} 的優先順序？",
+      "body": "macOS 只允許 root 提高優先順序，降低後 Argus 無法恢復。程式重新啟動後會使用預設優先順序。",
+      "confirm": "降低優先順序"
     }
   },
   "ioPriority": {
@@ -178,6 +183,7 @@
     },
     "priority": {
       "confirmTitle": "將所選的 {count} 個處理程序設為即時優先順序？",
+      "lowerTitle": "降低所選的 {count} 個處理程序的優先順序？",
       "failed": "無法變更所選處理程序的優先順序。{error}",
       "done": "已將 {count} 個處理程序的優先順序設為「{priority}」。"
     },

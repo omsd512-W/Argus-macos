@@ -69,6 +69,11 @@
       "accessDeniedPrivileged": "Windows rechazó el cambio, incluso con permisos de administrador. Es posible que Windows o un programa de seguridad protejan este proceso.",
       "refused": "Argus no permite este cambio en este proceso.",
       "serviceOutdated": "Acceso denegado. La versión del servicio privilegiado no es compatible; actualice el servicio y vuelva a intentarlo."
+    },
+    "lower": {
+      "title": "¿Reducir la prioridad de {name}?",
+      "body": "macOS solo permite a root aumentar una prioridad, por lo que Argus no puede deshacer este cambio. El programa recupera su prioridad predeterminada al reiniciarse.",
+      "confirm": "Reducir prioridad"
     }
   },
   "ioPriority": {
@@ -253,6 +258,11 @@
         "one": "¿Establecer la prioridad de {count} proceso seleccionado en Tiempo real?",
         "many": "¿Establecer la prioridad de los {count} procesos seleccionados en Tiempo real?",
         "other": "¿Establecer la prioridad de los {count} procesos seleccionados en Tiempo real?"
+      },
+      "lowerTitle": {
+        "one": "¿Reducir la prioridad de {count} proceso seleccionado?",
+        "many": "¿Reducir la prioridad de los {count} procesos seleccionados?",
+        "other": "¿Reducir la prioridad de los {count} procesos seleccionados?"
       },
       "failed": "No se pudo cambiar la prioridad de los procesos seleccionados. {error}",
       "done": {

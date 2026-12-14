@@ -23,6 +23,7 @@ pub(in crate::frontend) use outcomes::deleted_name;
 pub(in crate::frontend::dialogs) use outcomes::{
     PRIORITIES, SHARED_HOSTS, hex_code, name_of, runs_from_windows, valid_task,
 };
+use process_actions::lowers_for_good;
 pub(super) use scrim::{Scrim, ScrimState};
 
 pub(super) use gpui_kit::component::WindowExt;
@@ -143,7 +144,7 @@ impl Desktop {
         let pid = first["pid"].to_string();
         // Process actions that apply at once, or ask first.
         match kind {
-            "priority" if text(&args, "priority") != "realtime" => {
+            "priority" if text(&args, "priority") != "realtime" && !lowers_for_good(&args) => {
                 self.process_batch("priority", &args, window, cx);
                 return;
             }
@@ -219,6 +220,15 @@ impl Desktop {
                 tr!("actions.selection.suspend.title", count = count),
                 tr!("actions.selection.suspend.body", names = name),
                 Some((label("actions.suspend.confirm"), true)),
+            ),
+            "priority" if lowers_for_good(&args) => (
+                if picked {
+                    tr!("actions.selection.priority.lowerTitle", count = count)
+                } else {
+                    tr!("actions.priority.lower.title", name = name)
+                },
+                label("actions.priority.lower.body"),
+                Some((label("actions.priority.lower.confirm"), false)),
             ),
             "priority" if picked => (
                 tr!("actions.selection.priority.confirmTitle", count = count),

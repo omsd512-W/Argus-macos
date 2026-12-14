@@ -63,6 +63,11 @@
       "accessDeniedPrivileged": "Windows denied the change, even with administrator rights. Windows or security software may protect this process.",
       "refused": "Argus doesn't allow this change for this process.",
       "serviceOutdated": "Access denied. The privileged service version is incompatible; update the service and try again."
+    },
+    "lower": {
+      "title": "Lower the priority of {name}?",
+      "body": "macOS lets only root raise a priority, so Argus cannot undo this. The program gets its default priority back when it is restarted.",
+      "confirm": "Lower priority"
     }
   },
   "ioPriority": {
@@ -234,6 +239,10 @@
       "confirmTitle": {
         "one": "Set {count} selected process to Realtime priority?",
         "other": "Set {count} selected processes to Realtime priority?"
+      },
+      "lowerTitle": {
+        "one": "Lower the priority of {count} selected process?",
+        "other": "Lower the priority of {count} selected processes?"
       },
       "failed": "Couldn't change the priority of the selected processes. {error}",
       "done": {

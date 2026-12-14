@@ -3,6 +3,25 @@
 //! and restarting Explorer.
 use super::*;
 
+/// Whether the priority asked for takes from a process what Argus cannot give
+/// back: macOS lets a user lower the priority of their processes, and only
+/// root raise it again.
+pub(super) fn lowers_for_good(args: &Value) -> bool {
+    let base = |class: &str| {
+        let mut classes = model::PRIORITY_CLASSES.iter();
+        classes
+            .find(|(_, name)| *name == class)
+            .map(|(base, _)| *base)
+    };
+    theme::mac()
+        && base(text(args, "priority")).is_some_and(|wanted| {
+            values(&args["members"])
+                .iter()
+                .filter_map(|member| member["basePriority"].as_i64())
+                .any(|now| now > wanted)
+        })
+}
+
 fn priority_warning(
     results: &[crate::app_command::BatchItemResult],
     wanted: Option<argus_core::actions::Priority>,
@@ -782,6 +801,30 @@ mod tests {
             Some(downgraded)
         );
         assert_eq!(priority_warning(&results[..1], Some(Realtime), ""), None);
+    }
+
+    #[test]
+    fn a_priority_that_cannot_come_back_is_asked_about() {
+        use super::lowers_for_good;
+        use serde_json::json;
+        let process = |base: i32| argus_core::ProcessRow {
+            base_priority: base,
+            ..Default::default()
+        };
+        let mac = cfg!(target_os = "macos");
+        for (members, priority, asks) in [
+            (vec![process(8)], "idle", true),
+            (vec![process(8)], "belowNormal", true),
+            (vec![process(8)], "normal", false),
+            (vec![process(8)], "high", false),
+            (vec![process(4)], "idle", false),
+            (vec![process(4)], "normal", false),
+            (vec![process(4), process(8)], "idle", true),
+            (vec![], "idle", false),
+        ] {
+            let args = json!({"members": members, "priority": priority});
+            assert_eq!(lowers_for_good(&args), asks && mac, "{priority}");
+        }
     }
 
     #[test]

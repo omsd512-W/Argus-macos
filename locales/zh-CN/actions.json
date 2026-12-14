@@ -45,6 +45,11 @@
       "accessDeniedPrivileged": "即使以管理员权限执行，Windows 仍拒绝了此项更改。该进程可能受系统或安全软件保护。",
       "refused": "Argus 不允许对该进程执行此项更改。",
       "serviceOutdated": "没有权限。特权服务版本不兼容，请更新服务后重试。"
+    },
+    "lower": {
+      "title": "降低 {name} 的优先级？",
+      "body": "macOS 只允许 root 提高优先级，降低后 Argus 无法恢复。程序重新启动后会使用默认优先级。",
+      "confirm": "降低优先级"
     }
   },
   "ioPriority": {
@@ -178,6 +183,7 @@
     },
     "priority": {
       "confirmTitle": "将所选的 {count} 个进程设为实时优先级？",
+      "lowerTitle": "降低所选的 {count} 个进程的优先级？",
       "failed": "无法更改所选进程的优先级。{error}",
       "done": "已将 {count} 个进程的优先级设为“{priority}”。"
     },

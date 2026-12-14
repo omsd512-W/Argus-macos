@@ -63,6 +63,11 @@
       "accessDeniedPrivileged": "Windows, yönetici haklarıyla bile değişikliği reddetti. Bu işlem Windows veya güvenlik yazılımı tarafından korunuyor olabilir.",
       "refused": "Argus bu işlem için bu değişikliğe izin vermiyor.",
       "serviceOutdated": "Erişim reddedildi. Ayrıcalıklı hizmet sürümü uyumsuz; hizmeti güncelleyip tekrar deneyin."
+    },
+    "lower": {
+      "title": "{name} önceliği düşürülsün mü?",
+      "body": "macOS önceliği yükseltmeye yalnızca root için izin verir; bu nedenle Argus bunu geri alamaz. Program yeniden başlatıldığında varsayılan önceliğine döner.",
+      "confirm": "Önceliği düşür"
     }
   },
   "ioPriority": {
@@ -234,6 +239,10 @@
       "confirmTitle": {
         "one": "Seçili {count} işlem için Gerçek zamanlı öncelik ayarlansın mı?",
         "other": "Seçili {count} işlem için Gerçek zamanlı öncelik ayarlansın mı?"
+      },
+      "lowerTitle": {
+        "one": "Seçili {count} işlemin önceliği düşürülsün mü?",
+        "other": "Seçili {count} işlemin önceliği düşürülsün mü?"
       },
       "failed": "Seçili işlemlerin önceliği değiştirilemedi. {error}",
       "done": {
