@@ -54,7 +54,9 @@ fn locker_action(locker: &Locker, shell: Option<&Identity>, restarting: bool) ->
         },
         glyph: if restart { "RestartIcon" } else { "EndIcon" },
         danger: !restart,
-        disabled: locker.create_time.raw() <= 0 || (restart && restarting),
+        disabled: locker.create_time.raw() <= 0
+            || (restart && restarting)
+            || (!restart && !model::changeable(locker.pid)),
     }
 }
 

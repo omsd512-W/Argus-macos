@@ -620,7 +620,7 @@ mod signals {
         create_time: ProcessBirthMs,
         allow_critical: bool,
     ) -> Result<(), ActionError> {
-        if pid <= 1 || pid == std::process::id() {
+        if !super::acts_on(pid) {
             return Err(ActionError::Refused);
         }
         permitted(&verified(pid, create_time)?, allow_critical)?;
@@ -629,7 +629,7 @@ mod signals {
 
     /// Whether `terminate` would end the process, without ending it.
     pub(super) fn terminable(pid: u32, create_time: ProcessBirthMs) -> Result<(), ActionError> {
-        if pid <= 1 || pid == std::process::id() {
+        if !super::acts_on(pid) {
             return Err(ActionError::Refused);
         }
         permitted(&verified(pid, create_time)?, false)?;
@@ -642,7 +642,7 @@ mod signals {
         create_time: ProcessBirthMs,
         priority: Priority,
     ) -> Result<Priority, ActionError> {
-        if pid <= 1 || pid == std::process::id() {
+        if !super::acts_on(pid) {
             return Err(ActionError::Refused);
         }
         let process = verified(pid, create_time)?;
@@ -666,7 +666,7 @@ mod signals {
         on: bool,
     ) -> Result<(), ActionError> {
         // To the call, 0 is the process asking.
-        if pid <= 1 || pid == std::process::id() {
+        if !super::acts_on(pid) {
             return Err(ActionError::Refused);
         }
         verified(pid, create_time)?;
@@ -682,7 +682,7 @@ mod signals {
         create_time: ProcessBirthMs,
         suspend: bool,
     ) -> Result<(), ActionError> {
-        if pid <= 1 || pid == std::process::id() {
+        if !super::acts_on(pid) {
             return Err(ActionError::Refused);
         }
         let process = verified(pid, create_time)?;
@@ -719,6 +719,14 @@ mod signals {
             _ => None,
         }
     }
+}
+
+/// Whether the process can be ended, suspended or changed at all. The rest of
+/// the system runs on the kernel and `launchd`, and Argus takes no action on
+/// itself.
+#[cfg(target_os = "macos")]
+pub fn acts_on(pid: u32) -> bool {
+    pid > 1 && pid != std::process::id()
 }
 
 /// Terminates the process instance identified by `pid` + `create_time`.
@@ -1129,7 +1137,9 @@ mod mac_tests {
                 "{pid}"
             );
             assert!(refused(set_suspended(pid, born, true)), "{pid}");
+            assert!(!super::acts_on(pid), "{pid}");
         }
+        assert!(super::acts_on(spawn().1));
     }
 
     #[test]

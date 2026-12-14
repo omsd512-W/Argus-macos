@@ -131,10 +131,23 @@ pub fn parent_predates(parent: &ProcessRow, child: &ProcessRow) -> bool {
     parent.create_time.0 >= 0 && child.create_time.0 >= 0 && parent.create_time <= child.create_time
 }
 
-/// Whether the process may be ended with its descendants. On macOS all others
-/// descend from the kernel and `launchd`, which cannot be ended themselves.
-pub fn tree_endable(process: &ProcessRow) -> bool {
-    cfg!(not(target_os = "macos")) || process.pid > 1
+/// Whether the process can be ended, suspended or changed at all. On macOS the
+/// actions themselves tell, which refuse the kernel, `launchd` and Argus.
+pub fn changeable(pid: u32) -> bool {
+    #[cfg(target_os = "macos")]
+    {
+        argus_core::actions::acts_on(pid)
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        let _ = pid;
+        true
+    }
+}
+
+/// Whether an action on all of `members` has any that it can be taken on.
+pub fn any_changeable(members: &[&ProcessRow]) -> bool {
+    cfg!(not(target_os = "macos")) || members.iter().any(|member| changeable(member.pid))
 }
 
 /// Whether the process can be observed (`argus_core::watch`). An observation

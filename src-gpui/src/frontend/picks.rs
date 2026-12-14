@@ -263,7 +263,7 @@ impl Desktop {
             )
             .icon("EndIcon")
             .hint("Del")
-            .disabled(!identity_ready)
+            .disabled(!identity_ready || !model::any_changeable(&members))
             .danger(),
             MenuItem::separator(),
         ];

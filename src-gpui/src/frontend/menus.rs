@@ -1638,6 +1638,7 @@ impl Desktop {
         };
         let group = members.len() > 1;
         let identity_ready = members.iter().all(|member| member.create_time.0 >= 0);
+        let endable = identity_ready && model::any_changeable(&members);
         let args = json!({"members": &members, "name": row.title});
         let mut items = Vec::new();
         if self.process.view == ProcessView::Tree && row.expandable {
@@ -1667,7 +1668,7 @@ impl Desktop {
             )
             .icon("EndIcon")
             .hint("Del")
-            .disabled(!identity_ready)
+            .disabled(!endable)
             .danger(),
         );
         if !group {
@@ -1677,7 +1678,7 @@ impl Desktop {
                     FrontendAction::Dialog("endTree".into(), args.clone()),
                 )
                 .icon("BranchEndIcon")
-                .disabled(!identity_ready || !model::tree_endable(primary)),
+                .disabled(!endable),
             );
         }
         if let Some(shell) = desktop_shell_member(&members, self.held.desktop_shell.get()) {
@@ -1707,10 +1708,13 @@ impl Desktop {
                 .icon("SearchIcon"),
             );
         }
-        items.push(MenuItem::new(
-            label("processes.menu.addRule"),
-            FrontendAction::Dialog("ruleScope".into(), json!({"name": primary.name})),
-        ));
+        items.push(
+            MenuItem::new(
+                label("processes.menu.addRule"),
+                FrontendAction::Dialog("ruleScope".into(), json!({"name": primary.name})),
+            )
+            .disabled(!model::any_changeable(&members)),
+        );
         let watch_target = members
             .iter()
             .copied()
@@ -1959,12 +1963,13 @@ impl Desktop {
             .then(|| priorities.into_iter().next().flatten())
             .flatten();
         let efficient = members.iter().all(|member| member.efficiency);
+        let ready = identity_ready && model::any_changeable(members);
         items.push(
             MenuItem::new(
                 label("processes.menu.setPriority"),
                 FrontendAction::CloseOverlay,
             )
-            .disabled(!identity_ready)
+            .disabled(!ready)
             .icon("GaugeIcon")
             .submenu(
                 PRIORITIES
@@ -2005,7 +2010,7 @@ impl Desktop {
                     label(&format!("processes.menu.{kind}")),
                     FrontendAction::CloseOverlay,
                 )
-                .disabled(!identity_ready)
+                .disabled(!ready)
                 .icon(glyph)
                 .submenu(
                     levels
@@ -2027,7 +2032,7 @@ impl Desktop {
                 FrontendAction::Dialog("efficiency".into(), with("on", json!(!efficient))),
             )
             .icon("LeafIcon")
-            .disabled(!identity_ready)
+            .disabled(!ready)
             .checked(efficient),
         );
         // Suspending nests (each call adds one to every thread's suspend count
@@ -2059,7 +2064,7 @@ impl Desktop {
             items.push(
                 MenuItem::new(label(name), FrontendAction::Dialog("suspend".into(), args))
                     .icon(glyph)
-                    .disabled(!identity_ready),
+                    .disabled(!identity_ready || !model::any_changeable(&members)),
             );
         }
         items
@@ -2223,7 +2228,7 @@ impl Desktop {
         )
         .icon("EndIcon")
         .danger()
-        .disabled(pid <= 4 || process.is_none());
+        .disabled(pid <= 4 || process.is_none() || !model::changeable(pid));
         // A program's heading: its PID is there when one process owns them all.
         if row.expandable {
             return vec![
@@ -2518,18 +2523,18 @@ mod tests {
         use argus_core::ProcessRow;
         use serde_json::json;
         let running = ProcessRow {
-            pid: 1,
+            pid: 11,
             name: "Running.exe".into(),
             ..Default::default()
         };
         let paused = ProcessRow {
-            pid: 2,
+            pid: 12,
             name: "Paused.exe".into(),
             suspended: true,
             ..Default::default()
         };
         let frozen = ProcessRow {
-            pid: 3,
+            pid: 13,
             name: "Frozen.exe".into(),
             frozen: true,
             ..Default::default()
@@ -2554,6 +2559,33 @@ mod tests {
             }
         }
         assert_eq!(checked, 2);
+    }
+
+    #[test]
+    fn what_the_actions_refuse_is_not_offered() {
+        use super::Desktop;
+        use argus_core::ProcessRow;
+        use serde_json::json;
+        let process = |pid| ProcessRow {
+            pid,
+            ..Default::default()
+        };
+        // The kernel, `launchd` and Argus on macOS.
+        let refused = [0, 1, std::process::id()].map(process);
+        let offered = |members: &[&ProcessRow]| {
+            let items = Desktop::batch_items(members, &json!({"members": members}), true);
+            let offered = items.iter().filter(|item| !item.disabled).count();
+            (offered, items.len())
+        };
+        for process in &refused {
+            let (offered, items) = offered(&[process]);
+            assert!(items > 2);
+            assert_eq!(offered == 0, cfg!(target_os = "macos"), "{}", process.pid);
+        }
+        // Together with another there is one to act on.
+        let other = process(std::process::id() + 1);
+        let (some, items) = offered(&[&refused[0], &other]);
+        assert_eq!(some, items);
     }
 
     fn device_visibility_item(label: &str, key: &str, hidden: bool) -> MenuItem {

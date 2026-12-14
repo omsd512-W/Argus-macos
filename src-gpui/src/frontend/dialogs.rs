@@ -142,8 +142,17 @@ impl Desktop {
         let members = values(&args["members"]).to_vec();
         let first = members.first().cloned().unwrap_or(Value::Null);
         let pid = first["pid"].to_string();
+        let refused = || {
+            let pid = |member: &Value| member["pid"].as_u64().unwrap_or(0) as u32;
+            theme::mac() && !members.iter().any(|member| model::changeable(pid(member)))
+        };
         // Process actions that apply at once, or ask first.
         match kind {
+            // There is nothing to ask: the answer tells that it is refused.
+            "end" | "endTree" if refused() => {
+                self.process_batch(kind, &args, window, cx);
+                return;
+            }
             "priority" if text(&args, "priority") != "realtime" && !lowers_for_good(&args) => {
                 self.process_batch("priority", &args, window, cx);
                 return;

@@ -385,8 +385,9 @@ impl Desktop {
                     "name": picked.process.map(model::title),
                 });
                 // A group's processes end together; no tree is ended for them.
-                let tree = (!picked.group && picked.process.is_none_or(model::tree_endable))
-                    .then(|| FrontendAction::Dialog("endTree".into(), args.clone()));
+                let tree = (!picked.group
+                    && picked.process.is_none_or(|p| model::changeable(p.pid)))
+                .then(|| FrontendAction::Dialog("endTree".into(), args.clone()));
                 let actions = self.details_actions(
                     &picked,
                     FrontendAction::Dialog("end".into(), args),
@@ -1137,9 +1138,22 @@ impl Desktop {
         let danger = p.danger;
         let on_danger = cx.theme().danger_foreground;
         let control_hover = design_color("control-hover", cx);
+        // Of these there is nothing to wait for: the button shows it and says why.
+        let refused = !model::any_changeable(&picked.members);
+        let ready = !refused
+            && picked
+                .members
+                .iter()
+                .all(|member| member.create_time.0 >= 0);
         let action_button = |id: &'static str, name: String, action: FrontendAction| {
             Button::new(id)
-                .disabled(picked.members.iter().any(|member| member.create_time.0 < 0))
+                .disabled(!ready)
+                .when(refused, |button| {
+                    let why = label("actions.end.error.refused");
+                    button
+                        .opacity(0.5)
+                        .tooltip(move |window, cx| widgets::tooltip(why.clone(), window, cx))
+                })
                 .line_height(theme::line_height())
                 .flex_1()
                 .min_w_0()
