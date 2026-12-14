@@ -645,7 +645,13 @@ mod signals {
         if pid <= 1 || pid == std::process::id() {
             return Err(ActionError::Refused);
         }
-        verified(pid, create_time)?;
+        let process = verified(pid, create_time)?;
+        // A class spans several nice values. Where the process has one of
+        // them, setting the one that stands for the class could only lower it,
+        // which takes root to undo.
+        if class(process.nice) == Some(priority) {
+            return Ok(priority);
+        }
         if unsafe { setpriority(PRIO_PROCESS, pid, nice(priority)) } != 0 {
             return Err(failure("process action setpriority"));
         }
@@ -1234,6 +1240,39 @@ mod mac_tests {
             ),
             Err(super::ActionError::NotFound)
         ));
+    }
+
+    #[test]
+    fn choosing_the_class_a_process_is_in_leaves_its_nice_value() {
+        let nice = |pid| crate::mac_proc::process_identity(pid).unwrap().nice;
+        let own = nice(std::process::id());
+        // Between the values that stand for "normal" and "below normal".
+        for (value, class) in [(3, Priority::Normal), (5, Priority::BelowNormal)] {
+            if own > value {
+                continue;
+            }
+            let child = KillOnDrop(
+                Command::new("/usr/bin/nice")
+                    .args(["-n", &(value - own).to_string(), "/bin/sleep", "30"])
+                    .spawn()
+                    .unwrap(),
+            );
+            let pid = child.0.id();
+            let deadline = Instant::now() + Duration::from_secs(2);
+            while nice(pid) != value && Instant::now() < deadline {
+                std::thread::sleep(Duration::from_millis(10));
+            }
+            let created =
+                ProcessBirthMs::from_raw(crate::mac_proc::process_identity(pid).unwrap().birth_ms);
+            assert_eq!(set_priority(pid, created, class).unwrap(), class);
+            assert_eq!(nice(pid), value);
+            // A lower one is a change.
+            assert_eq!(
+                set_priority(pid, created, Priority::Idle).unwrap(),
+                Priority::Idle
+            );
+            assert_eq!(nice(pid), 19);
+        }
     }
 
     #[test]
