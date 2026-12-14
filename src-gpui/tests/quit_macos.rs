@@ -1,11 +1,11 @@
-//! What Argus leaves when it quits: its history up to the last sample, and
-//! none of its sockets. The program itself runs, hidden, as an instance of
-//! its own in a temporary folder.
+//! What Argus leaves when it quits: its history up to that moment, with the
+//! mark of an orderly end, and neither of its sockets. The program itself
+//! runs, hidden, as an instance of its own in a temporary folder.
 #![cfg(target_os = "macos")]
 
 use std::{
-    collections::HashSet,
     io::Write,
+    os::unix::{ffi::OsStrExt, net::UnixStream},
     path::{Path, PathBuf},
     process::{Child, Command, Stdio},
     time::{Duration, Instant, SystemTime, UNIX_EPOCH},
@@ -16,21 +16,63 @@ fn now_ms() -> i64 {
     since.as_millis() as i64
 }
 
-/// The sockets of every instance of this user.
-fn sockets() -> HashSet<PathBuf> {
+fn wait_until(what: &str, limit: Duration, mut done: impl FnMut() -> bool) {
+    let until = Instant::now() + limit;
+    while !done() {
+        assert!(Instant::now() < until, "{what}");
+        std::thread::sleep(Duration::from_millis(20));
+    }
+}
+
+/// Where the socket `file` of the data folder `data` lies: there or, where the
+/// path is longer than a socket's address, in the user's own folder of the
+/// system under a name that stands for it (`user_socket::path_of`).
+fn socket(data: &Path, file: &str) -> PathBuf {
+    let path = data.join(file);
+    if path.as_os_str().len() <= 103 {
+        return path;
+    }
+    let hash = path
+        .as_os_str()
+        .as_bytes()
+        .iter()
+        .fold(0xcbf2_9ce4_8422_2325_u64, |hash, byte| {
+            (hash ^ u64::from(*byte)).wrapping_mul(0x0100_0000_01b3)
+        });
     let answer = Command::new("/usr/bin/getconf")
         .arg("DARWIN_USER_DIR")
         .output()
         .unwrap();
     let folder = String::from_utf8(answer.stdout).unwrap();
-    std::fs::read_dir(folder.trim())
-        .unwrap()
+    Path::new(folder.trim()).join(format!("argus-{hash:016x}.sock"))
+}
+
+/// Why and when the recordings in the folder began (1) and ended (2 turned
+/// off, 3 quit): the packets with tag 5 of the day files (`argus_core::history`).
+/// None while there is no folder, or a packet that is being written.
+fn marks(history: &Path) -> Option<Vec<(u8, i64)>> {
+    let mut days: Vec<_> = std::fs::read_dir(history)
+        .ok()?
         .filter_map(|entry| Some(entry.ok()?.path()))
-        .filter(|path| {
-            let name = path.file_name().unwrap_or_default().to_string_lossy();
-            name.starts_with("argus-") && name.ends_with(".sock")
-        })
-        .collect()
+        .filter(|path| path.extension().is_some_and(|kind| kind == "hist"))
+        .collect();
+    days.sort();
+    let mut marks = Vec::new();
+    for day in days {
+        let bytes = std::fs::read(day).ok()?;
+        let mut rest = bytes.strip_prefix(b"ARGH\x03")?;
+        while !rest.is_empty() {
+            let (head, tail) = rest.split_first_chunk::<5>()?;
+            let length = u32::from_le_bytes(head[1..].try_into().unwrap()) as usize;
+            let (packet, tail) = tail.split_at_checked(length)?;
+            if head[0] == 5 {
+                let at = i64::from_le_bytes(packet[1..9].try_into().unwrap());
+                marks.push((packet[0], at));
+            }
+            rest = tail;
+        }
+    }
+    Some(marks)
 }
 
 struct Instance(Child);
@@ -55,11 +97,9 @@ impl Instance {
         let asked = now_ms();
         let mut input = self.0.stdin.take().unwrap();
         input.write_all(b"{\"exit\":true}\n").unwrap();
-        let until = Instant::now() + Duration::from_secs(20);
-        while self.0.try_wait().unwrap().is_none() {
-            assert!(Instant::now() < until, "still running");
-            std::thread::sleep(Duration::from_millis(20));
-        }
+        wait_until("still running", Duration::from_secs(20), || {
+            self.0.try_wait().unwrap().is_some()
+        });
         assert!(self.0.wait().unwrap().success());
         asked
     }
@@ -72,48 +112,62 @@ impl Drop for Instance {
     }
 }
 
-#[test]
-#[ignore = "runs the program for some seconds; run explicitly"]
-fn quitting_keeps_the_last_samples_and_leaves_no_socket() {
-    let root = std::env::temp_dir().join(format!("argus-quit-{}", std::process::id()));
+/// Runs an instance with its data under `root` for as long as each of
+/// `sessions` says, in seconds.
+fn quits(root: &Path, in_data_folder: bool, sessions: &[u64]) {
     let identifier = format!("dev.argus.taskmanager.test.quit-{}", std::process::id());
     let settings = root.join("APPDATA").join(&identifier);
-    let history = root.join("LOCALAPPDATA").join(&identifier).join("history");
+    let data = root.join("LOCALAPPDATA").join(&identifier);
+    let history = data.join("history");
     std::fs::create_dir_all(&settings).unwrap();
     std::fs::write(
         settings.join("settings.json"),
-        r#"{"onboarding":99,"updateCheck":false,"hotkeyEnabled":false,"trayInterval":1000,"history":true}"#,
+        r#"{"onboarding":99,"updateCheck":false,"hotkeyEnabled":false,"trayInterval":1000,"history":true,"aiAccess":true}"#,
     )
     .unwrap();
-    let before = sockets();
-    let mut kept = Vec::new();
-    // Shorter than the five seconds a frame covers, and into a second one.
-    for seconds in [2, 6] {
-        let begun = now_ms();
-        let instance = Instance::start(&root, &identifier);
-        let recording = || {
-            let recorded = argus_core::history::range(&history);
-            let file = std::fs::read_dir(&history).is_ok_and(|mut files| files.next().is_some());
-            file || recorded.is_some()
-        };
-        let until = Instant::now() + Duration::from_secs(30);
-        while !recording() && Instant::now() < until {
-            std::thread::sleep(Duration::from_millis(50));
-        }
-        std::thread::sleep(Duration::from_secs(seconds));
-        let asked = instance.quit();
-        let last = argus_core::history::frame(&history, asked);
-        kept.push(last.map(|frame| (frame.ts + frame.span, begun, asked)));
+    let sockets = ["instance.sock", "ai-access.sock"].map(|file| socket(&data, file));
+    for socket in &sockets {
+        assert_eq!(socket.starts_with(&data), in_data_folder, "{socket:?}");
     }
-    let left: Vec<_> = sockets().difference(&before).cloned().collect();
-    std::fs::remove_dir_all(&root).unwrap();
-    for session in kept {
-        let (recorded, begun, asked) = session.expect("no frame at all");
-        // Sampled every second.
+    for (i, seconds) in sessions.iter().enumerate() {
+        let instance = Instance::start(root, &identifier);
+        wait_until("no socket", Duration::from_secs(30), || {
+            sockets.iter().all(|path| UnixStream::connect(path).is_ok())
+        });
+        wait_until("no recording", Duration::from_secs(30), || {
+            marks(&history).is_some_and(|marks| marks.len() == 2 * i + 1)
+        });
+        std::thread::sleep(Duration::from_secs(*seconds));
+        let asked = instance.quit();
+        for socket in &sockets {
+            assert!(!socket.exists(), "{socket:?}");
+        }
+        // Each session is one that quit, and the last when it was asked to.
+        let marks = marks(&history).expect("what is written is whole");
+        assert_eq!(marks.len(), 2 * i + 2);
+        assert!(marks.chunks(2).all(|s| (s[0].0, s[1].0) == (1, 3)));
+        let (begun, quit) = (marks[2 * i].1, marks[2 * i + 1].1);
+        assert!((asked - 5..asked + 5_000).contains(&quit), "{asked} {quit}");
+        // The last frame lasts until then, whenever the last sample was.
+        let last = argus_core::history::frame(&history, quit).expect("no frame at all");
+        let end = last.ts + last.span;
         assert!(
-            recorded > begun && asked - recorded < 2_500,
-            "{recorded} {asked}"
+            last.ts >= begun && (quit - 100..=quit).contains(&end),
+            "{begun} {end} {quit}"
         );
     }
-    assert!(left.is_empty(), "{left:?}");
+}
+
+#[test]
+fn quitting_keeps_the_last_samples_and_leaves_no_socket() {
+    let id = std::process::id();
+    // The address of a socket in the data folder has room in the first only.
+    let short = PathBuf::from(format!("/tmp/argus-quit-{id}"));
+    let long = std::env::temp_dir().join(format!("argus-{}-{id}", "quit".repeat(12)));
+    // Shorter than the five seconds a frame covers, and into a second one.
+    quits(&short, true, &[2, 6]);
+    quits(&long, false, &[1]);
+    for root in [short, long] {
+        std::fs::remove_dir_all(root).unwrap();
+    }
 }

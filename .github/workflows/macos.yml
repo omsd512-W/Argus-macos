@@ -43,7 +43,8 @@ jobs:
       # runner is too slow for.
       - name: Tests
         run: cargo test -p argus -p argus-app -p argus-core -p argus-view-logic -p argus-service-mac --lib --locked -- --skip bounded_worker
-      # The interface as a whole, in a window that is not shown. Left out are
+      # The interface as a whole, in a window that is not shown, and what the
+      # program leaves when it quits (tests/quit_macos.rs). Left out are
       # the two tests that turn a glide around while it is under way: it ends
       # too early where a wait of 8 ms takes this runner several times as long.
       - name: Interface tests
