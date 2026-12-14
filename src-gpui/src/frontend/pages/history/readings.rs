@@ -908,6 +908,10 @@ pub(super) fn catalogue(channels: &[Channel], p: &Palette) -> Vec<Reading> {
         out.push(reading);
     }
     out.retain(|reading| argus_core::history::has_source(&reading.id));
+    // macOS gives a user's own programs what takes the service on Windows.
+    for reading in &mut out {
+        reading.service &= FEATURES.privileged_service;
+    }
     out
 }
 
@@ -1133,7 +1137,25 @@ pub(super) fn sensors_down(
 
 #[cfg(test)]
 mod tests {
-    use super::{SensorsDown, device_of, sensors_down, voltage_axis_range};
+    use super::{
+        Channel, FEATURES, Palette, SensorsDown, catalogue, device_of, sensors_down,
+        voltage_axis_range,
+    };
+
+    #[test]
+    fn a_reading_takes_the_service_only_where_there_is_one() {
+        let channels = ["cpuTemp", "fan.0"].map(|key| Channel {
+            key: key.into(),
+            service: true,
+            ..Default::default()
+        });
+        for channels in [&channels[..], &[]] {
+            let readings = catalogue(channels, &Palette::default());
+            assert!(readings.iter().any(|reading| reading.id == "cpuTemp"));
+            let some = readings.iter().any(|reading| reading.service);
+            assert_eq!(some, FEATURES.privileged_service);
+        }
+    }
 
     #[test]
     fn voltage_axis_defaults_to_core_band_and_widens_for_idle_and_boost() {

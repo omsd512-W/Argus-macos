@@ -318,7 +318,16 @@ impl Desktop {
                 plot = plot.child(curve);
             }
         }
-        if !recorded && let Some(reading) = &reading {
+        // What was recorded is asked for once a minute, and the first readings
+        // are drawn before that. The Windows build says it as upstream does.
+        let drawn = |reading: &Reading| {
+            theme::mac()
+                && points.is_some_and(|points| self.history_drawn(reading, points, (from, to)))
+        };
+        if !recorded
+            && let Some(reading) = &reading
+            && !drawn(reading)
+        {
             plot = plot.child(self.history_unrecorded(reading, cx));
         } else if let (Some(reading), Some(points)) = (&reading, points)
             && let Some(down) = self.history_sensors_down(reading, points, (from, to))
@@ -816,6 +825,17 @@ impl Desktop {
                 }),
             )
             .into_any_element()
+    }
+
+    /// Whether a lane of the reading has anything drawn in its window
+    /// `(from, to)`.
+    fn history_drawn(&self, reading: &Reading, points: &Points, (from, to): (f64, f64)) -> bool {
+        let (from, to) = (from.floor() as i64, to.ceil() as i64);
+        let end = self.history_curve_end(points);
+        reading
+            .keys
+            .iter()
+            .any(|key| points.highest(key, Part::Mean, from, to, end).is_some())
     }
 
     /// A reading not recorded: why, and what records it.
