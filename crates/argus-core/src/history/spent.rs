@@ -1,30 +1,24 @@
-//! What the processes of a frame used, each reading counted for as long as it
-//! covers. macOS only: the Windows build keeps upstream's means over the
-//! samples.
+//! What a frame's samples read, each reading counted for as long as it covers
+//! and divided between the frames that time lies in. macOS only: the Windows
+//! build keeps upstream's means over the samples.
 //!
 //! A rate is over the time since the reading before it, and a frame has no
 //! fixed number of those: two or three at 2 s, others in between when a sample
-//! is asked for, fewer once the window is out of sight, and the last frame ends
-//! when Argus does. Taken for equal parts of their frame, they would make the
-//! same 16 MiB 13 at one moment and 20 at another.
+//! is asked for, one in several frames once the window is out of sight, and
+//! the last frame ends when Argus does. Taken for equal parts of their frame,
+//! they would make the same 16 MiB 13 at one moment and 20 at another.
 //!
-//! - Bytes are recorded whole and once. A frame has all its samples read,
-//!   divided by its own length, which the readers multiply by again. The frame
-//!   in which the cadence changes can have less time sampled than it is long,
-//!   or more, and then tells a lower or a higher rate than there was.
+//! - The sample that begins a frame reaches back into the one before, which is
+//!   written with its part of it, as are the frames in between that have no
+//!   sample. What goes on evenly is recorded evenly, whatever the cadence.
+//! - Bytes are recorded whole and once: what a frame has is divided by its own
+//!   length, which the readers multiply by again.
 //! - Of the processor, the graphics and the power a frame has the mean, never
 //!   above the highest reading. A process that was not listed did nothing; the
 //!   time one was listed without being read is left out.
-//! - A sample counts in the frame it was taken in, as it does for the system's
-//!   readings. Where a frame's samples cover more than its length and the next
-//!   one's will cover less, as every second one's do at 2 s, the surplus goes
-//!   to the next: what goes on evenly is recorded evenly.
 use super::*;
 use std::time::Duration;
 
-/// A surplus below this is left where it is. No cadence is kept to the
-/// millisecond.
-const LEAST_SURPLUS_MS: f64 = 100.;
 /// Past this the time that passed says nothing of what a sample covers.
 const LONGEST_STEP_MS: i64 = 60_000;
 /// How far the time of day and the time awake may drift apart before the Mac
@@ -40,19 +34,31 @@ struct Amount {
     levels: Levels,
     /// I/O, network, disk reads and disk writes.
     bytes: [f64; 4],
-    /// The time it was listed without being read.
-    unread: f64,
+    /// The time the readings cover.
+    read: f64,
+    /// The time it was listed, read or not.
+    listed: f64,
 }
 
 impl Amount {
-    fn add(&mut self, other: &Self, times: f64) {
+    fn add(&mut self, other: &Self) {
         for (sum, more) in self.levels.iter_mut().zip(other.levels) {
-            *sum += more * times;
+            *sum += more;
         }
         for (sum, more) in self.bytes.iter_mut().zip(other.bytes) {
-            *sum += more * times;
+            *sum += more;
         }
-        self.unread += other.unread * times;
+        self.read += other.read;
+        self.listed += other.listed;
+    }
+
+    fn times(&self, n: f64) -> Self {
+        Self {
+            levels: self.levels.map(|level| level * n),
+            bytes: self.bytes.map(|bytes| bytes * n),
+            read: self.read * n,
+            listed: self.listed * n,
+        }
     }
 }
 
@@ -62,6 +68,9 @@ pub(super) struct Step {
     /// None for a recording's first sample, and for one that comes so late
     /// that the time in between says nothing.
     ms: Option<f64>,
+    /// The sampler hands the samples over as it takes them, so that the clock
+    /// tells of the time in between.
+    pub(super) live: bool,
     /// Argus ran all that time.
     pub(super) unbroken: bool,
 }
@@ -69,8 +78,7 @@ pub(super) struct Step {
 /// Tells the steps from one sample to the next.
 #[derive(Default)]
 pub(super) struct Pace {
-    /// The time awake at the last sample, for a recorder that the sampler
-    /// feeds as it goes.
+    /// The time awake at the last sample, for a recorder that is `live`.
     awake: Option<i64>,
 }
 
@@ -80,24 +88,18 @@ impl Pace {
         let ran = awake.zip(self.awake).map(|(now, then)| now - then);
         self.awake = awake;
         let passed = before.map(|before| ts.saturating_sub(before));
-        let ms = |ms: i64| Some(ms.max(0) as f64);
-        match (passed, ran) {
-            (None, _) => Step {
-                ms: None,
-                unbroken: false,
-            },
-            (Some(passed), Some(ran)) if passed.abs_diff(ran) > CLOCKS_APART_MS => Step {
-                ms: ms(ran),
-                unbroken: false,
-            },
-            (Some(passed), Some(_)) => Step {
-                ms: ms(passed),
-                unbroken: passed <= LONGEST_STEP_MS,
-            },
-            (Some(passed), None) => Step {
-                ms: ms(passed).filter(|_| passed <= LONGEST_STEP_MS),
-                unbroken: false,
-            },
+        let soon = |passed: &i64| *passed <= LONGEST_STEP_MS;
+        let (ms, unbroken) = match (passed, ran) {
+            (Some(passed), Some(ran)) if passed.abs_diff(ran) > CLOCKS_APART_MS => {
+                (Some(ran), false)
+            }
+            (Some(_), Some(_)) => (passed, passed.as_ref().is_some_and(soon)),
+            _ => (passed.filter(soon), false),
+        };
+        Step {
+            ms: ms.map(|ms| ms.max(0) as f64),
+            live: awake.is_some(),
+            unbroken,
         }
     }
 }
@@ -106,22 +108,21 @@ impl Pace {
 #[derive(Default)]
 pub(super) struct Covered {
     ms: f64,
-    /// The part of the last one.
-    last: f64,
     /// The window has the recording's first sample. What that covers was
     /// before: it stands for the time the others leave.
     first: bool,
-    /// What goes to the next window.
-    surplus: f64,
+    /// The part of the last one.
+    pub(super) last: f64,
     settled: bool,
 }
 
-impl Covered {
-    fn take(&mut self, step: Step) {
-        self.last = step.ms.unwrap_or(0.);
-        self.ms += self.last;
-        self.first |= step.ms.is_none();
-    }
+/// What part of a reading is in the window before the one it is taken in.
+#[derive(Clone, Copy, Default)]
+struct Part {
+    counters: f64,
+    network: f64,
+    /// Of the time since the sample before.
+    step: f64,
 }
 
 /// One process's part in a window.
@@ -130,108 +131,141 @@ pub(super) struct Spent {
     /// What the recording's first sample read, as rates, and the milliseconds
     /// they were over.
     first: Option<Box<(Amount, f64)>>,
-    earlier: Amount,
-    /// What the last sample that listed it adds, and which of the window's
-    /// that was.
-    last: Amount,
+    total: Amount,
+    /// The last of the window's samples that listed it.
     sample: u32,
     highest: Levels,
     /// The last two readings.
     now: Levels,
     before: Levels,
-    /// It runs on into the next window, with this part of `last`.
-    goes_on: Option<f64>,
-}
-
-/// What the sample that begins the next window tells of a process.
-#[derive(Clone, Copy)]
-enum Next {
-    Read(Levels),
-    /// It runs on, but was not read.
-    Listed,
-    Gone,
-    /// There is no such sample: the window is the last.
-    None,
+    /// The sample that begins the next window lists it, and this part of what
+    /// that reads is here.
+    here: Option<Part>,
 }
 
 fn ms(over: Option<Duration>) -> Option<f64> {
     over.map(|over| over.as_secs_f64() * 1000.)
 }
 
-/// The row has a reading of this sample.
-fn read(p: &crate::ProcessRow) -> bool {
-    !(p.stale || p.sample_reused || p.counters_pending)
-        && p.sampled.counters_over != Some(Duration::ZERO)
+/// One row of a sample, and how long what it tells is over.
+#[derive(Clone, Copy)]
+struct Reading {
+    /// The row has a reading of this sample.
+    read: bool,
+    levels: Levels,
+    rates: [f64; 4],
+    counters: f64,
+    network: f64,
+    step: f64,
 }
 
-fn levels(p: &crate::ProcessRow) -> Levels {
-    [p.cpu, p.gpu, p.power.unwrap_or_default()]
-        .map(|level| if level.is_finite() { level.into() } else { 0. })
-}
-
-impl Spent {
-    /// Adds the window's sample number `sample`, `step` after the one before.
-    fn take(&mut self, p: &crate::ProcessRow, step: Step, sample: u32, groups: RecordGroups) {
+impl Reading {
+    /// `step` is the time since the sample before, where that is known.
+    fn new(p: &crate::ProcessRow, step: Option<f64>, groups: RecordGroups) -> Self {
         let counters = ms(p.sampled.counters_over);
-        let (read, levels) = (read(p), levels(p));
-        // A recording's first sample is weighed when the window is complete.
-        let time = step.ms.unwrap_or(1.);
-        let over = step.ms.and(counters).unwrap_or(time);
-        let network = step.ms.and(ms(p.sampled.traffic_over)).unwrap_or(time);
-        let mut amount = Amount::default();
-        if read {
-            amount.levels = [levels[0] * over, levels[1] * time, levels[2] * over];
-            let io = p.io_read as f64 + p.io_write as f64 + p.io_other as f64;
-            amount.bytes[0] = io * over;
-            if groups.process_disk {
-                amount.bytes[2] = p.disk_read.unwrap_or_default() as f64 * over;
-                amount.bytes[3] = p.disk_write.unwrap_or_default() as f64 * over;
-            }
-            self.before = self.now;
-            self.now = levels;
-            for (highest, level) in self.highest.iter_mut().zip(levels) {
-                *highest = highest.max(level);
-            }
-        } else {
-            amount.unread = time;
-        }
-        if groups.process_network {
-            amount.bytes[1] = (p.net_sent as f64 + p.net_received as f64) * network;
-        }
-        self.sample = sample;
-        if step.ms.is_none() {
-            self.before = self.now;
-            self.first = Some(Box::new((amount, counters.unwrap_or(f64::INFINITY))));
-            return;
-        }
-        self.earlier
-            .add(&std::mem::replace(&mut self.last, amount), 1.);
-        if read {
-            // Longer than since the last sample: it has what that missed.
-            self.earlier.unread = (self.earlier.unread - (over - time).max(0.)).max(0.);
+        let read = !(p.stale || p.sample_reused || p.counters_pending) && counters != Some(0.);
+        let levels = [p.cpu, p.gpu, p.power.unwrap_or_default()];
+        let disk = |rate: Option<u64>| {
+            let recorded = rate.filter(|_| read && groups.process_disk);
+            recorded.unwrap_or_default() as f64
+        };
+        let io = p.io_read as f64 + p.io_write as f64 + p.io_other as f64;
+        let net = p.net_sent as f64 + p.net_received as f64;
+        let time = step.unwrap_or(1.);
+        Self {
+            read,
+            levels: levels.map(|level| if level.is_finite() { level.into() } else { 0. }),
+            rates: [
+                if read { io } else { 0. },
+                if groups.process_network { net } else { 0. },
+                disk(p.disk_read),
+                disk(p.disk_write),
+            ],
+            counters: step.and(counters).unwrap_or(time),
+            network: step.and(ms(p.sampled.traffic_over)).unwrap_or(time),
+            step: time,
         }
     }
 
-    /// Keeps only what the next window starts with; false where there is
-    /// nothing to keep.
-    fn start_over(&mut self) -> bool {
-        let Some(part) = self.goes_on.take() else {
-            return false;
-        };
-        let mut earlier = Amount::default();
-        earlier.add(&self.last, part);
-        *self = Self {
-            earlier,
-            highest: if part > 0. {
-                self.now
+    /// The parts that lie before the last `after` milliseconds.
+    fn before(&self, after: f64) -> Part {
+        let part = |over: f64| {
+            if over > after {
+                (over - after) / over
             } else {
-                Levels::default()
-            },
-            now: self.now,
-            before: self.before,
-            ..Self::default()
+                0.
+            }
         };
-        true
+        Part {
+            counters: part(self.counters),
+            network: part(self.network),
+            step: part(self.step),
+        }
+    }
+
+    fn amount(&self, part: Part, listed: f64) -> Amount {
+        let (counters, network) = (self.counters * part.counters, self.network * part.network);
+        let levels = if self.read {
+            self.levels
+        } else {
+            Levels::default()
+        };
+        Amount {
+            levels: [
+                levels[0] * counters,
+                levels[1] * self.step * part.step,
+                levels[2] * counters,
+            ],
+            bytes: [
+                self.rates[0] * counters,
+                self.rates[1] * network,
+                self.rates[2] * counters,
+                self.rates[3] * counters,
+            ],
+            read: if self.read { counters } else { 0. },
+            listed,
+        }
+    }
+}
+
+impl Spent {
+    /// Adds what the window's sample number `sample` reads, but for what the
+    /// window before has of it. `inside` is the time that covers of this one.
+    fn take(
+        &mut self,
+        p: &crate::ProcessRow,
+        step: Step,
+        groups: RecordGroups,
+        sample: u32,
+        inside: f64,
+    ) {
+        let reading = Reading::new(p, step.ms, groups);
+        self.sample = sample;
+        if reading.read {
+            self.before = self.now;
+            self.now = reading.levels;
+            self.rise(&reading);
+        }
+        let there = self.here.take().unwrap_or_default();
+        let part = Part {
+            counters: 1. - there.counters,
+            network: 1. - there.network,
+            step: 1. - there.step,
+        };
+        if step.ms.is_none() {
+            // Weighed when the window is complete.
+            self.before = self.now;
+            let over = ms(p.sampled.counters_over).unwrap_or(f64::INFINITY);
+            self.first = Some(Box::new((reading.amount(part, 1.), over)));
+        } else {
+            self.total.add(&reading.amount(part, inside));
+        }
+    }
+
+    fn rise(&mut self, reading: &Reading) {
+        for (highest, level) in self.highest.iter_mut().zip(reading.levels) {
+            *highest = highest.max(level);
+        }
     }
 }
 
@@ -241,56 +275,33 @@ impl ProcAcc {
         &mut self,
         p: &crate::ProcessRow,
         step: Step,
-        sample: u32,
         groups: RecordGroups,
+        sample: u32,
+        inside: f64,
     ) {
-        self.spent.take(p, step, sample, groups);
+        self.spent.take(p, step, groups, sample, inside);
     }
 
-    /// What it used in a window `length` milliseconds long that has `samples`,
-    /// as the frame is written with: means, and bytes with the time they are
-    /// over. `next` tells of the sample that begins the next window.
-    fn settle(&mut self, length: f64, covered: &Covered, samples: u32, next: Next) {
-        let spent = &mut self.spent;
-        let listed_to_the_end = spent.sample == samples;
-        let surplus = match next {
-            Next::Read(_) if listed_to_the_end => covered.surplus,
-            _ => 0.,
-        };
-        let part = if surplus > 0. {
-            surplus / covered.last
-        } else {
-            0.
-        };
-        let goes_on = listed_to_the_end && matches!(next, Next::Read(_) | Next::Listed);
-        spent.goes_on = goes_on.then_some(part);
-        let mut total = spent.earlier;
-        total.add(&spent.last, 1. - part);
-        let mut time = covered.ms - surplus;
-        let mut lacking = (length - time).max(0.);
-        if covered.first {
-            let standing_for = std::mem::take(&mut lacking);
-            time += standing_for;
+    /// What it used in a window `length` milliseconds long, as the frame is
+    /// written with: means, and bytes with the time they are over. No reading
+    /// covers the last `left` milliseconds. What goes on evenly did there as
+    /// before and after (`other`); a burst did not. Or else the recording's
+    /// `first` sample stands for them, if the window has that.
+    fn settle(&mut self, length: f64, mut left: f64, first: bool, other: Levels) {
+        let spent = &self.spent;
+        let mut total = spent.total;
+        if first {
+            let standing_for = std::mem::take(&mut left);
             if let Some((rates, over)) = spent.first.as_deref() {
                 let counted = standing_for.min(*over);
-                total.add(rates, counted);
-                lacking = standing_for - counted;
+                total.add(&rates.times(counted));
+                left = standing_for - counted;
             }
         }
-        if listed_to_the_end && lacking > 0. {
-            // The sample that covers this time counts elsewhere. What goes on
-            // evenly did here as before and after; a burst did not.
-            let other = match next {
-                Next::Read(levels) => levels,
-                Next::Listed | Next::Gone => Levels::default(),
-                Next::None => spent.before,
-            };
-            for ((sum, now), other) in total.levels.iter_mut().zip(spent.now).zip(other) {
-                *sum += lacking * now.min(other);
-            }
+        for ((sum, now), other) in total.levels.iter_mut().zip(spent.now).zip(other) {
+            *sum += left * now.min(other);
         }
-        let unread = if time > 0. { total.unread / time } else { 0. };
-        let was_read = length * (1. - unread);
+        let was_read = length - (total.listed - total.read).max(0.);
         let level = |i: usize| {
             if was_read < 1. {
                 return spent.now[i];
@@ -328,24 +339,47 @@ impl ProcAcc {
 
     /// Keeps of the process only what the next window starts with; false
     /// where it does not run on into that.
-    pub(super) fn start_over(&mut self) -> bool {
-        let mut spent = std::mem::take(&mut self.spent);
-        let goes_on = spent.start_over();
+    fn start_over(&mut self) -> bool {
+        let spent = std::mem::take(&mut self.spent);
         *self = Self {
             name: self.name.clone(),
             pid: self.pid,
             create_time: self.create_time,
-            spent,
+            spent: Spent {
+                now: spent.now,
+                before: spent.before,
+                here: spent.here,
+                ..Spent::default()
+            },
             ..Self::default()
         };
-        goes_on
+        self.spent.here.is_some()
     }
 }
 
+/// How far the sample that begins the next window reaches back into this one.
+#[derive(Clone, Copy)]
+pub(super) struct Reach {
+    at: i64,
+    /// The milliseconds it covers of this window, and of the next.
+    pub(super) before: f64,
+    after: f64,
+}
+
 impl Window {
-    /// Takes in how long it is since the sample before.
-    pub(super) fn cover(&mut self, step: Step) {
-        self.covered.take(step);
+    /// Takes in the time the window's newest sample covers, and answers what
+    /// that counts for among its readings of the system.
+    pub(super) fn cover(&mut self, step: Step) -> u32 {
+        let since_start = (self.last - self.start) as f64;
+        self.covered.last = step.ms.unwrap_or(0.).min(since_start);
+        self.covered.ms += self.covered.last;
+        self.covered.first |= step.ms.is_none();
+        // As much as any other, where the clock does not tell.
+        if step.live {
+            self.covered.last.max(1.) as u32
+        } else {
+            1
+        }
     }
 
     /// Where Argus ran all the time, a window lasts until the next one, for
@@ -358,63 +392,124 @@ impl Window {
         }
     }
 
-    /// How much of its last sample the window leaves to the next, which starts
-    /// with the sample `next`: what that will lack if the cadence stays.
-    fn surplus(&self, next: &Snapshot, step: Step) -> f64 {
-        let begins = align(next.timestamp, 0, FRAME_MS);
-        let Some(step) = step
-            .ms
-            .filter(|step| *step >= 1. && self.start + self.length() == begins)
-        else {
-            return 0.;
-        };
-        let left = (begins + FRAME_MS - 1 - next.timestamp) as f64;
-        let coming = step * (1. + (left / step).floor());
-        let spare = if self.covered.first {
-            self.covered.last
-        } else {
-            self.covered.ms - self.length() as f64
-        };
-        let surplus = (FRAME_MS as f64 - coming).min(spare).min(self.covered.last);
-        if surplus < LEAST_SURPLUS_MS {
-            0.
-        } else {
-            surplus
+    /// None where the next window does not go on from this one's end. Without
+    /// the clock, nothing tells that it does where each frame has one sample.
+    pub(super) fn reach(&self, next: &Snapshot, step: Step) -> Option<Reach> {
+        let (at, end) = (next.timestamp, self.start + self.length());
+        let ms = step.ms?;
+        let goes_on = step.unbroken || (!step.live && ms < FRAME_MS as f64);
+        if !goes_on || (end != align(at, 0, FRAME_MS) && end != at) {
+            return None;
         }
+        let after = (at - end) as f64;
+        (ms > after).then_some(Reach {
+            at,
+            before: ms - after,
+            after,
+        })
     }
 
     /// Turns what the samples read into what the window is written with, once.
     /// `next` is the sample that begins the next window, if one does.
-    pub(super) fn settle(&mut self, next: Option<(&Snapshot, Step)>) {
+    pub(super) fn settle(
+        &mut self,
+        next: Option<(&Snapshot, Step)>,
+        groups: RecordGroups,
+        adapters: &[(u64, u16)],
+    ) {
         if std::mem::replace(&mut self.covered.settled, true) {
             return;
         }
-        let length = self.length() as f64;
-        self.covered.surplus = next.map_or(0., |(next, step)| self.surplus(next, step));
-        let following: HashMap<_, _> = next
-            .iter()
-            .flat_map(|(next, _)| &next.processes)
-            .map(|p| (instance(p), p))
-            .collect();
-        for (key, process) in &mut self.procs {
-            let row = following.get(&**key).filter(|p| p.name == process.name);
-            let of_next = match row {
-                Some(p) if read(p) => Next::Read(levels(p)),
-                Some(_) => Next::Listed,
-                None if next.is_some() => Next::Gone,
-                None => Next::None,
-            };
-            process.settle(length, &self.covered, self.samples, of_next);
+        for process in self.procs.values_mut() {
+            process.spent.here = None;
         }
+        let mut following = HashMap::new();
+        if let Some((next, step)) = next {
+            if let Some(reach) = self.reach(next, step) {
+                for p in &next.processes {
+                    self.give(p, step, reach, groups, adapters);
+                }
+            } else {
+                following.extend(next.processes.iter().map(|p| (instance(p), p)));
+            }
+        }
+        let length = self.length() as f64;
+        let left = (length - self.covered.ms).max(0.);
+        for (key, process) in &mut self.procs {
+            if process.spent.here.is_some() {
+                process.settle(length, 0., false, Levels::default());
+                continue;
+            }
+            let row = following.get(&**key).filter(|p| p.name == process.name);
+            process.spent.here = row.map(|_| Part::default());
+            let other = match row.map(|p| Reading::new(p, None, groups)) {
+                // Not listed by the last sample, it was gone before.
+                _ if process.spent.sample != self.samples => Levels::default(),
+                Some(reading) if reading.read => reading.levels,
+                None if next.is_none() => process.spent.before,
+                _ => Levels::default(),
+            };
+            process.settle(length, left, self.covered.first, other);
+        }
+    }
+
+    /// Gives a process what the sample that begins the next window reads of
+    /// the time it ran in this one.
+    fn give(
+        &mut self,
+        p: &crate::ProcessRow,
+        step: Step,
+        reach: Reach,
+        groups: RecordGroups,
+        adapters: &[(u64, u16)],
+    ) {
+        let reading = Reading::new(p, step.ms, groups);
+        let (mut part, mut listed) = (reading.before(reach.after), reach.before);
+        let key = instance(p);
+        let same = self.procs.get(&*key).map(|process| process.name == p.name);
+        if same != Some(true) {
+            // Only the clock tells whether it ran before this sample's window.
+            if !reading.read || !step.unbroken || self.procs.len() >= MAX_INSTANCES {
+                return;
+            }
+            if same.is_some() {
+                self.part_programs(&key, &p.name);
+            } else {
+                // What it used, it used since it started.
+                let (born, end) = (p.create_time.raw(), reach.at - reach.after as i64);
+                if born <= self.last || born >= end {
+                    return;
+                }
+                listed = (end - born) as f64;
+                let part_of_all = listed / (reach.at - born) as f64;
+                part = Part {
+                    counters: part_of_all,
+                    network: part_of_all,
+                    step: part_of_all,
+                };
+            }
+        }
+        let key = p.instance_key.clone().unwrap_or_else(|| (&*key).into());
+        let process = self.procs.entry(key).or_insert_with(|| {
+            let mut process = ProcAcc::new(p);
+            process.hold(p, groups);
+            process
+        });
+        if reading.read && part.counters > 0. {
+            process.tell(p, groups, adapters);
+            process.spent.rise(&reading);
+        } else if !process.measured {
+            // Nothing is written of it here that could tell.
+            part = Part::default();
+        }
+        process.spent.total.add(&reading.amount(part, listed));
+        process.spent.here = Some(part);
     }
 
     /// Starts the next window with what goes on from this one.
     pub(super) fn carry_on(&mut self) {
         self.procs.retain(|_, process| process.start_over());
-        self.covered = Covered {
-            ms: self.covered.surplus,
-            ..Covered::default()
-        };
+        self.covered = Covered::default();
     }
 
     /// A process that becomes another program (`exec`) stays the same
@@ -616,8 +711,9 @@ mod tests {
         ];
         for (name, steps) in cadences {
             // The burst is in each of the samples once.
-            for burst in 0..steps.len() {
-                let mut run = Recorded::new(&format!("cadence-{name}-{burst}"));
+            for (burst, live) in (0..steps.len()).flat_map(|i| [(i, false), (i, true)]) {
+                let mut run = Recorded::new(&format!("cadence-{name}-{burst}-{live}"));
+                run.rec.awake_all_along = live;
                 run.sample(200, vec![busy(1, "steady", 0)]);
                 let mut steady = 0;
                 for (i, &(at, step)) in steps.iter().enumerate() {
@@ -632,9 +728,14 @@ mod tests {
                 let written = run.written("brief", 0, 40_000);
                 assert!(whole(written, steps[burst].1), "{name} {burst}: {written}");
                 assert_eq!(run.written("steady", 0, 40_000), steady, "{name}");
-                for frame in run.frames() {
-                    let steady = of(&frame, "steady");
+                let frames = run.frames();
+                for (i, frame) in frames.iter().enumerate() {
+                    let steady = of(frame, "steady");
                     assert_eq!((steady.cpu, steady.power), (50., Some(10.)), "{name}");
+                    // Nothing is read after the last sample.
+                    if live && i + 1 < frames.len() {
+                        assert_eq!(steady.disk_write, Some(4_000.), "{name} {i}");
+                    }
                     if let Some(brief) = frame.processes.iter().find(|p| p.pid == 2) {
                         assert!(brief.cpu <= 50., "{name} {burst}: {}", brief.cpu);
                     }
@@ -687,31 +788,67 @@ mod tests {
     }
 
     #[test]
-    fn frames_without_a_sample_have_what_the_sample_before_them_read() {
+    fn frames_without_a_sample_have_what_the_next_one_reads_of_them() {
         for step in [10_000, 30_000] {
             let mut run = Recorded::new(&format!("between-{step}"));
             run.rec.awake_all_along = true;
             for i in 0..5 {
-                let mut processes = vec![busy(1, "steady", 1_000)];
+                let mut steady = busy(1, "steady", 1_000);
                 if i == 2 {
-                    processes.push(busy(2, "brief", WRITTEN * 1_000 / step as u64));
+                    steady.disk_read = Some(WRITTEN * 1_000 / step as u64);
                 }
-                run.sample(200 + i * step, processes);
+                run.sample(200 + i * step, vec![steady]);
             }
             let end = run.last - 200;
             run.close();
-            let (frames, written) = (run.frames(), run.written("brief", 0, end + 60_000));
-            assert!(whole(written, step), "{step}: {written}");
+            let frames = run.frames();
             assert_eq!(frames.len() as i64, end / FRAME_MS + 1);
             assert!(gaps(&run.dir, BASE, BASE + end).is_empty());
-            // All but the first window, which has no more than its own second,
-            // and the last, which nothing here tells how long to make.
-            for frame in frames
-                .iter()
-                .filter(|f| (BASE + step..BASE + end).contains(&f.ts))
-            {
+            let mut read = 0.;
+            // All but the last window, which nothing here tells how long to make.
+            for frame in frames.iter().filter(|f| f.ts < BASE + end) {
                 let steady = of(frame, "steady");
                 assert_eq!((steady.cpu, steady.disk_write), (50., Some(1_000.)));
+                let bytes = steady.disk_read.unwrap() * frame.span as f64 / 1_000.;
+                // Not before the second sample's window, nor after the third's.
+                let at = frame.ts - BASE;
+                assert_eq!(bytes > 0., (step..3 * step).contains(&at), "{at}");
+                read += bytes;
+            }
+            assert!(whole(read.round() as u64, step), "{step}: {read}");
+        }
+    }
+
+    #[test]
+    fn the_system_is_read_for_as_long_as_a_sample_covers() {
+        for (first, step) in [
+            (200, 500),
+            (200, 1_000),
+            (1_200, 2_000),
+            (200, 2_000),
+            (1_700, 5_000),
+            (3_300, 10_000),
+        ] {
+            for burst in 1..8 {
+                let mut run = Recorded::new(&format!("system-{first}-{step}-{burst}"));
+                run.rec.awake_all_along = true;
+                for i in 0..12 {
+                    let cpu = if i == burst { 80. } else { 0. };
+                    run.rec
+                        .record(&snapshot(BASE + first + i * step, cpu, vec![]));
+                    run.last = first + i * step;
+                }
+                run.close();
+                let used: f64 = run
+                    .frames()
+                    .iter()
+                    .map(|f| f.system["cpu"].unwrap() * f.span as f64)
+                    .sum();
+                let expected = 80. * step as f64;
+                assert!(
+                    (used / expected - 1.).abs() < 1e-3,
+                    "{first} {step}: {used}"
+                );
             }
         }
     }
@@ -768,12 +905,14 @@ mod tests {
         run.close();
         let frames = run.frames();
         let first = of(&frames[0], "late");
-        // 0.8 s and 1 s at 50 %, 2 s at 20 %; 1 s was not read.
-        assert!((first.cpu - 130. / 3.8).abs() < 1e-3, "{}", first.cpu);
-        let bytes = 800. + 1_000. + 8_000.;
+        // A second at 50 %, two at 20 %; the rest was not read.
+        assert!((first.cpu - 30.).abs() < 1e-3, "{}", first.cpu);
+        let bytes = 1_000. + 8_000.;
         assert!((first.io - bytes / 4.8).abs() < 1e-6, "{}", first.io);
         assert!((first.net - bytes / 4.8).abs() < 1e-6, "{}", first.net);
-        assert_eq!(of(&frames[1], "late").cpu, 30.);
+        // Nothing is read after the last sample, which had more than the one
+        // before: that second counts as that did.
+        assert_eq!(of(&frames[1], "late").cpu, 25.);
     }
 
     #[test]
@@ -812,5 +951,61 @@ mod tests {
         );
         assert_eq!(frames[2].processes.len(), 1);
         assert_eq!(run.written("bravo", 0, 20_000), WRITTEN);
+    }
+
+    #[test]
+    fn what_began_before_the_frame_ended_is_in_it_from_then_on() {
+        let mut run = Recorded::new("began");
+        run.rec.awake_all_along = true;
+        let born = |at: i64| ProcessRow {
+            create_time: (BASE + at).into(),
+            ..busy(2, "late", 4_000)
+        };
+        let older = |name: &str, bytes: u64| ProcessRow {
+            instance_key: Some("7:1".into()),
+            ..busy(7, name, bytes)
+        };
+        for i in 0..5 {
+            run.sample(200 + i * 1_000, vec![older("alpha", 0)]);
+        }
+        // Out of sight, the next sample is a while after: `late` started at
+        // 5.2 s and uses the same all the time, and `bravo` runs instead of
+        // `alpha`, nothing tells since when.
+        let late = ProcessRow {
+            // Over the time since the last sample, as the sampler has it.
+            disk_write: Some(3_600),
+            io_write: 3_600,
+            cpu: 45.,
+            ..born(5_200)
+        };
+        run.sample(14_200, vec![late, older("bravo", 1_000)]);
+        for i in 0..7 {
+            run.sample(15_200 + i * 1_000, vec![born(5_200), older("bravo", 1_000)]);
+        }
+        run.close();
+        assert_eq!(run.written("late", 0, 30_000), 36_000 + 28_000);
+        assert_eq!(run.written("alpha", 0, 30_000), 0);
+        assert_eq!(run.written("bravo", 0, 30_000), 10_000 + 7_000);
+        // The window from 0.2 s to 10 s, and the frames after it.
+        let frames = run.frames();
+        let at = |name: &str, i: usize| of(&frames[i], name).disk_write.unwrap();
+        assert!(
+            (at("late", 1) - 4_000. * 4.8 / 9.8).abs() < 1.,
+            "{}",
+            at("late", 1)
+        );
+        for i in [2, 3] {
+            assert_eq!((at("late", i), at("bravo", i)), (4_000., 1_000.), "{i}");
+            assert_eq!(of(&frames[i], "late").cpu, 50.);
+        }
+        // What started after the frame is not in it.
+        let mut run = Recorded::new("began-after");
+        run.rec.awake_all_along = true;
+        run.sample(4_200, vec![]);
+        run.sample(5_200, vec![born(5_100)]);
+        run.sample(6_200, vec![born(5_100)]);
+        run.close();
+        assert!(run.frames()[0].processes.is_empty());
+        assert_eq!(run.written("late", 5_000, 10_000), 8_000);
     }
 }

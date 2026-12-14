@@ -37,6 +37,67 @@ pub(super) struct ProcAcc {
 }
 
 impl ProcAcc {
+    pub(super) fn new(p: &crate::ProcessRow) -> Self {
+        let mut process = Self {
+            name: p.name.clone(),
+            pid: p.pid,
+            ..Self::default()
+        };
+        process.identify(p);
+        process
+    }
+
+    fn identify(&mut self, p: &crate::ProcessRow) {
+        if matches!(
+            p.create_time.birth(),
+            crate::identity::BirthTime::Verified(_)
+        ) {
+            self.create_time = p.create_time;
+        }
+    }
+
+    /// The most it holds, of which a frame has the highest.
+    pub(super) fn hold(&mut self, p: &crate::ProcessRow, groups: RecordGroups) {
+        if groups.process_gpu {
+            self.gpu_mem = self.gpu_mem.max(p.gpu_dedicated);
+            self.threads = self.threads.max(p.threads);
+            self.handles = self.handles.max(p.handles);
+        }
+        self.mem = self.mem.max(p.private_ws);
+    }
+
+    /// What it uses, as a row with a reading tells.
+    pub(super) fn tell(
+        &mut self,
+        p: &crate::ProcessRow,
+        groups: RecordGroups,
+        adapters: &[(u64, u16)],
+    ) {
+        self.measured = true;
+        if let Some(v) = p.disk_read.filter(|_| groups.process_disk) {
+            self.disk_read.add(v as f64);
+        }
+        if let Some(v) = p.disk_write.filter(|_| groups.process_disk) {
+            self.disk_write.add(v as f64);
+        }
+        if let Some(v) = p.power {
+            self.power.add(v as f64);
+        }
+        self.cpu += p.cpu as f64;
+        self.io += p.io_read as f64 + p.io_write as f64 + p.io_other as f64;
+        self.gpu += p.gpu as f64;
+        if p.gpu > 0. {
+            if adapters.is_empty() {
+                self.gpu_shares.untold += f64::from(p.gpu);
+            } else {
+                add_adapter_use(&mut self.gpu_shares, adapters, &p.gpu_engines);
+            }
+        }
+        if groups.process_network {
+            self.net += p.net_sent as f64 + p.net_received as f64;
+        }
+    }
+
     pub(super) fn divisor(&self, samples: u32) -> f64 {
         if self.bytes_over.is_some() {
             return 1.;
@@ -280,7 +341,7 @@ impl HistoryRecorder {
                 .saturating_sub(self.window.last)
                 .clamp(1, FRAME_MS);
             #[cfg(target_os = "macos")]
-            self.window.settle(Some((s, step)));
+            self.complete(s, step);
             self.flush_window();
             self.recording = recording;
             self.measurement = Measurement::default();
@@ -297,7 +358,7 @@ impl HistoryRecorder {
                 self.window.interval = slot - self.window.last;
             }
             #[cfg(target_os = "macos")]
-            self.window.settle(Some((s, step)));
+            self.complete(s, step);
             self.flush_window();
         }
         let first_sample = changed.is_some() || self.live.samples.is_empty();
@@ -324,6 +385,9 @@ impl HistoryRecorder {
             .and_then(|file| file.recorded_until)
             .is_some_and(|end| s.timestamp < end)
         {
+            // What went on from the window before goes on no further.
+            #[cfg(target_os = "macos")]
+            self.window.procs.clear();
             return;
         }
         if self
@@ -376,11 +440,13 @@ impl HistoryRecorder {
         w.last = s.timestamp;
         w.samples = w.samples.saturating_add(1);
         #[cfg(target_os = "macos")]
-        w.cover(step);
+        let weight = w.cover(step);
+        #[cfg(not(target_os = "macos"))]
+        let weight = 1;
         w.values.resize(values.len(), Mean::default());
         w.present.resize(values.len(), false);
         for (i, &v) in values.iter().enumerate() {
-            w.values[i].add(v);
+            w.values[i].add_over(v, weight);
             w.present[i] |= v != f64::NEG_INFINITY;
         }
         w.cpu_peak = w.cpu_peak.max(s.system.cpu);
@@ -459,54 +525,35 @@ impl HistoryRecorder {
                     continue;
                 }
                 let key = p.instance_key.clone().unwrap_or_else(|| Arc::from(lookup));
-                w.procs.entry(key).or_insert_with(|| ProcAcc {
-                    name: p.name.clone(),
-                    pid: p.pid,
-                    ..Default::default()
-                })
+                w.procs.entry(key).or_insert_with(|| ProcAcc::new(p))
             };
-            if matches!(
-                p.create_time.birth(),
-                crate::identity::BirthTime::Verified(_)
-            ) {
-                acc.create_time = p.create_time;
-            }
+            acc.identify(p);
             #[cfg(target_os = "macos")]
-            acc.spend(p, step, w.samples, self.recording.groups);
+            acc.spend(p, step, self.recording.groups, w.samples, w.covered.last);
             if p.stale || p.sample_reused || p.counters_pending {
                 acc.missing = acc.missing.saturating_add(1);
                 continue;
             }
-            acc.measured = true;
-            if let Some(v) = p.disk_read.filter(|_| self.recording.groups.process_disk) {
-                acc.disk_read.add(v as f64);
-            }
-            if let Some(v) = p.disk_write.filter(|_| self.recording.groups.process_disk) {
-                acc.disk_write.add(v as f64);
-            }
-            if let Some(v) = p.power {
-                acc.power.add(v as f64);
-            }
-            if self.recording.groups.process_gpu {
-                acc.gpu_mem = acc.gpu_mem.max(p.gpu_dedicated);
-                acc.threads = acc.threads.max(p.threads);
-                acc.handles = acc.handles.max(p.handles);
-            }
-            acc.cpu += p.cpu as f64;
-            acc.mem = acc.mem.max(p.private_ws);
-            acc.io += p.io_read as f64 + p.io_write as f64 + p.io_other as f64;
-            acc.gpu += p.gpu as f64;
-            if p.gpu > 0. {
-                if self.gpu_adapters.is_empty() {
-                    acc.gpu_shares.untold += f64::from(p.gpu);
-                } else {
-                    add_adapter_use(&mut acc.gpu_shares, &self.gpu_adapters, &p.gpu_engines);
-                }
-            }
-            if self.recording.groups.process_network {
-                acc.net += p.net_sent as f64 + p.net_received as f64;
+            acc.hold(p, self.recording.groups);
+            acc.tell(p, self.recording.groups, &self.gpu_adapters);
+        }
+    }
+
+    /// Completes the window with what the sample that begins the next one reads
+    /// of its last part (`spent`).
+    #[cfg(target_os = "macos")]
+    fn complete(&mut self, s: &Snapshot, step: Step) {
+        let groups = self.recording.groups;
+        if step.live
+            && let Some(reach) = self.window.reach(s, step)
+        {
+            let values = readings(&mut self.catalog, s, groups);
+            for (mean, v) in self.window.values.iter_mut().zip(values) {
+                mean.add_over(v, reach.before as u32);
             }
         }
+        self.window
+            .settle(Some((s, step)), groups, &self.gpu_adapters);
     }
 
     /// How long before `ts`, which is now, the last sample was.
@@ -592,7 +639,7 @@ impl HistoryRecorder {
         let mut w = std::mem::take(&mut self.window);
         (w.programs, w.program_count) = programs_of(&w.last_names);
         #[cfg(target_os = "macos")]
-        w.settle(None);
+        w.settle(None, self.recording.groups, &self.gpu_adapters);
         if self.file.is_none() && !self.can_retry_io() {
             w.reset();
             self.window = w;
@@ -814,9 +861,13 @@ pub(super) struct Mean {
 }
 impl Mean {
     pub(super) fn add(&mut self, v: f64) {
+        self.add_over(v, 1);
+    }
+    /// Counts for `n` of the others.
+    pub(super) fn add_over(&mut self, v: f64, n: u32) {
         if v.is_finite() {
-            self.sum += v;
-            self.n = self.n.saturating_add(1);
+            self.sum += v * f64::from(n);
+            self.n = self.n.saturating_add(n);
         }
     }
     pub(super) fn get(self) -> Option<f64> {
