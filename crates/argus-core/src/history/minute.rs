@@ -322,7 +322,7 @@ impl Aggregate {
                     _ => p.disk_read.unwrap_or_default() + p.disk_write.unwrap_or_default(),
                 }
             },
-            |id| (ids[id].pid, ids[id].created),
+            |id| (ids[id].pid, ids[id].created, &*ids[id].name),
         );
         picked.sort_unstable();
         let mut rows = Vec::new();

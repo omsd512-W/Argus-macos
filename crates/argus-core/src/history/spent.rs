@@ -416,6 +416,28 @@ impl Window {
             ..Covered::default()
         };
     }
+
+    /// A process that becomes another program (`exec`) stays the same
+    /// instance. What it used up to then is the former program's.
+    pub(super) fn part_programs(&mut self, instance: &str, name: &str) {
+        if self
+            .procs
+            .get(instance)
+            .is_none_or(|process| *process.name == *name)
+        {
+            return;
+        }
+        let Some((key, former)) = self.procs.remove_entry(instance) else {
+            return;
+        };
+        let aside = |name: &str| -> Arc<str> { format!("{instance}\n{name}").into() };
+        // It may have been this one before.
+        let again = self.procs.remove(&aside(name));
+        self.procs.insert(aside(&former.name), former);
+        if let Some(again) = again {
+            self.procs.insert(key, again);
+        }
+    }
 }
 
 /// What tells the instances apart: the key a row has, or else its PID and
@@ -752,5 +774,43 @@ mod tests {
         assert!((first.io - bytes / 4.8).abs() < 1e-6, "{}", first.io);
         assert!((first.net - bytes / 4.8).abs() < 1e-6, "{}", first.net);
         assert_eq!(of(&frames[1], "late").cpu, 30.);
+    }
+
+    #[test]
+    fn a_program_run_by_another_has_its_own_row() {
+        let mut run = Recorded::new("exec");
+        let instance = |row: ProcessRow| ProcessRow {
+            instance_key: Some("7:1".into()),
+            ..row
+        };
+        for i in 0..5 {
+            run.sample(200 + i * 1_000, vec![instance(idle(7, "alpha"))]);
+        }
+        // `alpha` waits, `bravo` writes, and `alpha` is run once more.
+        let then = [
+            idle(7, "alpha"),
+            busy(7, "bravo", WRITTEN),
+            idle(7, "bravo"),
+            busy(7, "alpha", 5_000),
+            idle(7, "alpha"),
+            idle(7, "alpha"),
+        ];
+        for (i, row) in then.into_iter().enumerate() {
+            run.sample(5_200 + i as i64 * 1_000, vec![instance(row)]);
+        }
+        run.close();
+        let frames = run.frames();
+        let mut held: Vec<_> = frames[1]
+            .processes
+            .iter()
+            .map(|p| (&*p.name, p.pid, p.io * 5., p.cpu))
+            .collect();
+        held.sort_by_key(|row| row.0);
+        assert_eq!(
+            held,
+            [("alpha", 7, 5_000., 10.), ("bravo", 7, WRITTEN as f64, 10.)]
+        );
+        assert_eq!(frames[2].processes.len(), 1);
+        assert_eq!(run.written("bravo", 0, 20_000), WRITTEN);
     }
 }

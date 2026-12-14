@@ -450,6 +450,8 @@ impl HistoryRecorder {
                     &fallback_key
                 }
             };
+            #[cfg(target_os = "macos")]
+            w.part_programs(lookup, &p.name);
             let acc = if let Some(acc) = w.procs.get_mut(lookup) {
                 acc
             } else {
@@ -706,7 +708,7 @@ impl HistoryRecorder {
                     }
                 }
             },
-            |p| (p.pid, p.create_time.raw()),
+            |p| (p.pid, p.create_time.raw(), &*p.name),
         );
         let size = file.writer.frame(
             &mut file.out,
@@ -771,11 +773,11 @@ fn programs_of(names: &[Arc<str>]) -> (Vec<(Arc<str>, u32)>, u32) {
 
 /// Each resource contributes its busiest distinct instances. An unknown/pending
 /// observation is removed by the caller before ranking.
-pub(super) fn select<T: Copy>(
+pub(super) fn select<T: Copy, I: Ord>(
     mut rows: Vec<T>,
     cap: u32,
     score: impl Fn(T, usize) -> f64,
-    identity: impl Fn(T) -> (u32, i64),
+    identity: impl Fn(T) -> I,
 ) -> Vec<T> {
     if cap == 0 {
         return rows;
