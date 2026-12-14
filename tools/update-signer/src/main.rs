@@ -5,6 +5,10 @@
 //!       its password), and <file>.pqsig, the ML-DSA-65 signature, when
 //!       ARGUS_PQ_SIGNING_KEY is set. The file's name says what it is
 //!       (argus_update_signature::Artifact::of_file_name).
+//!   argus-update-signer keygen <secret key file>
+//!       Makes a minisign key: writes the secret key, as ARGUS_SIGNING_PRIVATE_KEY
+//!       takes it, to a new file and prints the public key for
+//!       resources/app.json. The macOS port signs its releases with one.
 //!   argus-update-signer pq-keygen <secret key file>
 //!       Makes an ML-DSA-65 key: writes the secret key to a new file and prints
 //!       the public key for resources/app.json (`updater.pqPubkeys`).
@@ -64,18 +68,48 @@ fn sign_release(version: &str, file: &str) -> Result<()> {
     Ok(())
 }
 
+/// A minisign key pair as the release job and resources/app.json have them:
+/// base64 of the secret and the public key's text.
+fn key_pair(password: String) -> Result<(String, String)> {
+    let (mut public, mut secret) = (Vec::new(), Vec::new());
+    minisign::KeyPair::generate_and_write_encrypted_keypair(
+        &mut public,
+        &mut secret,
+        None,
+        Some(password),
+    )?;
+    Ok((STANDARD.encode(secret), STANDARD.encode(public)))
+}
+
+fn keygen(file: &str) -> Result<()> {
+    let password = std::env::var("ARGUS_SIGNING_PRIVATE_KEY_PASSWORD").unwrap_or_default();
+    let (secret, public) = key_pair(password)?;
+    write_secret(file, &secret)?;
+    println!("public key (resources/app.json):");
+    println!("{public}");
+    Ok(())
+}
+
+/// Writes a secret key to a new file, for the user alone.
+fn write_secret(file: &str, text: &str) -> Result<()> {
+    let mut options = fs::OpenOptions::new();
+    options.write(true).create_new(true);
+    #[cfg(unix)]
+    std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
+    options
+        .open(file)
+        .and_then(|mut out| std::io::Write::write_all(&mut out, text.as_bytes()))
+        .with_context(|| format!("writing {file}"))?;
+    println!("secret key written to {file}; keep it offline, never in the repository");
+    Ok(())
+}
+
 fn pq_keygen(file: &str) -> Result<()> {
     let mut seed = [0u8; 32];
     getrandom::fill(&mut seed).map_err(|e| anyhow::anyhow!("system random numbers: {e}"))?;
     let key = SecretKey::from_seed(seed);
     seed.fill(0);
-    fs::OpenOptions::new()
-        .write(true)
-        .create_new(true)
-        .open(file)
-        .and_then(|mut out| std::io::Write::write_all(&mut out, key.encode().as_bytes()))
-        .with_context(|| format!("writing {file}"))?;
-    println!("secret key written to {file}; keep it offline, never in the repository");
+    write_secret(file, &key.encode())?;
     print_public(&key);
     Ok(())
 }
@@ -89,6 +123,7 @@ fn print_public(key: &SecretKey) {
 fn main() -> Result<()> {
     let args: Vec<_> = std::env::args().skip(1).collect();
     match args.as_slice() {
+        [command, file] if command == "keygen" => keygen(file),
         [command, file] if command == "pq-keygen" => pq_keygen(file),
         [command, file] if command == "pq-public" => {
             let text = fs::read_to_string(file).with_context(|| format!("reading {file}"))?;
@@ -97,7 +132,7 @@ fn main() -> Result<()> {
         }
         [version, file] => sign_release(version, file),
         _ => anyhow::bail!(
-            "usage: argus-update-signer VERSION FILE | pq-keygen SECRET_FILE | pq-public SECRET_FILE"
+            "usage: argus-update-signer VERSION FILE | keygen SECRET_FILE | pq-keygen SECRET_FILE | pq-public SECRET_FILE"
         ),
     }
 }
@@ -119,6 +154,25 @@ mod tests {
         key.verify(payload, &signature, false).unwrap();
         assert!(signature.trusted_comment().contains("version:1.2.3-beta.1"));
         assert!(key.verify(b"changed", &signature, false).is_err());
+    }
+
+    #[test]
+    fn a_new_key_signs_what_its_public_key_verifies() {
+        let text = |base64: &str| String::from_utf8(STANDARD.decode(base64).unwrap()).unwrap();
+        let (secret, public) = key_pair(String::new()).unwrap();
+        let key = minisign::SecretKeyBox::from_string(&text(&secret))
+            .unwrap()
+            .into_secret_key(Some(String::new()))
+            .unwrap();
+        let signature = text(&signed(b"update", &key, "1.2.3").unwrap());
+        minisign_verify::PublicKey::decode(&text(&public))
+            .unwrap()
+            .verify(
+                b"update",
+                &minisign_verify::Signature::decode(&signature).unwrap(),
+                false,
+            )
+            .unwrap();
     }
 
     #[test]

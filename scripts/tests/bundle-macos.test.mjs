@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
-import { bundleLanguages, iconCanvas, infoPlist } from "../bundle-macos.mjs";
+import { bundleLanguages, iconCanvas, infoPlist, pathFlags } from "../bundle-macos.mjs";
 
 const metadata = {
   productName: "Argus",
@@ -36,4 +36,12 @@ test("the icon is drawn on the macOS grid", () => {
   assert.equal(Math.round((928 * 1024) / side), 824);
   assert.ok(Math.abs(x + side / 2 - 512) < 0.01 && x === y);
   assert.throws(() => iconCanvas("<svg/>"));
+});
+
+test("the paths of the machine are named from the widest to the narrowest", () => {
+  assert.deepEqual(pathFlags("/Users/me", "/Users/me/.cargo", "/Users/me/a b/argus"), [
+    "--remap-path-prefix=/Users/me=~",
+    "--remap-path-prefix=/Users/me/.cargo=/cargo",
+    "--remap-path-prefix=/Users/me/a b/argus=/argus",
+  ]);
 });

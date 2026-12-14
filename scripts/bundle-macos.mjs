@@ -8,7 +8,7 @@
 // application is launched here.
 import { spawnSync } from "node:child_process";
 import { copyFileSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { homedir, tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { t } from "./lib/console-language.mjs";
@@ -111,6 +111,19 @@ function writeIcon(output) {
   }
 }
 
+/**
+ * Compiler flags that leave the paths of this machine, and with them the
+ * user's name, out of the program: panic messages name source files.
+ */
+export function pathFlags(home, cargoHome, sources) {
+  // The last that fits is taken.
+  return [
+    [home, "~"],
+    [cargoHome, "/cargo"],
+    [sources, "/argus"],
+  ].map(([from, to]) => `--remap-path-prefix=${from}=${to}`);
+}
+
 export function bundle(argv = process.argv.slice(2)) {
   if (process.platform !== "darwin") throw Error("Argus.app is packaged on macOS.");
   let identity = "-";
@@ -125,7 +138,12 @@ export function bundle(argv = process.argv.slice(2)) {
   if (build) {
     run("cargo", ["build", "--locked", "--release", ...(cross ? ["--target", TARGET] : []), "-p", "argus", "--bin", "argus"], {
       stdio: "inherit",
-      env: { ...process.env, MACOSX_DEPLOYMENT_TARGET: MINIMUM_SYSTEM },
+      env: {
+        ...process.env,
+        MACOSX_DEPLOYMENT_TARGET: MINIMUM_SYSTEM,
+        // Separated so that a path may have spaces.
+        CARGO_ENCODED_RUSTFLAGS: pathFlags(homedir(), process.env.CARGO_HOME ?? join(homedir(), ".cargo"), root).join("\x1f"),
+      },
     });
   }
   const release = cross ? join(root, "target", TARGET, "release") : join(root, "target/release");
