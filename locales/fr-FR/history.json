@@ -211,11 +211,14 @@
   "unrecorded": {
     "title": "Aucun enregistrement de {name}",
     "hint": "Le périphérique ou le compteur requis est peut-être indisponible.",
+    "hint@mac": "Rien n’a été enregistré sur cette période, ou le périphérique ou le capteur requis est indisponible.",
     "serviceTitle": "{name} nécessite le service privilégié",
     "serviceHint": "L’enregistrement commence à la première mesure après l’activation du service. Les périodes antérieures restent vides.",
     "install": "Installer le service privilégié…",
     "sensorsState": "Capteurs du noyau : {state}",
-    "sensorsOff": "Les capteurs du noyau sont désactivés"
+    "sensorsOff": "Les capteurs du noyau sont désactivés",
+    "leftOut": "Cette mesure ne fait pas partie des éléments enregistrés. Elle peut être activée dans les paramètres.",
+    "choose": "Choisir les éléments enregistrés…"
   },
   "tip": {
     "second": "Mesure par seconde",

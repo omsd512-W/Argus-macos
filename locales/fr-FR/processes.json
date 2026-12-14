@@ -20,8 +20,10 @@
   "identityPending": "Confirmation de l’identité du processus. Réessayez sous peu.",
   "countersPending": "Collecte des compteurs de ressources pour ce processus.",
   "refreshPending": "Mise à jour des données de processus. Affichage de la dernière lecture collectée avec succès.",
+  "otherAccount": "macOS ne fournit cette mesure que pour les processus du compte actuel.",
   "diskUnavailable": {
     "pending": "Les mesures du disque pour un nouveau processus s’affichent généralement après la prochaine actualisation.",
+    "pending@mac": "Les mesures du disque s’affichent généralement après la prochaine actualisation.",
     "enable": "Activez le service privilégié dans les paramètres pour afficher les mesures du disque par processus.",
     "update": "La version du service privilégié est incompatible. Mettez-le à jour dans les paramètres pour afficher les mesures du disque.",
     "start": "Le service privilégié est arrêté. Démarrez-le dans les paramètres pour afficher les mesures du disque.",

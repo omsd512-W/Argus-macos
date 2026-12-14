@@ -209,11 +209,14 @@
   "unrecorded": {
     "title": "{name} için kayıt yok",
     "hint": "Gerekli cihaz veya sayaç kullanılamıyor olabilir.",
+    "hint@mac": "Bu aralıkta kayıt yok veya gereken cihaz ya da algılayıcı kullanılamıyor.",
     "serviceTitle": "{name} için ayrıcalıklı hizmet gerekir",
     "serviceHint": "Kayıt, hizmet etkinleştirildikten sonraki ilk örnekle başlar. Önceki aralıklar boş kalır.",
     "install": "Ayrıcalıklı hizmeti yükle…",
     "sensorsState": "Çekirdek sensörleri: {state}",
-    "sensorsOff": "Çekirdek sensörleri kapalı"
+    "sensorsOff": "Çekirdek sensörleri kapalı",
+    "leftOut": "Bu değer kaydedilenler arasında değil. Ayarlar’dan açılabilir.",
+    "choose": "Neler kaydedileceğini seç…"
   },
   "tip": {
     "second": "Saniyelik değer",

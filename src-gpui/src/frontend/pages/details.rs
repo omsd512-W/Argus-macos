@@ -3,6 +3,8 @@ use super::*;
 use crate::frontend::charts::{bit_rate, byte_rate};
 use crate::frontend::units::{ByteUnit, ByteUnitExt, GIGA, link_speed};
 use argus_core::ExtraCounters;
+use argus_core::features::FEATURES;
+use argus_core::process::Coverage;
 use gpui_kit::base::ElementExt;
 use gpui_kit::base::SelectableText;
 use sheet::{Fact, Look};
@@ -894,8 +896,22 @@ impl Desktop {
     }
 
     /// Why a process shows no disk reading, of `requests` or of bytes.
-    pub(in crate::frontend) fn missing_disk_hint(&self, requests: bool) -> String {
+    pub(in crate::frontend) fn missing_disk_hint<'a>(
+        &self,
+        members: impl IntoIterator<Item = &'a argus_core::ProcessRow>,
+        requests: bool,
+    ) -> String {
         use argus_service::ServiceState;
+        // The system tells of a process to its own account alone, whatever
+        // Argus may do about it.
+        if !FEATURES.privileged_service {
+            let mut members = members.into_iter();
+            return label(if members.any(|p| p.coverage != Coverage::MacOther) {
+                "processes.diskUnavailable.pending"
+            } else {
+                "processes.otherAccount"
+            });
+        }
         let processes = self.snapshot.as_ref().map_or(&[][..], |s| &s.processes);
         let bytes = processes.iter().any(|p| {
             p.disk_read.is_some()

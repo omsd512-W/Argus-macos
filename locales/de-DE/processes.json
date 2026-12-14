@@ -20,8 +20,10 @@
   "identityPending": "Bestätigung der Prozessidentität. Versuchen Sie es in Kürze noch einmal.",
   "countersPending": "Ressourcenzähler für diesen Prozess werden erfasst.",
   "refreshPending": "Prozessdaten aktualisieren. Zeigt den letzten erfolgreich erfassten Messwert an.",
+  "otherAccount": "macOS liefert diesen Wert nur für Prozesse des aktuellen Kontos.",
   "diskUnavailable": {
     "pending": "Datenträgerwerte neuer Prozesse erscheinen in der Regel nach der nächsten Aktualisierung.",
+    "pending@mac": "Datenträgerwerte erscheinen in der Regel nach der nächsten Aktualisierung.",
     "enable": "Für Datenträgerwerte pro Prozess den privilegierten Dienst in den Einstellungen aktivieren.",
     "update": "Die Version des privilegierten Dienstes ist inkompatibel. Für Datenträgerwerte den Dienst in den Einstellungen aktualisieren.",
     "start": "Der privilegierte Dienst ist beendet. Für Datenträgerwerte den Dienst in den Einstellungen starten.",

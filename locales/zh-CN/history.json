@@ -203,11 +203,14 @@
   "unrecorded": {
     "title": "{name}暂无记录",
     "hint": "所需设备或计数器可能不可用。",
+    "hint@mac": "所选时段没有此项记录，所需的设备或传感器也可能不可用。",
     "serviceTitle": "{name}需要特权服务",
     "serviceHint": "从服务启用后的下一次采样开始记录，此前的时段留空。",
     "install": "安装特权服务…",
     "sensorsState": "内核传感器：{state}",
-    "sensorsOff": "内核传感器未开启"
+    "sensorsOff": "内核传感器未开启",
+    "leftOut": "记录内容未包含此项读数，可在“设置”中勾选。",
+    "choose": "选择记录内容…"
   },
   "tip": {
     "second": "每秒读数",

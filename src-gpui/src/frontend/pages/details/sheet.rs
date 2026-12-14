@@ -706,8 +706,8 @@ impl Desktop {
                         } else {
                             byte_rate(value)
                         };
-                        let tip = if count.is_none() && requested {
-                            self.missing_disk_hint(true)
+                        let tip = if count.is_none() && requested && count_col.has_source() {
+                            self.missing_disk_hint(members.iter().copied(), true)
                         } else {
                             title(bytes_key)
                         };
@@ -717,7 +717,11 @@ impl Desktop {
                     (None, _) if totals && !requested => {
                         (label("format.missing"), title(bytes_key), None)
                     }
-                    (None, _) => (label("format.missing"), self.missing_disk_hint(false), None),
+                    (None, _) => (
+                        label("format.missing"),
+                        self.missing_disk_hint(members.iter().copied(), false),
+                        None,
+                    ),
                 };
                 Fact::new(
                     column(field),

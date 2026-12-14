@@ -20,8 +20,10 @@
   "identityPending": "正在确认进程身份，请稍后重试。",
   "countersPending": "正在读取该进程的资源计数。",
   "refreshPending": "正在更新进程数据，当前显示最近一次成功读取的数值。",
+  "otherAccount": "macOS 仅提供当前账户进程的此项读数。",
   "diskUnavailable": {
     "pending": "新进程通常在下次刷新后显示磁盘读数。",
+    "pending@mac": "磁盘读数通常在下次刷新后显示。",
     "enable": "在设置中启用特权服务，可查看进程的磁盘读数。",
     "update": "特权服务版本不兼容，请在设置中更新后查看磁盘读数。",
     "start": "特权服务已停止，请在设置中启动后查看磁盘读数。",

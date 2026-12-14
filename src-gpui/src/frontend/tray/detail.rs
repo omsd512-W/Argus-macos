@@ -302,7 +302,7 @@ impl Desktop {
             rest: busiest.rest.map(|rest| (rest.count, written(rest.figures))),
             unknown: busiest.unknown.then(|| match device {
                 Device::Network => label("components.taskbar.detail.networkUnavailable"),
-                _ => self.missing_disk_hint(false),
+                _ => self.missing_disk_hint(&snapshot.processes, false),
             }),
             page: summary.page,
         })

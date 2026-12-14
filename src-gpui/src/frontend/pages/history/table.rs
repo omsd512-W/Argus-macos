@@ -801,7 +801,8 @@ impl Desktop {
                     .cloned()
             };
             // Per-process network needs the privileged service under a standard user.
-            let net_missing = self.snapshot.as_ref().is_some_and(|s| !s.process_network)
+            let net_missing = FEATURES.privileged_service
+                && self.snapshot.as_ref().is_some_and(|s| !s.process_network)
                 && !processes.iter().any(|p| p.value("net").unwrap_or(0.) > 0.);
             let aggregate = |instances: &[ProcRef<'_>]| -> Vec<Option<f64>> {
                 shown

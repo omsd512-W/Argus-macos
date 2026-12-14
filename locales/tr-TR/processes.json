@@ -20,8 +20,10 @@
   "identityPending": "İşlemin kimliği doğrulanıyor. Biraz sonra tekrar deneyin.",
   "countersPending": "Bu işlem için kaynak sayaçları toplanıyor.",
   "refreshPending": "İşlem verileri güncelleniyor. Son başarıyla toplanan değer gösteriliyor.",
+  "otherAccount": "macOS bu değeri yalnızca geçerli hesabın işlemleri için sağlar.",
   "diskUnavailable": {
     "pending": "Yeni bir işlemin disk değerleri genellikle bir sonraki yenilemeden sonra görünür.",
+    "pending@mac": "Disk değerleri genellikle bir sonraki yenilemeden sonra görünür.",
     "enable": "İşlem başına disk değerleri için Ayarlar'dan ayrıcalıklı hizmeti etkinleştirin.",
     "update": "Ayrıcalıklı hizmet uyumsuz. Disk değerleri için Ayarlar'dan güncelleyin.",
     "start": "Ayrıcalıklı hizmet durdurulmuş. Disk değerleri için Ayarlar'dan başlatın.",

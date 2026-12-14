@@ -20,8 +20,10 @@
   "identityPending": "Confirmando a identidade do processo. Tente novamente em instantes.",
   "countersPending": "Coletando contadores de recursos deste processo.",
   "refreshPending": "Atualizando dados de processos. Exibindo a última leitura coletada com sucesso.",
+  "otherAccount": "O macOS fornece esta leitura apenas para processos da conta atual.",
   "diskUnavailable": {
     "pending": "As leituras de disco de um novo processo normalmente aparecem após a próxima atualização.",
+    "pending@mac": "As leituras de disco normalmente aparecem após a próxima atualização.",
     "enable": "Ative o serviço privilegiado em Configurações para ver leituras de disco por processo.",
     "update": "A versão do serviço privilegiado é incompatível. Atualize-o em Configurações para ver leituras de disco.",
     "start": "O serviço privilegiado está parado. Inicie-o em Configurações para ver leituras de disco.",

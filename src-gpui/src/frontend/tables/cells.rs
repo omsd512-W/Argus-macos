@@ -958,6 +958,12 @@ impl NativeTable {
         if self.page == Page::Processes && col.is_some_and(|c| row.native_pending(c)) && present {
             return Some(label("processes.refreshPending"));
         }
+        if self.page == Page::Processes
+            && !present
+            && col.is_some_and(|c| c.kept_from_others(row.members()))
+        {
+            return Some(label("processes.otherAccount"));
+        }
         match (self.page, field.key) {
             // Why a process has no disk reading. Working it out reads every
             // process, so once a sample, as the interface's memo.
@@ -967,13 +973,17 @@ impl NativeTable {
                 let owner = self.owner.upgrade()?;
                 let app = owner.read(cx);
                 let requests = columns::disk_requests(key);
+                // It is each row's own here, and takes no more than that row.
+                if !FEATURES.privileged_service {
+                    return Some(app.missing_disk_hint(row.members(), requests));
+                }
                 let mut cached = self.disk_hint.borrow_mut();
                 let memo = &mut cached[usize::from(requests)];
                 if memo
                     .as_ref()
                     .is_none_or(|(sample, _)| *sample != app.sequence)
                 {
-                    *memo = Some((app.sequence, app.missing_disk_hint(requests)));
+                    *memo = Some((app.sequence, app.missing_disk_hint([], requests)));
                 }
                 memo.as_ref().map(|(_, hint)| hint.clone())
             }

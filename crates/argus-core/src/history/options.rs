@@ -74,7 +74,8 @@ pub fn has_source(key: &str) -> bool {
 }
 
 impl RecordGroups {
-    pub(super) fn includes(self, key: &str) -> bool {
+    /// Whether the reading a channel is for is among those to record.
+    pub fn includes(self, key: &str) -> bool {
         match key {
             "cpuKernel" | "cpuClock" | "cpuPower" => self.cpu_extra,
             "cpuTemp" | "cpuVoltage" => self.sensors,

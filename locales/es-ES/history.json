@@ -211,11 +211,14 @@
   "unrecorded": {
     "title": "No hay registros de {name}",
     "hint": "Es posible que el dispositivo o contador no esté disponible.",
+    "hint@mac": "No se registró nada en este intervalo, o el dispositivo o sensor necesario no está disponible.",
     "serviceTitle": "{name} requiere el servicio privilegiado",
     "serviceHint": "El registro comienza en la siguiente muestra tras activar el servicio. Los intervalos anteriores quedan en blanco.",
     "install": "Instalar el servicio privilegiado…",
     "sensorsState": "Sensores del kernel: {state}",
-    "sensorsOff": "Los sensores del kernel están desactivados"
+    "sensorsOff": "Los sensores del kernel están desactivados",
+    "leftOut": "Esta lectura no está entre las que se registran. Puede activarse en Configuración.",
+    "choose": "Elegir qué registrar…"
   },
   "tip": {
     "second": "Lectura por segundo",
