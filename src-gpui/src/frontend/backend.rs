@@ -250,6 +250,7 @@ impl Desktop {
     /// a menu command or a second launch. The window may be hidden behind
     /// the application, miniaturized or ordered out.
     fn show_main(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.returns(window, cx);
         #[cfg(target_os = "macos")]
         {
             crate::macos_native::show_main_window();
@@ -259,6 +260,18 @@ impl Desktop {
         cx.activate(true);
         window.activate_window();
         cx.notify();
+    }
+
+    /// Goes by what is set for a return from the menu bar, when the window is
+    /// on its way back from there. What shows the window to lead to a page of
+    /// its own calls it first, so that it is not led away again. The Windows
+    /// shell tells of a return itself (`HostEvent::Restored`).
+    #[cfg_attr(not(target_os = "macos"), allow(unused_variables))]
+    pub(in crate::frontend) fn returns(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        #[cfg(target_os = "macos")]
+        if let Some(info) = crate::shell::returned() {
+            self.restored(&info, window, cx);
+        }
     }
 
     fn complete_reply(

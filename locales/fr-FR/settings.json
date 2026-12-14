@@ -74,7 +74,7 @@
       "title": "Réouverture depuis la zone de notification",
       "title@mac": "Réouverture depuis la barre des menus",
       "desc": "S’applique à la réouverture depuis la zone de notification ou avec un raccourci clavier.",
-      "desc@mac": "S’applique à la réouverture depuis la barre des menus.",
+      "desc@mac": "S’applique à la réouverture depuis la barre des menus ou avec un raccourci clavier.",
       "current": "Conserver la page actuelle",
       "default": "Ouvrir la page par défaut"
     },

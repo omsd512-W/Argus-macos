@@ -74,7 +74,7 @@
       "title": "Sistem tepsisinden yeniden açma",
       "title@mac": "Menü çubuğundan yeniden açma",
       "desc": "Sistem tepsisinden veya bir kısayolla yeniden açarken uygulanır.",
-      "desc@mac": "Menü çubuğundan yeniden açarken uygulanır.",
+      "desc@mac": "Menü çubuğundan veya bir kısayolla yeniden açarken uygulanır.",
       "current": "Geçerli sayfayı koru",
       "default": "Varsayılan sayfayı aç"
     },

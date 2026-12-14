@@ -1141,6 +1141,7 @@ impl Desktop {
                 }
             }
             DesktopMonitorEvent::Menu(DeskMenuAction::Settings) => {
+                self.returns(window, cx);
                 self.open_components("desktop", window, cx);
                 crate::shell::show_main(&self.host);
                 return;
@@ -1561,6 +1562,7 @@ impl Desktop {
                 );
             }
             TaskbarChoice::Settings => {
+                self.returns(window, cx);
                 self.open_components("taskbar", window, cx);
                 crate::shell::show_main(&self.host);
             }

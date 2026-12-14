@@ -826,26 +826,35 @@ impl Flyout {
         let handle = self.desktop_window;
         cx.defer(move |cx| {
             let _ = handle.update(cx, |_, window, cx| {
-                let _ = desktop.update(cx, |desktop, cx| match ask {
-                    Ask::Pause => desktop.act(FrontendAction::Pause, window, cx),
-                    Ask::Settings => desktop.open_components("tray", window, cx),
-                    Ask::Device(device) => desktop.act(FrontendAction::Device(device), window, cx),
-                    Ask::Reveal(pid, create_time) => desktop.reveal_process_payload(
-                        json!({"pid": pid, "createTime": create_time}),
-                        window,
-                        cx,
-                    ),
-                    Ask::History => desktop.act(FrontendAction::Page(Page::History), window, cx),
-                    Ask::Sensors(card) => desktop.locate_setting("privilege", card, window, cx),
-                    Ask::Locate(path) => desktop.act(
-                        FrontendAction::Invoke(crate::app_command::UiCommand::RevealInExplorer {
-                            path,
-                        }),
-                        window,
-                        cx,
-                    ),
-                    Ask::End(key, name) => desktop.end_application(&key, name, window, cx),
-                    Ask::Open | Ask::Update | Ask::Quit | Ask::Taskbar(_) => {}
+                let _ = desktop.update(cx, |desktop, cx| {
+                    if shows {
+                        desktop.returns(window, cx);
+                    }
+                    match ask {
+                        Ask::Pause => desktop.act(FrontendAction::Pause, window, cx),
+                        Ask::Settings => desktop.open_components("tray", window, cx),
+                        Ask::Device(device) => {
+                            desktop.act(FrontendAction::Device(device), window, cx)
+                        }
+                        Ask::Reveal(pid, create_time) => desktop.reveal_process_payload(
+                            json!({"pid": pid, "createTime": create_time}),
+                            window,
+                            cx,
+                        ),
+                        Ask::History => {
+                            desktop.act(FrontendAction::Page(Page::History), window, cx)
+                        }
+                        Ask::Sensors(card) => desktop.locate_setting("privilege", card, window, cx),
+                        Ask::Locate(path) => desktop.act(
+                            FrontendAction::Invoke(
+                                crate::app_command::UiCommand::RevealInExplorer { path },
+                            ),
+                            window,
+                            cx,
+                        ),
+                        Ask::End(key, name) => desktop.end_application(&key, name, window, cx),
+                        Ask::Open | Ask::Update | Ask::Quit | Ask::Taskbar(_) => {}
+                    }
                 });
             });
         });

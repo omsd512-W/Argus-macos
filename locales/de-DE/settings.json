@@ -74,7 +74,7 @@
       "title": "Aus dem Infobereich öffnen",
       "title@mac": "Aus der Menüleiste öffnen",
       "desc": "Gilt beim erneuten Öffnen über den Infobereich oder eine Tastenkombination.",
-      "desc@mac": "Gilt beim erneuten Öffnen über die Menüleiste.",
+      "desc@mac": "Gilt beim erneuten Öffnen über die Menüleiste oder eine Tastenkombination.",
       "current": "Aktuelle Seite beibehalten",
       "default": "Standardseite öffnen"
     },

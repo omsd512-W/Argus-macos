@@ -74,7 +74,7 @@
       "title": "Reabrir pela bandeja do sistema",
       "title@mac": "Reabrir pela barra de menus",
       "desc": "Aplica-se ao reabrir a janela pela bandeja do sistema ou por um atalho.",
-      "desc@mac": "Aplica-se ao reabrir a janela pela barra de menus.",
+      "desc@mac": "Aplica-se ao reabrir a janela pela barra de menus ou por um atalho.",
       "current": "Manter a página atual",
       "default": "Abrir a página padrão"
     },

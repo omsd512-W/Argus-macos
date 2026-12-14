@@ -12,10 +12,10 @@ use std::sync::{
     Mutex, OnceLock,
     atomic::{AtomicBool, AtomicU8, Ordering},
 };
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use crate::macos_native;
-use crate::native_runtime::{HWND, Host, HostEvent};
+use crate::native_runtime::{HWND, Host, HostEvent, RestoredInfo};
 use crate::sampler::WindowState;
 use crate::settings::{Settings, TaskbarMonitor, Theme, Thresholds, ValueFormat};
 
@@ -48,6 +48,41 @@ static PAUSED: AtomicBool = AtomicBool::new(false);
 /// updates to the main thread through the host.
 static TRAY_HOST: OnceLock<Host> = OnceLock::new();
 static TRAY_UPDATE: Mutex<Option<String>> = Mutex::new(None);
+/// The main window's stay in the menu bar, until it is back.
+static AWAY: Mutex<Option<Away>> = Mutex::new(None);
+
+/// Since when the menu bar has been all there is of Argus. Minimized to the
+/// Dock, or hidden with the application (⌘H), the window is not away like
+/// that: it comes back as it was left.
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct Away {
+    since: Instant,
+    /// Argus started in the menu bar, and its window has not been shown yet.
+    first_show: bool,
+}
+
+impl Away {
+    /// The stay goes on when the window is put away once more.
+    fn begin(away: &mut Option<Self>, now: Instant, first_show: bool) {
+        away.get_or_insert(Self {
+            since: now,
+            first_show,
+        });
+    }
+
+    fn end(away: &mut Option<Self>, now: Instant) -> Option<RestoredInfo> {
+        let stay = away.take()?;
+        Some(RestoredInfo {
+            from: "tray".into(),
+            away_ms: now.saturating_duration_since(stay.since).as_millis() as u64,
+            first_show: Some(stay.first_show),
+        })
+    }
+}
+
+fn away() -> std::sync::MutexGuard<'static, Option<Away>> {
+    AWAY.lock().unwrap_or_else(|stopped| stopped.into_inner())
+}
 
 pub mod displays {
     //! Displays, as far as the interface lists them. Reading the real ones
@@ -145,6 +180,13 @@ pub fn show_main(app: &Host) {
 pub fn hide_main(window: &crate::native_runtime::NativeWindow) {
     hotkey::resume_if_suspended(window.app_handle());
     macos_native::hide_main_window();
+    Away::begin(&mut away(), Instant::now(), false);
+}
+
+/// Told once when the main window, about to be shown, was in the menu bar
+/// until then (`Desktop::returns`).
+pub(crate) fn returned() -> Option<RestoredInfo> {
+    Away::end(&mut away(), Instant::now())
 }
 
 /// The hotkey, or a click on the menu bar item: hides the window when it is
@@ -173,7 +215,9 @@ pub fn window_state(_hwnd: HWND) -> WindowState {
     }
 }
 
-pub fn started_hidden(_shown_when_ready: bool) {}
+pub fn started_hidden(_shown_when_ready: bool) {
+    Away::begin(&mut away(), Instant::now(), true);
+}
 
 pub fn resync_visibility(_hwnd: HWND) {}
 
@@ -782,6 +826,38 @@ pub mod hotkey {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_window_returns_from_the_menu_bar_once() {
+        let start = Instant::now();
+        let later = |seconds| start + Duration::from_secs(seconds);
+        let told = |restored: Option<RestoredInfo>| {
+            restored.map(|info| (info.from, info.away_ms, info.first_show))
+        };
+        let mut away = None;
+        // Shown from the start, and only brought forward.
+        assert_eq!(told(Away::end(&mut away, later(1))), None);
+        // Closed to the menu bar, and opened from there.
+        Away::begin(&mut away, later(2), false);
+        assert_eq!(
+            told(Away::end(&mut away, later(9))),
+            Some(("tray".into(), 7_000, Some(false)))
+        );
+        assert_eq!(told(Away::end(&mut away, later(9))), None);
+        // Started there: the first show is told from the later ones, even if
+        // the window is put away again before.
+        Away::begin(&mut away, later(10), true);
+        Away::begin(&mut away, later(11), false);
+        assert_eq!(
+            told(Away::end(&mut away, later(12))),
+            Some(("tray".into(), 2_000, Some(true)))
+        );
+        Away::begin(&mut away, later(13), false);
+        assert_eq!(
+            told(Away::end(&mut away, later(14))),
+            Some(("tray".into(), 1_000, Some(false)))
+        );
+    }
 
     #[test]
     fn no_taskbar_monitor_is_reported() {

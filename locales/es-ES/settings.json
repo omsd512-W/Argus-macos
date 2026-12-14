@@ -74,7 +74,7 @@
       "title": "Reabrir desde la bandeja",
       "title@mac": "Reabrir desde la barra de menús",
       "desc": "Se aplica al volver a abrir la ventana desde la bandeja o con un atajo de teclado.",
-      "desc@mac": "Se aplica al volver a abrir la ventana desde la barra de menús.",
+      "desc@mac": "Se aplica al volver a abrir la ventana desde la barra de menús o con un atajo de teclado.",
       "current": "Mantener página actual",
       "default": "Abrir página predeterminada"
     },

@@ -74,7 +74,7 @@
       "title": "Reopen from tray",
       "title@mac": "Reopen from the menu bar",
       "desc": "Applies when reopening through the tray or a shortcut.",
-      "desc@mac": "Applies when reopening through the menu bar.",
+      "desc@mac": "Applies when reopening through the menu bar or a shortcut.",
       "current": "Keep current page",
       "default": "Open default page"
     },
