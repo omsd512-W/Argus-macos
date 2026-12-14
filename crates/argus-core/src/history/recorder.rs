@@ -17,6 +17,8 @@ pub(super) struct ProcAcc {
     pub(super) threads: u32,
     pub(super) handles: u32,
     measured: bool,
+    /// The samples that listed it, and those of them without its counters.
+    listed: u32,
     missing: u32,
     pub(super) name: Arc<str>,
     pub(super) pid: u32,
@@ -33,6 +35,19 @@ pub(super) struct ProcAcc {
 impl ProcAcc {
     pub(super) fn divisor(&self, samples: u32) -> f64 {
         samples.saturating_sub(self.missing).max(1) as f64
+    }
+
+    /// Means over the samples that had a reading, taken for the whole frame's:
+    /// a process that ran for one second of five would have transferred five
+    /// times what it did. It did nothing in the samples it was not in, which
+    /// is a reading too.
+    fn count_absences(&mut self, samples: u32) {
+        let absent = samples.saturating_sub(self.listed);
+        for mean in [&mut self.disk_read, &mut self.disk_write, &mut self.power] {
+            if mean.n > 0 {
+                mean.n = mean.n.saturating_add(absent);
+            }
+        }
     }
 }
 
@@ -410,6 +425,7 @@ impl HistoryRecorder {
             ) {
                 acc.create_time = p.create_time;
             }
+            acc.listed = acc.listed.saturating_add(1);
             if p.stale || p.sample_reused || p.counters_pending {
                 acc.missing = acc.missing.saturating_add(1);
                 continue;
@@ -514,6 +530,12 @@ impl HistoryRecorder {
         }
         let mut w = std::mem::take(&mut self.window);
         (w.programs, w.program_count) = programs_of(&w.last_names);
+        // The Windows build keeps upstream's means.
+        if cfg!(target_os = "macos") {
+            for process in w.procs.values_mut() {
+                process.count_absences(w.samples);
+            }
+        }
         if self.file.is_none() && !self.can_retry_io() {
             w.reset();
             self.window = w;
@@ -887,6 +909,42 @@ mod tests {
                 .create_time,
             Some(123)
         );
+        let _ = fs::remove_dir_all(dir);
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn a_process_that_ran_for_part_of_a_frame_is_recorded_with_what_it_did() {
+        let dir = temp_dir("part-of-a-frame");
+        let base = 20_737 * DAY_MS;
+        const WRITTEN: u64 = 16 << 20;
+        let mut rec = HistoryRecorder::new(dir.clone());
+        for second in 0..6 {
+            let mut lasting = proc(1, "lasting", 10., 1024);
+            (lasting.disk_write, lasting.power) = (Some(1000), Some(2.));
+            let mut processes = vec![lasting];
+            // Listed twice, and all it did was done by the first time.
+            if (1..3).contains(&second) {
+                let mut brief = proc(2, "brief", 0., 1024);
+                (brief.disk_write, brief.power) = (Some(0), Some(0.));
+                if second == 1 {
+                    brief.cpu = 50.;
+                    (brief.io_write, brief.disk_write) = (WRITTEN, Some(WRITTEN));
+                    brief.power = Some(5.);
+                }
+                processes.push(brief);
+            }
+            rec.record(&snapshot(base + second * 1000, 20., processes));
+        }
+        drop(rec);
+        let held = frame(&dir, base).unwrap();
+        let of = |pid| held.processes.iter().find(|p| p.pid == pid).unwrap();
+        // One second of the five.
+        assert_eq!((of(2).cpu, of(2).power), (10., Some(1.)));
+        assert_eq!((of(1).disk_write, of(1).power), (Some(1000.), Some(2.)));
+        let table = table(&dir, base, base + FRAME_MS, "cpu", 1);
+        let brief = table.processes.iter().find(|p| p.pid == 2).unwrap();
+        assert_eq!((brief.io, brief.disk_write), (WRITTEN, Some(WRITTEN)));
         let _ = fs::remove_dir_all(dir);
     }
 

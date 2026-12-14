@@ -53,9 +53,23 @@ unsafe extern "C" {
     fn geteuid() -> u32;
 }
 
+/// `PROC_PIDUNIQIDENTIFIERINFO`, which the kernel answers for every process,
+/// and the size of `struct proc_uniqidentifierinfo` with the place of its
+/// `p_idversion`. Neither is in the SDK's headers.
+const IDENTIFIERS: c_int = 17;
+const IDENTIFIERS_SIZE: usize = 56;
+const VERSION: usize = 32;
+
 #[link(name = "proc")]
 unsafe extern "C" {
     fn proc_pidpath(pid: c_int, buffer: *mut c_void, buffersize: u32) -> c_int;
+    fn proc_pidinfo(
+        pid: c_int,
+        flavor: c_int,
+        arg: u64,
+        buffer: *mut c_void,
+        buffersize: c_int,
+    ) -> c_int;
 }
 
 /// A live process as BSD reports it: what an action verifies before it acts
@@ -192,6 +206,24 @@ pub fn process_path(pid: u32) -> Option<String> {
         )
     };
     (len > 0).then(|| String::from_utf8_lossy(&buffer[..len as usize]).into_owned())
+}
+
+/// The number the kernel gives the program a process runs. A process that
+/// becomes another program (`exec`), be it the same one over again, keeps its
+/// PID and its start time but not this. `None` when it is gone.
+pub fn process_version(pid: u32) -> Option<i32> {
+    let mut answer = [0u8; IDENTIFIERS_SIZE];
+    let read = unsafe {
+        proc_pidinfo(
+            c_int::try_from(pid).ok()?,
+            IDENTIFIERS,
+            0,
+            answer.as_mut_ptr().cast(),
+            IDENTIFIERS_SIZE as c_int,
+        )
+    };
+    let version = answer[VERSION..VERSION + 4].try_into().expect("4 bytes");
+    (read == IDENTIFIERS_SIZE as c_int).then(|| i32::from_ne_bytes(version))
 }
 
 /// What a process was started with.

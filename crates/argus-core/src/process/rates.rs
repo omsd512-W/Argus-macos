@@ -1,6 +1,8 @@
+#[cfg(any(windows, target_os = "macos"))]
+use std::collections::HashMap;
 #[cfg(windows)]
 use std::{
-    collections::{HashMap, hash_map::Entry},
+    collections::hash_map::Entry,
     sync::Arc,
     time::{Duration, Instant},
 };
@@ -20,8 +22,10 @@ use windows::Win32::System::WindowsProgramming::QueryProcessCycleTime;
 use super::facts::{self, Facts};
 #[cfg(windows)]
 use super::handles::{Unopened, efficiency_mode, frozen, open_instance};
+#[cfg(any(windows, target_os = "macos"))]
+use super::model::ProcessRow;
 #[cfg(windows)]
-use super::model::{Coverage, ExtraCounters, ProcessCounters, ProcessExtra, ProcessRow};
+use super::model::{Coverage, ExtraCounters, ProcessCounters, ProcessExtra};
 #[cfg(windows)]
 use super::on_demand::all_suspended;
 #[cfg(windows)]
@@ -30,8 +34,10 @@ use super::query::ProcessQuery;
 use super::roster;
 #[cfg(windows)]
 use crate::cpu::{CycleBudget, CycleClock, CycleUsage, SystemCycles, cycle_usage};
+#[cfg(any(windows, target_os = "macos"))]
+use crate::identity::{BirthTime, ProcessBirthMs};
 #[cfg(windows)]
-use crate::identity::{BirthTime, NtBirthTicks, ProcessBirthMs, ticks_to_unix_ms};
+use crate::identity::{NtBirthTicks, ticks_to_unix_ms};
 #[cfg(windows)]
 use crate::meta::{FileMeta, MetaStore};
 #[cfg(windows)]
@@ -856,8 +862,8 @@ impl ProcessTracker {
 /// A child is a later instance naming it as parent: a reused PID's earlier
 /// owner is no parent of later processes. A creation time of 0 is system
 /// startup; a negative one is unknown.
-#[cfg(windows)]
-pub(super) fn count_lineage(rows: &mut [ProcessRow], now: i64, uptime: u64) {
+#[cfg(any(windows, target_os = "macos"))]
+pub(crate) fn count_lineage(rows: &mut [ProcessRow], now: i64, uptime: u64) {
     // Only rows carrying the counters keep a count: for the details pane's
     // few, the lookup stays that small.
     let started: HashMap<u32, ProcessBirthMs> = rows

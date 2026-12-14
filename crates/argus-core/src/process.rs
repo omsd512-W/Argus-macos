@@ -33,6 +33,8 @@ pub use priority::{IoPriority, MemoryPriority};
 pub(crate) use priority::{io_priority, memory_priority};
 #[cfg(windows)]
 pub use rates::ProcessTracker;
+#[cfg(target_os = "macos")]
+pub(crate) use rates::count_lineage;
 
 /// Fault injection is limited to development/test binaries. The host only
 /// exposes it to isolated --test instances; production has no delay hook.

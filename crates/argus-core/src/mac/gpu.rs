@@ -54,21 +54,38 @@ struct PreviousClient {
 /// util(pid) = utilization(sum of entry deltas for pid / interval)
 /// ```
 ///
-/// A client seen for the first time only sets its baseline, as with
-/// the first PDH collection on Windows. `new` takes that baseline
-/// reading, so the first `sample` already covers the interval since
-/// construction. An entry whose accumulated time decreased (a reset
-/// counter) contributes nothing this round and rebaselines.
+/// `new` takes a baseline reading, so the first `sample` already covers
+/// the interval since construction. A client opened since the previous
+/// walk counts from zero: all its time was used in between, and a short
+/// task may have no more than that. The registry numbers its entries in
+/// the order they come, which tells such a client from one the previous
+/// walk merely missed; that one, and an entry whose accumulated time
+/// decreased (a reset counter), only set their baseline.
 pub struct MacGpuSource {
     unknown: HashSet<u64>,
     previous: HashMap<u64, PreviousClient>,
     previous_at: Option<Instant>,
+    /// The highest entry ID of the walks so far.
+    newest: u64,
 }
 
 impl MacGpuSource {
     pub fn new() -> Self {
-        let at = Instant::now();
-        let previous = gpu_clients()
+        let mut source = Self {
+            unknown: HashSet::new(),
+            previous: HashMap::new(),
+            previous_at: None,
+            newest: 0,
+        };
+        source.keep(gpu_clients(), Instant::now());
+        source
+    }
+
+    /// Takes the readings of a walk for what the next one is compared with.
+    fn keep(&mut self, clients: Vec<ClientReading>, at: Instant) {
+        let newest = clients.iter().map(|client| client.entry_id).max();
+        self.newest = self.newest.max(newest.unwrap_or(0));
+        self.previous = clients
             .into_iter()
             .map(|c| {
                 (
@@ -80,11 +97,7 @@ impl MacGpuSource {
                 )
             })
             .collect();
-        Self {
-            unknown: HashSet::new(),
-            previous,
-            previous_at: Some(at),
-        }
+        self.previous_at = Some(at);
     }
 }
 
@@ -102,20 +115,8 @@ impl GpuSource for MacGpuSource {
             .previous_at
             .map(|at| now.duration_since(at).as_nanos())
             .unwrap_or(0);
-        let out = utils_from(&self.previous, &clients, elapsed_ns);
-        self.previous = clients
-            .into_iter()
-            .map(|c| {
-                (
-                    c.entry_id,
-                    PreviousClient {
-                        pid: c.pid,
-                        gpu_ns: c.gpu_ns,
-                    },
-                )
-            })
-            .collect();
-        self.previous_at = Some(now);
+        let out = utils_from(&self.previous, self.newest, &clients, elapsed_ns);
+        self.keep(clients, now);
         out
     }
 
@@ -135,10 +136,12 @@ impl GpuSource for MacGpuSource {
 }
 
 /// Utilizations for one sample from the previous and current client
-/// readings. Entries new since the previous walk, entries whose
-/// counter went backwards, and pids with no gain contribute nothing.
+/// readings. Entries after `newest`, the last one there was before, are
+/// counted from zero. Older ones the previous walk did not have, entries
+/// whose counter went backwards, and pids with no gain contribute nothing.
 fn utils_from(
     previous: &HashMap<u64, PreviousClient>,
+    newest: u64,
     current: &[ClientReading],
     elapsed_ns: u128,
 ) -> HashMap<u32, ProcessGpu> {
@@ -148,13 +151,12 @@ fn utils_from(
     }
     let mut delta_by_pid: HashMap<u32, u64> = HashMap::new();
     for client in current {
-        let Some(prev) = previous.get(&client.entry_id) else {
-            continue;
+        let before = match previous.get(&client.entry_id) {
+            Some(prev) if prev.pid == client.pid => prev.gpu_ns,
+            None if client.entry_id > newest => 0,
+            _ => continue,
         };
-        if prev.pid != client.pid {
-            continue;
-        }
-        let gained = client.gpu_ns.saturating_sub(prev.gpu_ns);
+        let gained = client.gpu_ns.saturating_sub(before);
         if gained > 0 {
             *delta_by_pid.entry(client.pid).or_default() += gained;
         }
@@ -238,7 +240,45 @@ mod tests {
     }
 
     #[test]
-    fn deltas_sum_per_pid_skip_new_and_reset_and_cap_at_100() {
+    fn a_client_opened_since_the_last_sample_counts_from_zero() {
+        let mut source = MacGpuSource {
+            unknown: HashSet::new(),
+            previous: HashMap::new(),
+            previous_at: None,
+            newest: 0,
+        };
+        let second = 1_000_000_000u128;
+        let start = Instant::now();
+        // Two that ran before the first walk: what they used is no news.
+        source.keep(
+            vec![reading(10, 7, 90_000_000_000), reading(12, 8, 5)],
+            start,
+        );
+        let utils = |source: &MacGpuSource, now: &[ClientReading]| {
+            let found = utils_from(&source.previous, source.newest, now, second);
+            let mut found: Vec<_> = found.iter().map(|(pid, gpu)| (*pid, gpu.util)).collect();
+            found.sort_by_key(|(pid, _)| *pid);
+            found
+        };
+        // A short task, done before it was first seen; and a program that
+        // closed its client and opened another.
+        let now = vec![reading(15, 9, 400_000_000), reading(16, 8, 250_000_000)];
+        assert_eq!(utils(&source, &now), [(8, 25.), (9, 40.)]);
+        // The walk missed the client 10, which is back in the next.
+        source.keep(now, start);
+        let now = vec![
+            reading(10, 7, 90_000_000_000),
+            reading(15, 9, 400_000_000),
+            reading(16, 8, 350_000_000),
+        ];
+        assert_eq!(utils(&source, &now), [(8, 10.)]);
+        // A walk that found none takes none of them for new later on.
+        source.keep(Vec::new(), start);
+        assert_eq!(utils(&source, &now), []);
+    }
+
+    #[test]
+    fn deltas_sum_per_pid_skip_reset_and_cap_at_100() {
         let previous: HashMap<u64, PreviousClient> = HashMap::from([
             (
                 1,
@@ -269,10 +309,8 @@ mod tests {
             reading(2, 7, 750_000_000),
             // Entry 3 went backwards (reset): no reading this round.
             reading(3, 8, 10),
-            // Entry 4 is new since the baseline: no reading yet.
-            reading(4, 9, 900_000_000),
         ];
-        let utils = utils_from(&previous, &current, one_second_ns);
+        let utils = utils_from(&previous, 3, &current, one_second_ns);
         assert_eq!(utils.len(), 1);
         assert_eq!(utils[&7].util, 50.0);
         assert!(utils[&7].dedicated.is_none() && utils[&7].shared.is_none());
@@ -280,15 +318,15 @@ mod tests {
         // A counter that gained more than the whole interval caps at 100,
         // the Windows `utilization` bound for one engine.
         let current = [reading(1, 7, 9_000_000_000)];
-        let utils = utils_from(&previous, &current, one_second_ns);
+        let utils = utils_from(&previous, 3, &current, one_second_ns);
         assert_eq!(utils[&7].util, 100.0);
 
         // Entry ID reused by another pid never credits the old pid.
         let current = [reading(1, 42, 9_000_000_000)];
-        assert!(utils_from(&previous, &current, one_second_ns).is_empty());
+        assert!(utils_from(&previous, 3, &current, one_second_ns).is_empty());
 
         // No elapsed interval, no reading.
-        assert!(utils_from(&previous, &current, 0).is_empty());
+        assert!(utils_from(&previous, 3, &current, 0).is_empty());
     }
 
     #[test]

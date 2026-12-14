@@ -29,9 +29,10 @@ use crate::{
     mac_launchd::command_line,
     mac_proc::{
         ProcessInfo, base_priority_of_nice, process_lineage, process_path, process_started,
+        process_version,
     },
     meta::{FileMeta, MetaStore},
-    process::{Coverage, Facts, ProcessCounters, ProcessExtra, ProcessRow},
+    process::{Coverage, Facts, ProcessCounters, ProcessExtra, ProcessRow, count_lineage},
     system::CycleUsage,
 };
 
@@ -195,7 +196,7 @@ struct Reading {
 }
 
 /// What only `libproc` tells, for the caller's own processes.
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Default)]
 struct OwnReading {
     disk_read: u64,
     disk_write: u64,
@@ -209,6 +210,20 @@ struct OwnReading {
 }
 
 impl Reading {
+    /// What a process had used up before it was there.
+    fn unborn(at: Instant) -> Self {
+        Self {
+            at,
+            user_ns: 0,
+            system_ns: 0,
+            footprint: 0,
+            resident: 0,
+            virtual_size: 0,
+            threads: 0,
+            own: Some(OwnReading::default()),
+        }
+    }
+
     fn own(timebase: Timebase, usage: &RusageInfoV6, info: &ProcTaskAllInfo) -> Self {
         let task = &info.task;
         // Counted in 32 bits; the sign is only the structure's.
@@ -302,8 +317,10 @@ struct Known {
 
 struct Named {
     birth_ms: i64,
-    /// The kernel's short name, which changes when the instance runs another
-    /// program (`exec`), as `xpcproxy` does to become the service it starts.
+    /// Which program the instance ran: it can become another (`exec`), as
+    /// `xpcproxy` does to become the service it starts. The kernel's short
+    /// name may be the same then, and tells it where the version is not told.
+    version: Option<i32>,
     comm: String,
     name: Arc<str>,
     path: Option<Arc<str>>,
@@ -324,7 +341,9 @@ pub struct MacProcesses {
     named: HashMap<u32, Named>,
     /// The accounts with processes running, for the system source's sessions.
     accounts: Arc<Mutex<HashSet<u32>>>,
-    started: Option<Instant>,
+    /// When the last sample began, by the clock the rates are over and by the
+    /// one processes are born by.
+    began: Option<(Instant, i64)>,
     extra: ExtraCounters,
     app_windows: HashSet<u32>,
     last_window_scan: Option<Instant>,
@@ -345,7 +364,7 @@ impl MacProcesses {
             known: HashMap::new(),
             named: HashMap::new(),
             accounts,
-            started: None,
+            began: None,
             extra: ExtraCounters::Off,
             app_windows: HashSet::new(),
             last_window_scan: None,
@@ -357,8 +376,30 @@ impl MacProcesses {
         }
     }
 
+    /// Counts the processes started since the last sample, which began at
+    /// `last`, from nothing: all they have used up they used since, whichever
+    /// sample gets to read it. Their first second is often their busiest.
+    fn count_from_birth(&mut self, processes: &[ProcessInfo], last: Option<(Instant, i64)>) {
+        let Some((at, ms)) = last else { return };
+        for process in processes.iter().filter(|process| process.birth_ms >= ms) {
+            let known = self
+                .known
+                .get(&process.pid)
+                .is_some_and(|known| known.birth_ms == process.birth_ms);
+            if !known {
+                let nothing = Known {
+                    birth_ms: process.birth_ms,
+                    reading: Reading::unborn(at),
+                    rates: None,
+                };
+                self.known.insert(process.pid, nothing);
+            }
+        }
+    }
+
     /// The rates since the instance's last reading. A reading that was
     /// already seen (`ps` did not answer in time) keeps the rates it had.
+    /// None for one that ran before it was first read.
     fn rates(&mut self, process: &ProcessInfo, reading: Reading) -> Option<Rates> {
         let before = self
             .known
@@ -443,6 +484,8 @@ impl MacProcesses {
         let measured = self.rates(process, reading);
         let rates = measured.unwrap_or_default();
         let mut row = self.identity(process);
+        // What it used since the last sample is not known, which is not zero.
+        row.counters_pending = measured.is_none();
         row.cpu = rates.cpu as f32;
         row.cpu_time = (reading.user_ns + reading.system_ns) / 1_000_000;
         row.counters = ProcessCounters {
@@ -472,7 +515,7 @@ impl MacProcesses {
         }
         row.efficiency = reading.own.is_some_and(|own| own.in_background);
         if measured.is_some() && extra_covers(&self.extra, process.pid) {
-            row.extra = Some(Box::new(extra(process, &reading, &rates)));
+            row.extra = Some(Box::new(extra(&reading, &rates)));
         }
         row
     }
@@ -491,6 +534,12 @@ impl MacProcesses {
         row.commit = report.bytes;
         row.working_set = report.bytes;
         row.threads = report.threads;
+        if extra_covers(&self.extra, process.pid) {
+            row.extra = Some(Box::new(ProcessExtra {
+                cpu_kernel: row.cpu,
+                ..ProcessExtra::default()
+            }));
+        }
         row
     }
 
@@ -498,8 +547,12 @@ impl MacProcesses {
         &mut self,
         process: &ProcessInfo,
     ) -> (Arc<str>, Option<Arc<str>>, Option<Arc<FileMeta>>) {
+        // Read before the rest: a program that takes over in between is
+        // another one at the next sample too.
+        let version = process_version(process.pid);
         if let Some(named) = self.named.get_mut(&process.pid)
             && named.birth_ms == process.birth_ms
+            && named.version == version
             && named.comm == process.name
         {
             if named.meta.is_none()
@@ -526,6 +579,7 @@ impl MacProcesses {
             process.pid,
             Named {
                 birth_ms: process.birth_ms,
+                version,
                 comm: process.name.clone(),
                 name: name.clone(),
                 path: path.clone(),
@@ -574,12 +628,11 @@ fn line(arguments: &[String]) -> String {
     line
 }
 
-fn extra(process: &ProcessInfo, reading: &Reading, rates: &Rates) -> ProcessExtra {
-    let runtime = (process.birth_ms > 0).then(|| (now_ms() - process.birth_ms).max(0) as u64);
+/// All but what takes the other processes to tell (`count_lineage`).
+fn extra(reading: &Reading, rates: &Rates) -> ProcessExtra {
     let mut extra = ProcessExtra {
         cpu_user: (rates.cpu - rates.cpu_kernel).max(0.) as f32,
         cpu_kernel: rates.cpu_kernel as f32,
-        runtime,
         ..ProcessExtra::default()
     };
     if let Some(own) = &reading.own {
@@ -606,7 +659,7 @@ pub(super) fn extra_covers(extra: &ExtraCounters, pid: u32) -> bool {
 
 impl ProcessSource for MacProcesses {
     fn sample_started(&self) -> Option<Instant> {
-        self.started
+        self.began.map(|(at, _)| at)
     }
 
     fn set_extra_counters(&mut self, rows: ExtraCounters) {
@@ -630,9 +683,10 @@ impl ProcessSource for MacProcesses {
     ) -> Vec<ProcessRow> {
         self.logical_cpus = logical_cpus.max(1);
         let started = Instant::now();
-        self.started = Some(started);
+        let last = self.began.replace((started, now_ms()));
         self.scan_windows(started);
         let processes = process_lineage();
+        self.count_from_birth(&processes, last);
         let readings: Vec<Option<Reading>> = processes
             .iter()
             .map(|process| {
@@ -679,6 +733,10 @@ impl ProcessSource for MacProcesses {
         self.known.retain(|pid, _| seen.contains(pid));
         self.named.retain(|pid, _| seen.contains(pid));
         self.meta.sweep();
+        if self.extra != ExtraCounters::Off {
+            // The kernel itself has a time it was started, like the others.
+            count_lineage(&mut rows, now_ms(), 0);
+        }
         self.traffic_known = self.traffic.fill(&mut rows);
         *lock(&self.accounts) = processes
             .iter()
@@ -712,6 +770,7 @@ impl ProcessSource for MacProcesses {
 mod tests {
     use super::*;
     use crate::mac_proc::process_identity;
+    use std::path::Path;
 
     #[test]
     fn a_program_that_was_moved_away_keeps_the_path_it_was_run_by() {
@@ -762,6 +821,186 @@ mod tests {
         assert!(!rows.is_empty());
         assert!(rows.iter().all(|row| row.sequence_number.is_none()));
         assert!(rows.iter().all(|row| row.create_time.is_known()));
+    }
+
+    fn at(pid: u32, birth_ms: i64) -> ProcessInfo {
+        ProcessInfo {
+            pid,
+            birth_ms,
+            ..process_identity(std::process::id()).unwrap()
+        }
+    }
+
+    #[test]
+    fn a_process_started_since_the_last_sample_is_counted_from_nothing() {
+        let mut processes = MacProcesses::new(MetaStore::new(), Default::default());
+        processes.logical_cpus = 4;
+        let start = Instant::now();
+        let after = |seconds: u64, used_ms: u64, written: u64| Reading {
+            own: Some(OwnReading {
+                disk_write: written,
+                ..OwnReading::default()
+            }),
+            ..reading(start + Duration::from_secs(seconds), used_ms, 0)
+        };
+        let (older, new) = (at(1, 400), at(2, 1_000));
+        // The first sample has none before it to have been started since.
+        processes.count_from_birth(&[older.clone()], None);
+        assert!(processes.rates(&older, after(0, 90_000, 5)).is_none());
+        // The second, two seconds later, finds one more, and one that ran all
+        // along but was not read: that has used it knows not when.
+        let missed = at(3, 400);
+        let all = [older.clone(), new.clone(), missed.clone()];
+        processes.count_from_birth(&all, Some((start, 900)));
+        let rates = processes.rates(&new, after(2, 2_000, 16 << 20)).unwrap();
+        assert!((rates.cpu - 25.).abs() < 1e-9, "{}", rates.cpu);
+        assert_eq!(rates.disk_write, Some(8 << 20));
+        assert!(processes.row(&missed, after(2, 90_000, 5)).counters_pending);
+        assert_eq!(
+            processes.rates(&older, after(2, 90_000, 5)).unwrap().cpu,
+            0.
+        );
+        // From then on they are like any other.
+        let later = processes.rates(&new, after(3, 2_000, 17 << 20)).unwrap();
+        assert_eq!((later.cpu, later.disk_write), (0., Some(1 << 20)));
+        assert!(!processes.row(&missed, after(3, 90_000, 5)).counters_pending);
+        // Another under the same PID has nothing to do with the one before.
+        let next = at(2, 4_000);
+        processes.count_from_birth(&[next.clone()], Some((after(3, 0, 0).at, 3_500)));
+        let rates = processes.rates(&next, after(4, 1_000, 1 << 20)).unwrap();
+        assert!((rates.cpu - 25.).abs() < 1e-9, "{}", rates.cpu);
+        assert_eq!(rates.disk_write, Some(1 << 20));
+    }
+
+    /// Another account's, which `ps` may not tell of at once.
+    #[test]
+    fn a_new_process_read_late_is_counted_from_nothing_too() {
+        let mut processes = MacProcesses::new(MetaStore::new(), Default::default());
+        processes.logical_cpus = 1;
+        let start = Instant::now();
+        let new = at(2, 1_000);
+        processes.count_from_birth(&[new.clone()], Some((start, 900)));
+        // Listed again, with the first reading.
+        let next = start + Duration::from_secs(1);
+        processes.count_from_birth(&[new.clone()], Some((next, 1_900)));
+        let late = reading(start + Duration::from_secs(2), 1_000, 0);
+        let rates = processes.rates(&new, late).unwrap();
+        assert!((rates.cpu - 50.).abs() < 1e-9, "{}", rates.cpu);
+        assert_eq!(rates.disk_write, None);
+    }
+
+    /// A shell that does `script`, its input held open.
+    fn shell(script: &str, argument: &Path) -> std::process::Child {
+        std::process::Command::new("/bin/sh")
+            .args(["-c", script, "sh"])
+            .arg(argument)
+            .stdin(std::process::Stdio::piped())
+            .spawn()
+            .unwrap()
+    }
+
+    fn row_of(processes: &mut MacProcesses, pid: u32) -> ProcessRow {
+        let rows = processes.sample(1, None);
+        rows.into_iter().find(|row| row.pid == pid).unwrap()
+    }
+
+    #[test]
+    fn a_process_that_becomes_another_program_is_shown_as_that_one() {
+        use std::io::Write;
+        // Of the same name, which is all the kernel's table has of either:
+        // the shell again with something else to do, then another program.
+        const SCRIPT: &str = "read x; exec /bin/sh -c 'read x; \
+            ARGUS_TEST_PROGRAM_WAITS=1 exec \"$1\" \
+            --exact mac_proc::own_program::waits_to_be_ended' again \"$1\"";
+        let folder = std::env::temp_dir().join(format!("argus-becomes-{}", std::process::id()));
+        std::fs::create_dir_all(&folder).unwrap();
+        let other = folder.canonicalize().unwrap().join("sh");
+        std::fs::copy(std::env::current_exe().unwrap(), &other).unwrap();
+        let mut child = shell(SCRIPT, &other);
+        let pid = child.id();
+        let mut input = child.stdin.take().unwrap();
+        let mut processes = MacProcesses::new(MetaStore::new(), Default::default());
+        let mut shown = Vec::new();
+        let mut told = Vec::new();
+        // `/bin/sh` becomes the shell that stands for it as it starts.
+        let settle = |before: Option<i32>| {
+            let until = Instant::now() + Duration::from_secs(10);
+            let (mut last, mut since) = (before, Instant::now());
+            while Instant::now() < until {
+                let now = process_version(pid);
+                if now != last {
+                    (last, since) = (now, Instant::now());
+                } else if last != before && since.elapsed() > Duration::from_millis(200) {
+                    return;
+                }
+                std::thread::sleep(Duration::from_millis(5));
+            }
+        };
+        settle(None);
+        for step in 0..3 {
+            if step > 0 {
+                let before = process_version(pid);
+                input.write_all(b"\n").unwrap();
+                settle(before);
+            }
+            let row = row_of(&mut processes, pid);
+            shown.push((row.create_time, row.path.clone(), row.facts.command_line));
+            told.push((
+                row.create_time,
+                process_path(pid).map(Into::into),
+                process_started(pid).map(|found| line(&found.arguments).into()),
+            ));
+        }
+        child.kill().unwrap();
+        child.wait().unwrap();
+        std::fs::remove_dir_all(&folder).unwrap();
+        assert_eq!(shown, told);
+        assert!(shown.iter().all(|(created, ..)| *created == shown[0].0));
+        assert_eq!(shown[0].1, shown[1].1);
+        assert_ne!(shown[0].2, shown[1].2);
+        assert_eq!(shown[2].1.as_deref(), other.to_str());
+    }
+
+    #[test]
+    fn the_children_are_counted_whichever_rows_carry_the_counters() {
+        let mut child = shell(
+            "/bin/sleep 30 & /bin/sleep 30 & read x; kill %1 %2",
+            Path::new(""),
+        );
+        let pid = child.id();
+        let mut processes = MacProcesses::new(MetaStore::new(), Default::default());
+        let until = Instant::now() + Duration::from_secs(5);
+        let started = |pid| process_lineage().iter().filter(|p| p.ppid == pid).count() == 2;
+        while !started(pid) && Instant::now() < until {
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        processes.sample(1, None);
+        let mut counted = Vec::new();
+        for rows in [
+            ExtraCounters::All,
+            ExtraCounters::processes(vec![pid]),
+            ExtraCounters::Off,
+        ] {
+            processes.set_extra_counters(rows);
+            counted.push(
+                row_of(&mut processes, pid)
+                    .extra
+                    .map(|extra| extra.children),
+            );
+        }
+        processes.set_extra_counters(ExtraCounters::All);
+        let rows = processes.sample(1, None);
+        let own = rows.iter().find(|row| row.pid == pid).unwrap();
+        let (runtime, children) = own
+            .extra
+            .as_deref()
+            .map(|extra| (extra.runtime, extra.children))
+            .unwrap();
+        drop(child.stdin.take());
+        child.wait().unwrap();
+        assert_eq!(counted, [Some(2), Some(2), None]);
+        assert_eq!(children, 2);
+        assert!(runtime.is_some_and(|ms| ms < 60_000), "{runtime:?}");
     }
 
     #[test]
