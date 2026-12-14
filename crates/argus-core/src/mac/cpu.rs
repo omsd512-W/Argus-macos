@@ -5,11 +5,15 @@
 //! which: they are numbered by cluster, the slower clusters first. Each
 //! processor's node in the device tree has its cluster and the cluster's
 //! letter, `P` for the fastest, `E` for the efficiency cores, and `M` for the
-//! cores in between, which are the slower kind on M5 Pro and Max.
+//! cores in between: the slower kind on M5 Pro and Max, and a third one on M6,
+//! where they are in one cluster with the fastest.
 
 use std::collections::BTreeMap;
 
-use super::{property_data, registry_name, release_object, services, sysctl_string, sysctl_u64};
+use super::{
+    property_data, property_number, registry_name, release_object, services, sysctl_string,
+    sysctl_u64,
+};
 use crate::hardware::{CpuInfo, CpuThread};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -60,24 +64,49 @@ pub(super) struct Place {
     /// `P`, `M` or `E`.
     pub(super) letter: u8,
     pub(super) cluster: u32,
+    /// The cluster's number on its die, where the chip has several: those of
+    /// an M5 Ultra's second one are 16 to 18.
+    pub(super) on_die: u32,
 }
 
 /// Every processor's place, by its number.
 pub(super) fn places() -> BTreeMap<u32, Place> {
-    let mut places = BTreeMap::new();
+    let mut nodes = Vec::new();
     for node in services("IOPlatformDevice") {
+        let id = |name: &str| {
+            let bytes = property_data(node, name)?;
+            Some(u32::from_le_bytes(bytes.get(..4)?.try_into().ok()?))
+        };
         let place = registry_name(node)
             .and_then(|name| name.strip_prefix("cpu")?.parse().ok())
-            .and_then(|number: u32| {
+            .and_then(|node_number: u32| {
                 let letter = *property_data(node, "cluster-type")?.first()?;
-                let cluster = property_data(node, "cluster-id")?;
-                let cluster = u32::from_le_bytes(cluster.get(..4)?.try_into().ok()?);
-                Some((number, Place { letter, cluster }))
+                let cluster = id("cluster-id")?;
+                let on_die = id("die-cluster-id").unwrap_or(cluster);
+                let number = property_number(node, "logical-cpu-id")
+                    .and_then(|number| u32::try_from(number).ok());
+                let place = Place {
+                    letter,
+                    cluster,
+                    on_die,
+                };
+                Some((node_number, number, place))
             });
-        places.extend(place);
+        nodes.extend(place);
         release_object(node);
     }
-    places
+    numbered(nodes)
+}
+
+/// The places by the numbers the system counts its processors with. It counts
+/// the nodes there are, so that a node's own number would be another one where
+/// a core before it were left out.
+fn numbered(mut nodes: Vec<(u32, Option<u32>, Place)>) -> BTreeMap<u32, Place> {
+    nodes.sort_unstable_by_key(|(node, ..)| *node);
+    (0..)
+        .zip(nodes)
+        .map(|(rank, (_, number, place))| (number.unwrap_or(rank), place))
+        .collect()
 }
 
 /// Each processor's kind. The letters and the levels both go from the fastest
@@ -249,11 +278,9 @@ impl Tables {
     }
 
     fn add(&mut self, property: impl Fn(&str) -> Option<Vec<u8>>) {
-        // M5 and later say which table a cluster has: its number, then the
-        // cluster's.
-        let clusters = property("acc-clusters").unwrap_or_default();
-        for [number, cluster, ..] in clusters.as_chunks::<8>().0 {
-            self.clusters.entry(u32::from(*cluster)).or_insert(*number);
+        // M5 and later say which table a cluster has.
+        for (number, cluster) in cluster_records(&property("acc-clusters").unwrap_or_default()) {
+            self.clusters.entry(u32::from(cluster)).or_insert(number);
         }
         let numbers = self.clusters.values().map(|number| cluster_table(*number));
         let names: Vec<String> = numbers
@@ -270,21 +297,43 @@ impl Tables {
 
     /// The steps of the cluster at `place`.
     pub(super) fn cluster(&self, place: Place) -> Option<&[u32]> {
-        let own = self
-            .clusters
-            .get(&place.cluster)
-            .and_then(|number| self.tables.get(&cluster_table(*number)));
-        let usual = || match place.letter {
-            b'E' => self.tables.get(&cluster_table(1)),
-            b'P' => self.tables.get(&cluster_table(5)),
+        let table = |number: u8| self.tables.get(&cluster_table(number));
+        // These two have the same number on every chip; the records of an M5
+        // and an M6 give the efficiency cores another one, not theirs.
+        let usual = match place.letter {
+            b'E' => table(1),
+            b'P' => table(5),
             _ => None,
         };
-        own.or_else(usual).map(Vec::as_slice)
+        // The dies have the same clusters, and only the first one's are told.
+        let own = || {
+            [place.cluster, place.on_die]
+                .iter()
+                .find_map(|cluster| table(*self.clusters.get(cluster)?))
+        };
+        usual.or_else(own).map(Vec::as_slice)
     }
 
     pub(super) fn graphics(&self) -> Option<&[u32]> {
         self.tables.get(GRAPHICS).map(Vec::as_slice)
     }
+}
+
+/// The table's number and the cluster's of each record of `acc-clusters`. They
+/// are the first two bytes of eight; from M6 on, flags and the cluster's name
+/// (`EACC`, `PACC0`) in 16 bytes follow, which make it 28.
+fn cluster_records(bytes: &[u8]) -> Vec<(u8, u8)> {
+    if let (named, []) = bytes.as_chunks::<28>()
+        && !named.is_empty()
+        && named.iter().all(|record| &record[13..16] == b"ACC")
+    {
+        return named.iter().map(|record| (record[0], record[1])).collect();
+    }
+    let records = bytes.as_chunks::<8>().0;
+    records
+        .iter()
+        .map(|record| (record[0], record[1]))
+        .collect()
 }
 
 const GRAPHICS: &str = "voltage-states9";
@@ -410,6 +459,7 @@ mod tests {
                     Place {
                         letter: *letter,
                         cluster,
+                        on_die: cluster,
                     },
                     *cores as usize,
                 )
@@ -485,44 +535,138 @@ mod tests {
         assert_eq!(steps(&[]), None);
     }
 
-    #[test]
-    fn a_cluster_finds_its_own_table_and_else_the_usual_one() {
-        let table = |mhz: u32| [(mhz * 1000).to_le_bytes(), [0; 4]].concat();
-        let place = |letter, cluster| Place { letter, cluster };
-        let tables = |properties: Vec<(&'static str, Vec<u8>)>| {
-            let mut tables = Tables {
-                clusters: BTreeMap::new(),
-                tables: BTreeMap::new(),
-            };
-            tables.add(|name| {
-                let found = properties.iter().find(|(key, _)| *key == name);
-                found.map(|(_, value)| value.clone())
-            });
-            tables
+    /// A clock table of one step.
+    fn step(mhz: u32) -> Vec<u8> {
+        [(mhz * 1000).to_le_bytes(), [0; 4]].concat()
+    }
+
+    fn tables(properties: &[(&str, Vec<u8>)]) -> Tables {
+        let mut tables = Tables {
+            clusters: BTreeMap::new(),
+            tables: BTreeMap::new(),
         };
-        // As an M5 Max has them.
+        tables.add(|name| {
+            let found = properties.iter().find(|(key, _)| *key == name);
+            found.map(|(_, value)| value.clone())
+        });
+        tables
+    }
+
+    /// As an M5 Max has them, and an M5 Ultra for both of its dies.
+    fn m5_tables() -> Tables {
         let clusters = [
             [22, 0, 0, 0, 0, 0, 0, 0],
             [23, 1, 0, 0, 0, 0, 0, 0],
             [5, 2, 0, 0, 0, 0, 0, 0],
         ];
-        let m5_max = tables(vec![
+        tables(&[
             ("acc-clusters", clusters.concat()),
-            ("voltage-states22-sram", table(4380)),
-            ("voltage-states23-sram", table(4381)),
-            ("voltage-states5-sram", table(4608)),
-        ]);
+            ("voltage-states22-sram", step(4380)),
+            ("voltage-states23-sram", step(4381)),
+            ("voltage-states5-sram", step(4608)),
+        ])
+    }
+
+    #[test]
+    fn a_cluster_finds_the_usual_table_and_else_its_own() {
+        let place = |letter, cluster| Place {
+            letter,
+            cluster,
+            on_die: cluster,
+        };
+        let m5_max = m5_tables();
         assert_eq!(m5_max.cluster(place(b'M', 0)), Some(&[4380][..]));
         assert_eq!(m5_max.cluster(place(b'M', 1)), Some(&[4381][..]));
         assert_eq!(m5_max.cluster(place(b'P', 2)), Some(&[4608][..]));
-        let m4 = tables(vec![
-            ("voltage-states1-sram", table(2892)),
-            ("voltage-states5-sram", table(4512)),
+        let m4 = tables(&[
+            ("voltage-states1-sram", step(2892)),
+            ("voltage-states5-sram", step(4512)),
         ]);
         assert_eq!(m4.cluster(place(b'E', 0)), Some(&[2892][..]));
         assert_eq!(m4.cluster(place(b'P', 1)), Some(&[4512][..]));
         assert_eq!(m4.cluster(place(b'M', 1)), None);
         assert_eq!(m4.graphics(), None);
+    }
+
+    #[test]
+    fn the_second_dies_clusters_have_the_firsts_tables() {
+        let second = |letter, cluster, on_die| Place {
+            letter,
+            cluster,
+            on_die,
+        };
+        let m5_ultra = m5_tables();
+        assert_eq!(m5_ultra.cluster(second(b'M', 16, 0)), Some(&[4380][..]));
+        assert_eq!(m5_ultra.cluster(second(b'M', 17, 1)), Some(&[4381][..]));
+        assert_eq!(m5_ultra.cluster(second(b'P', 18, 2)), Some(&[4608][..]));
+    }
+
+    #[test]
+    fn every_core_of_an_m6_has_a_table() {
+        // Its records are longer, with the clusters' names.
+        let record = |table: u8, cluster: u8, name: &str| {
+            let mut record = vec![0; 28];
+            record[..2].copy_from_slice(&[table, cluster]);
+            record[12..12 + name.len()].copy_from_slice(name.as_bytes());
+            record
+        };
+        let clusters = [record(2, 0, "EACC"), record(5, 1, "PACC0")].concat();
+        assert_eq!(cluster_records(&clusters), [(2, 0), (5, 1)]);
+        let tables = tables(&[
+            ("acc-clusters", clusters),
+            ("voltage-states1-sram", step(2940)),
+            ("voltage-states2-sram", step(5328)),
+            ("voltage-states5-sram", step(4788)),
+        ]);
+        // Both kinds of faster cores are in one cluster, the fastest first.
+        let mut m6 = chip(&[(b'E', 6), (b'P', 6)]);
+        for number in 8..12 {
+            m6.get_mut(&number).unwrap().letter = b'M';
+        }
+        let levels = [
+            level(Kind::Super, 2),
+            level(Kind::Performance, 4),
+            level(Kind::Efficiency, 6),
+        ];
+        let kinds = kinds(&levels, &m6, 12);
+        assert_eq!(kinds[..6], [Kind::Efficiency; 6]);
+        assert_eq!(kinds[6..8], [Kind::Super; 2]);
+        assert_eq!(kinds[8..], [Kind::Performance; 4]);
+        let channels: Vec<String> = (0..6)
+            .map(|core| format!("EACC_ECPU{core}"))
+            .chain((0..6).map(|core| {
+                let letter = if core < 2 { 'P' } else { 'M' };
+                format!("PACC0_{letter}CPU{core}")
+            }))
+            .collect();
+        let placed = channel_processors(&channels, &m6);
+        assert_eq!(placed.len(), 12);
+        assert_eq!((placed["PACC0_PCPU0"], placed["PACC0_MCPU2"]), (6, 8));
+        for (number, place) in &m6 {
+            let mhz = if *number < 6 { 2940 } else { 4788 };
+            assert_eq!(tables.cluster(*place), Some(&[mhz][..]), "cpu{number}");
+        }
+    }
+
+    #[test]
+    fn processors_count_the_nodes_there_are() {
+        let place = |cluster| Place {
+            letter: b'P',
+            cluster,
+            on_die: cluster,
+        };
+        // The fourth core is left out.
+        let nodes = |number: fn(u32) -> Option<u32>| {
+            [(4, 1), (0, 0), (1, 0), (2, 0), (5, 1)]
+                .map(|(node, cluster)| (node, number(node), place(cluster)))
+                .to_vec()
+        };
+        let counted = numbered(nodes(|_| None));
+        assert_eq!(counted.keys().copied().collect::<Vec<_>>(), [0, 1, 2, 3, 4]);
+        assert_eq!((counted[&2].cluster, counted[&3].cluster), (0, 1));
+        // Newer systems say it.
+        let told = numbered(nodes(|node| Some(if node > 3 { node - 1 } else { node })));
+        assert_eq!(told, counted);
     }
 
     #[test]
