@@ -36,7 +36,8 @@
       "refused@mac": "{name} başlangıç öğesi silinemez. Bir uygulamayla birlikte gelir; uygulamada veya Sistem Ayarları’nda kapatın.",
       "generic": "{name} başlangıç uygulaması silinemedi: {error}"
     },
-    "disableOnly": "Yalnızca devre dışı bırakılabilir"
+    "disableOnly": "Yalnızca devre dışı bırakılabilir",
+    "elsewhere": "Uygulaması veya Sistem Ayarları yönetir"
   },
   "copied": {
     "command": "Komut"

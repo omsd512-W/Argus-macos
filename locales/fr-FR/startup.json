@@ -36,7 +36,8 @@
       "refused@mac": "Impossible de supprimer l’élément de démarrage {name}. Il est fourni par une app ; désactivez-le dans celle-ci ou dans Réglages Système.",
       "generic": "Impossible de supprimer l’application de démarrage {name} : {error}"
     },
-    "disableOnly": "Désactivation uniquement"
+    "disableOnly": "Désactivation uniquement",
+    "elsewhere": "Géré par son app ou dans Réglages Système"
   },
   "copied": {
     "command": "commande"

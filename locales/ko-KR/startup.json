@@ -36,7 +36,8 @@
       "refused@mac": "시작 항목 {name}은(는) 삭제할 수 없습니다. 앱에 포함된 항목이므로 해당 앱이나 시스템 설정에서 끄세요.",
       "generic": "시작 프로그램 ‘{name}’ 항목을 삭제하지 못했습니다: {error}"
     },
-    "disableOnly": "사용 안 함만 가능"
+    "disableOnly": "사용 안 함만 가능",
+    "elsewhere": "해당 앱 또는 시스템 설정에서 관리"
   },
   "copied": {
     "command": "명령"

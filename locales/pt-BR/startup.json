@@ -36,7 +36,8 @@
       "refused@mac": "Não é possível excluir o item de inicialização {name}. Ele é fornecido por um app; desative-o no app ou nos Ajustes do Sistema.",
       "generic": "Não foi possível excluir o item de inicialização {name}: {error}"
     },
-    "disableOnly": "Somente desativável"
+    "disableOnly": "Somente desativável",
+    "elsewhere": "Gerenciado pelo app ou nos Ajustes do Sistema"
   },
   "copied": {
     "command": "comando"

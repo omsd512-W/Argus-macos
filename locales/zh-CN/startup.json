@@ -36,7 +36,8 @@
       "refused@mac": "不能删除启动项 {name}。它由所属应用提供，请在该应用或系统设置中关闭。",
       "generic": "无法删除启动项 {name}：{error}"
     },
-    "disableOnly": "仅可禁用"
+    "disableOnly": "仅可禁用",
+    "elsewhere": "由所属应用或系统设置管理"
   },
   "copied": {
     "command": "命令"

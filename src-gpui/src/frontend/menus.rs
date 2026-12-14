@@ -1572,13 +1572,9 @@ impl Desktop {
                 )
                 .icon("TrashIcon")
                 .danger();
-                // The system keeps the list of what opens at login.
-                let delete = if matches!(item.location, "package" | "loginItem") {
-                    delete
-                        .disabled(true)
-                        .detail(label("startup.delete.disableOnly"))
-                } else {
-                    delete
+                let delete = match kept_by(item) {
+                    Some(why) => delete.disabled(true).detail(label(why)),
+                    None => delete,
                 };
                 let toggle = if item.blocked == Some("systemSettings") {
                     MenuItem::new(
@@ -2379,6 +2375,19 @@ fn desktop_shell_member<'a>(
         .iter()
         .copied()
         .find(|member| member.pid == shell.pid && member.create_time == shell.create_time)
+}
+
+/// Why a startup item cannot be deleted here: it is no file or entry of its
+/// own. A packaged task can be turned off; on macOS the system keeps the
+/// list of what opens at login, and an application can register a job that
+/// stays within it.
+fn kept_by(item: &argus_core::startup::StartupItem) -> Option<&'static str> {
+    match item.location {
+        "package" => Some("startup.delete.disableOnly"),
+        "loginItem" => Some("startup.delete.elsewhere"),
+        _ if theme::mac() && item.entry.is_empty() => Some("startup.delete.elsewhere"),
+        _ => None,
+    }
 }
 
 /// The single member of `row` whose window a "Window" submenu may

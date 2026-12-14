@@ -36,7 +36,8 @@
       "refused@mac": "The startup item {name} can’t be deleted. It comes with an app; turn it off in that app or in System Settings.",
       "generic": "Could not delete startup app {name}: {error}"
     },
-    "disableOnly": "Can only be disabled"
+    "disableOnly": "Can only be disabled",
+    "elsewhere": "Managed by its app or System Settings"
   },
   "copied": {
     "command": "command"

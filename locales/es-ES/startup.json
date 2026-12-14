@@ -36,7 +36,8 @@
       "refused@mac": "No se puede eliminar el elemento de inicio {name}. Lo proporciona una app; desactívalo en ella o en Ajustes del Sistema.",
       "generic": "No se pudo eliminar la aplicación de inicio {name}: {error}"
     },
-    "disableOnly": "Solo se puede desactivar"
+    "disableOnly": "Solo se puede desactivar",
+    "elsewhere": "Se gestiona en su app o en Ajustes del Sistema"
   },
   "copied": {
     "command": "comando"

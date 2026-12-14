@@ -36,7 +36,8 @@
       "refused@mac": "Der Autostart-Eintrag {name} kann nicht gelöscht werden. Er gehört zu einer App; deaktivieren Sie ihn dort oder in den Systemeinstellungen.",
       "generic": "Autostart-App {name} konnte nicht gelöscht werden: {error}"
     },
-    "disableOnly": "Nur deaktivierbar"
+    "disableOnly": "Nur deaktivierbar",
+    "elsewhere": "Wird in der App oder den Systemeinstellungen verwaltet"
   },
   "copied": {
     "command": "Befehl"
