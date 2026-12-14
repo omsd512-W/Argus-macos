@@ -3,7 +3,7 @@
 
 use crate::prefs;
 use argus_core::i18n::text as label;
-use argus_core::{ProcessRow, Snapshot, process::Coverage};
+use argus_core::{ProcessRow, Snapshot, features::FEATURES, process::Coverage};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::borrow::Cow;
@@ -448,6 +448,72 @@ impl ProcessColumn {
         }
     }
 
+    /// Whether the system tells this of any process at all. A column it does
+    /// not is not offered; one chosen elsewhere can only be taken away.
+    pub const fn has_source(self) -> bool {
+        match self {
+            Self::Handles => FEATURES.handle_count,
+            Self::PagedPool | Self::NonPagedPool => FEATURES.kernel_pools,
+            Self::PeakThreads | Self::PeakWorkingSet | Self::PeakVirtualSize => {
+                FEATURES.process_peaks
+            }
+            Self::MemoryPriority => FEATURES.memory_priority,
+            Self::IoPriority => FEATURES.io_priority,
+            Self::DiskReadOps
+            | Self::DiskWriteOps
+            | Self::DiskReadOpsTotal
+            | Self::DiskWriteOpsTotal => FEATURES.disk_requests,
+            Self::IoOther | Self::IoOtherTotal => FEATURES.other_io,
+            Self::IoReadOps
+            | Self::IoWriteOps
+            | Self::IoOtherOps
+            | Self::IoReadOpsTotal
+            | Self::IoWriteOpsTotal
+            | Self::IoOtherOpsTotal => FEATURES.io_requests,
+            Self::GpuEngine => FEATURES.gpu_engines,
+            Self::GpuDedicated | Self::GpuShared => FEATURES.process_gpu_memory,
+            _ => true,
+        }
+    }
+
+    /// Whether macOS tells this of a process to its own account alone.
+    const fn own_account_only(self) -> bool {
+        matches!(
+            self,
+            Self::CommandLine
+                | Self::Efficiency
+                | Self::Power
+                | Self::PowerTrend
+                | Self::SharedWs
+                | Self::PeakCommit
+                | Self::PageFaults
+                | Self::PageFaultRate
+                | Self::HardFaults
+                | Self::HardFaultRate
+                | Self::ContextSwitches
+                | Self::ContextSwitchRate
+                | Self::DiskRead
+                | Self::DiskWrite
+                | Self::DiskReadTotal
+                | Self::DiskWriteTotal
+                | Self::Io
+                | Self::IoRead
+                | Self::IoWrite
+                | Self::IoReadTotal
+                | Self::IoWriteTotal
+        )
+    }
+
+    /// Whether the column is empty for `members` because they run under
+    /// another account, rather than not being read yet.
+    pub fn kept_from_others<'a>(self, members: impl IntoIterator<Item = &'a ProcessRow>) -> bool {
+        let mut members = members.into_iter().peekable();
+        self.has_source()
+            && self.own_account_only()
+            && members.peek().is_some()
+            && members.all(|process| process.coverage == Coverage::MacOther)
+    }
+
     /// Whether the system does not tell this counter of the process: the
     /// row's zero is then no reading.
     fn untold(self, p: &ProcessRow) -> bool {
@@ -455,36 +521,8 @@ impl ProcessColumn {
             return false;
         }
         match self {
-            // Windows' own, or what macOS counts for no process.
-            Self::Handles
-            | Self::PagedPool
-            | Self::NonPagedPool
-            | Self::PeakThreads
-            | Self::PeakWorkingSet
-            | Self::PeakVirtualSize
-            | Self::IoOther
-            | Self::IoOtherTotal
-            | Self::IoReadOps
-            | Self::IoWriteOps
-            | Self::IoOtherOps
-            | Self::IoReadOpsTotal
-            | Self::IoWriteOpsTotal
-            | Self::IoOtherOpsTotal => true,
-            // Told to a process's own account only.
-            Self::Efficiency
-            | Self::SharedWs
-            | Self::PeakCommit
-            | Self::PageFaults
-            | Self::PageFaultRate
-            | Self::HardFaults
-            | Self::HardFaultRate
-            | Self::ContextSwitches
-            | Self::ContextSwitchRate
-            | Self::Io
-            | Self::IoRead
-            | Self::IoWrite
-            | Self::IoReadTotal
-            | Self::IoWriteTotal => p.coverage == Coverage::MacOther,
+            _ if !self.has_source() => true,
+            _ if self.own_account_only() => p.coverage == Coverage::MacOther,
             // No process is without: not reported yet, or the kernel's.
             Self::Threads => p.threads == 0,
             Self::VirtualSize => p.counters.virtual_size == 0,
@@ -1274,14 +1312,20 @@ impl Preferences {
         self.selected
             .iter()
             .filter_map(|key| ProcessColumn::from_key(key))
-            .any(ProcessColumn::is_extra)
+            .any(|column| column.is_extra() && column.has_source())
+    }
+
+    /// Whether the choices list the column: one that is never shown is there
+    /// only while it is selected, to be taken away.
+    pub fn offers(&self, column: &Definition) -> bool {
+        column.col.has_source() || self.selected.iter().any(|key| key == column.key)
     }
 
     pub fn visible(&self, sources: Sources) -> Vec<&'static Definition> {
         self.ordered_selected()
             .into_iter()
             .filter_map(|key| definition(key))
-            .filter(|column| sources.measures(column.category))
+            .filter(|column| column.col.has_source() && sources.measures(column.category))
             .collect()
     }
 
@@ -1404,6 +1448,21 @@ mod tests {
         }
         for col in [Col::Cpu, Col::Mem, Col::CpuTime] {
             assert_eq!(metric(Coverage::MacOther, col), Some(0.));
+        }
+        // Which of the empty ones the account is the reason for.
+        let row = |coverage| argus_core::ProcessRow {
+            coverage,
+            ..Default::default()
+        };
+        let (own, other) = (row(Coverage::MacOwn), row(Coverage::MacOther));
+        for col in [Col::DiskRead, Col::Io, Col::CommandLine, Col::Power] {
+            assert!(col.kept_from_others([&other, &other]));
+            assert!(!col.kept_from_others([&own, &other]));
+            // A heading stands for no process.
+            assert!(!col.kept_from_others([]));
+        }
+        for col in [Col::Cpu, Col::Handles, Col::DiskReadOps, Col::Description] {
+            assert!(!col.kept_from_others([&other]));
         }
     }
 
@@ -1544,8 +1603,47 @@ mod tests {
             .collect::<Vec<_>>();
         assert!(!shown.contains(&"net"));
         for key in ["gpu", "gpuEngine", "gpuDedicated", "gpuShared"] {
-            assert!(shown.contains(&key));
+            let column = ProcessColumn::from_key(key).unwrap();
+            assert_eq!(shown.contains(&key), column.has_source(), "{key}");
         }
+    }
+
+    #[test]
+    fn a_column_nothing_fills_is_left_out_and_can_be_taken_away() {
+        let without: Vec<_> = DEFINITIONS
+            .iter()
+            .filter(|column| !column.col.has_source())
+            .collect();
+        assert_eq!(without.is_empty(), cfg!(not(target_os = "macos")));
+        assert!(DEFAULTS.iter().all(|key| {
+            let column = ProcessColumn::from_key(key).unwrap();
+            column.has_source()
+        }));
+        // What a row carries of one is no reading, whoever's process it is.
+        let row = argus_core::ProcessRow {
+            coverage: argus_core::process::Coverage::MacOwn,
+            extra: Some(Box::default()),
+            ..Default::default()
+        };
+        for column in &without {
+            assert_eq!(column.col.process_metric(&row), None, "{}", column.key);
+        }
+        // Chosen on another system, or before such columns were left out.
+        let all: Vec<_> = DEFINITIONS.iter().map(|column| column.key).collect();
+        let mut prefs = Preferences::parse(&json!({ "selected": all }));
+        assert_eq!(
+            prefs.visible(Sources::ALL).len(),
+            DEFINITIONS.len() - without.len()
+        );
+        for column in without {
+            assert!(prefs.offers(column), "{}", column.key);
+            prefs.set_selected(column.key, false);
+            assert!(!prefs.offers(column), "{}", column.key);
+        }
+        assert!(DEFINITIONS.iter().all(|column| {
+            let selected = prefs.selected.iter().any(|key| key == column.key);
+            prefs.offers(column) == selected
+        }));
     }
 
     #[test]
@@ -1575,10 +1673,13 @@ mod tests {
         }
         let mut prefs = Preferences::default();
         assert!(!prefs.needs_extra_counters());
-        prefs.set_selected("diskReadOps", true);
-        assert!(prefs.needs_extra_counters());
-        prefs.set_selected("diskReadOps", false);
-        assert!(!prefs.needs_extra_counters());
+        for key in ["diskReadTotal", "diskReadOps"] {
+            let column = ProcessColumn::from_key(key).unwrap();
+            prefs.set_selected(key, true);
+            assert_eq!(prefs.needs_extra_counters(), column.has_source());
+            prefs.set_selected(key, false);
+            assert!(!prefs.needs_extra_counters());
+        }
     }
 
     #[test]

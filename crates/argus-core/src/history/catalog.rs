@@ -630,6 +630,8 @@ mod tests {
             ("handles", FEATURES.handle_count),
             ("pagedPool", FEATURES.kernel_pools),
             ("nonpagedPool", FEATURES.kernel_pools),
+            ("cpuTemp", true),
+            ("cpuVoltage", FEATURES.cpu_voltage),
         ] {
             assert_eq!(keys.contains(&key), there, "{key}");
         }
@@ -639,6 +641,8 @@ mod tests {
             (".sharedTotal", true),
             (".dedicated", FEATURES.dedicated_gpu_memory),
             (".dedicatedTotal", FEATURES.dedicated_gpu_memory),
+            (".temp", true),
+            (".fan", FEATURES.gpu_fan),
         ] {
             let found = keys
                 .iter()
@@ -720,8 +724,11 @@ mod tests {
         );
         assert_eq!(frame(&dir, midnight - 1000).unwrap().ts, midnight);
         assert_eq!(
-            frame(&dir, midnight - 5000).unwrap().system["cpuVoltage"],
-            Some(1.25)
+            frame(&dir, midnight - 5000)
+                .unwrap()
+                .system
+                .get("cpuVoltage"),
+            FEATURES.cpu_voltage.then_some(&Some(1.25))
         );
         assert_eq!(
             frame(&dir, midnight - 10_000).unwrap().system["memUsed"],
@@ -744,6 +751,8 @@ mod tests {
         fs::remove_dir_all(dir).unwrap();
     }
 
+    /// A Mac has no such reading to record (`has_source`).
+    #[cfg(not(target_os = "macos"))]
     #[test]
     fn cpu_voltage_falls_back_to_smu_average_and_core_vid() {
         use crate::hardware::{CpuMetricKind, CpuSensorSource, CpuSensors};

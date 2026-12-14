@@ -490,21 +490,22 @@ mod tests {
             .into_value();
         assert_eq!(frame["system"]["cpuKernel"], 0.);
         assert_eq!(frame["system"]["cpuPeak"], 25.);
-        assert!(
-            execute(
-                &host,
-                AppCommand::HistoryChannels {
-                    from: base,
-                    to: base + 10_000,
-                }
-            )
-            .unwrap()
-            .into_value()
-            .as_array()
-            .unwrap()
-            .iter()
-            .any(|v| v["key"] == "cpuVoltage" && v["service"] == true)
-        );
+        let channels = execute(
+            &host,
+            AppCommand::HistoryChannels {
+                from: base,
+                to: base + 10_000,
+            },
+        )
+        .unwrap()
+        .into_value();
+        let service = |key: &str| {
+            let mut channels = channels.as_array().unwrap().iter();
+            channels.find(|v| v["key"] == key).map(|v| &v["service"])
+        };
+        assert_eq!(service("cpu"), Some(&json!(false)));
+        let voltage = argus_core::features::FEATURES.cpu_voltage;
+        assert_eq!(service("cpuVoltage"), voltage.then_some(&json!(true)));
         assert_eq!(
             execute(
                 &host,

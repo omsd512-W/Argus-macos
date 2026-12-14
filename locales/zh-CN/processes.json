@@ -469,6 +469,7 @@
     "description": "拖动右侧列表项或表头可调整列顺序。",
     "networkUnavailable": "已选网络列将在采集可用时显示。",
     "gpuUnavailable": "未检测到 GPU，已选 GPU 列暂不显示。",
+    "noSource": "此系统不提供这项读数，列表中不显示该列。",
     "category": {
       "general": "基本信息",
       "cpu": "CPU",

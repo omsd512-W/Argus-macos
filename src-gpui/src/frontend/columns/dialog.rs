@@ -478,7 +478,11 @@ impl Desktop {
         let key = column.key;
         let fixed = key == "name";
         let name = column_label(key);
-        let title = label(&format!("processes.column.{key}.title"));
+        let title = if column.col.has_source() {
+            label(&format!("processes.column.{key}.title"))
+        } else {
+            label("processes.columns.noSource")
+        };
         Button::new(SharedString::from(format!("column-option-{key}")))
             .h(px(ROW))
             .w_full()
@@ -562,7 +566,7 @@ impl Desktop {
         let all = keys.iter().all(|key| selected(key));
         let in_category = DEFINITIONS
             .iter()
-            .filter(|column| column.category == category);
+            .filter(|column| column.category == category && preferences.offers(column));
         let count = format!(
             "{}/{}",
             in_category
@@ -975,7 +979,8 @@ impl Desktop {
         } else {
             modal.args["category"].as_str().unwrap_or("all")
         };
-        let shown = matching(category, query);
+        let mut shown = matching(category, query);
+        shown.retain(|column| preferences.offers(column));
         let growth = f32::from(theme::text_growth(13., 1.));
         let width = f32::from(window.viewport_size().width).min(932.) - 80.;
         let order_width = (width * 0.3).clamp(ORDER_MIN, ORDER_MAX) + growth * 4.;

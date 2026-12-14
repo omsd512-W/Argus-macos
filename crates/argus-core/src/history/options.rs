@@ -63,10 +63,12 @@ pub fn has_source(key: &str) -> bool {
     match key {
         "handles" => FEATURES.handle_count,
         "pagedPool" | "nonpagedPool" => FEATURES.kernel_pools,
-        _ if key.starts_with("gpu.") => {
-            FEATURES.dedicated_gpu_memory
-                || !(key.ends_with(".dedicated") || key.ends_with(".dedicatedTotal"))
-        }
+        "cpuVoltage" => FEATURES.cpu_voltage,
+        _ if key.starts_with("gpu.") => match key.rsplit_once('.') {
+            Some((_, "dedicated" | "dedicatedTotal")) => FEATURES.dedicated_gpu_memory,
+            Some((_, "fan")) => FEATURES.gpu_fan,
+            _ => true,
+        },
         _ => true,
     }
 }

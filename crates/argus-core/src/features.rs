@@ -70,6 +70,14 @@ pub struct Features {
     pub cpu_voltage: bool,
     /// What a process transfers other than from and to disks.
     pub other_io: bool,
+    /// How many transfers of any kind a process has made.
+    pub io_requests: bool,
+    /// How many of them were from and to disks.
+    pub disk_requests: bool,
+    /// The most threads, memory in use and address space a process has had.
+    pub process_peaks: bool,
+    /// Which part of a GPU a process uses the most.
+    pub gpu_engines: bool,
 }
 
 const WINDOWS: Features = Features {
@@ -102,6 +110,10 @@ const WINDOWS: Features = Features {
     gpu_fan: true,
     cpu_voltage: true,
     other_io: true,
+    io_requests: true,
+    disk_requests: true,
+    process_peaks: true,
+    gpu_engines: true,
 };
 
 const MACOS: Features = Features {
@@ -147,6 +159,11 @@ const MACOS: Features = Features {
     commit_charge: false,
     process_gpu_memory: false,
     other_io: false,
+    // It counts bytes, and the most of a process's own memory alone.
+    io_requests: false,
+    disk_requests: false,
+    process_peaks: false,
+    gpu_engines: false,
 };
 
 /// Those of the system this build is for.

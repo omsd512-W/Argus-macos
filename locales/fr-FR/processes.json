@@ -485,6 +485,7 @@
     "description": "Faites glisser les éléments de la liste de droite ou les en-têtes pour réorganiser les colonnes.",
     "networkUnavailable": "Les colonnes du réseau sélectionnées apparaissent lorsque les données de trafic sont disponibles.",
     "gpuUnavailable": "Aucun GPU détecté. Les colonnes GPU sélectionnées sont masquées.",
+    "noSource": "Ce système ne fournit pas cette mesure. La colonne n’est pas affichée.",
     "category": {
       "general": "Général",
       "cpu": "CPU",

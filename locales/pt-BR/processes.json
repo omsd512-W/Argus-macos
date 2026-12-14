@@ -485,6 +485,7 @@
     "description": "Arraste itens na lista à direita ou os cabeçalhos para reordenar as colunas.",
     "networkUnavailable": "As colunas de rede selecionadas aparecerão quando houver dados de tráfego disponíveis.",
     "gpuUnavailable": "Nenhuma GPU detectada. As colunas de GPU selecionadas ficam ocultas.",
+    "noSource": "Este sistema não fornece a leitura. A coluna não é exibida.",
     "category": {
       "general": "Geral",
       "cpu": "CPU",

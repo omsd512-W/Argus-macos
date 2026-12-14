@@ -481,6 +481,7 @@
     "description": "Sütunları yeniden sıralamak için sağdaki listedeki öğeleri veya sütun başlıklarını sürükleyin.",
     "networkUnavailable": "Seçilen ağ sütunları, trafik verileri kullanılabilir olduğunda görünür.",
     "gpuUnavailable": "GPU algılanmadı. Seçilen GPU sütunları gizlendi.",
+    "noSource": "Bu sistem değeri sağlamıyor. Sütun gösterilmiyor.",
     "category": {
       "general": "Genel",
       "cpu": "CPU",

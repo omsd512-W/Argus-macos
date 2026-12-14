@@ -451,6 +451,7 @@
     "description": "拖曳右側清單項目或欄標題即可調整欄位順序。",
     "networkUnavailable": "已選取的網路欄將在擷取可用時顯示。",
     "gpuUnavailable": "未偵測到 GPU，已選取的 GPU 欄暫不顯示。",
+    "noSource": "此系統不提供這項讀數，清單中不顯示該欄。",
     "category": {
       "general": "基本資訊",
       "cpu": "CPU",

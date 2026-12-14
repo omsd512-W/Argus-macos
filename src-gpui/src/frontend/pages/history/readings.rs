@@ -907,10 +907,7 @@ pub(super) fn catalogue(channels: &[Channel], p: &Palette) -> Vec<Reading> {
         reading.recorded = has(key);
         out.push(reading);
     }
-    out.retain(|reading| match reading.id.as_str() {
-        "cpuVoltage" => FEATURES.cpu_voltage,
-        id => argus_core::history::has_source(id),
-    });
+    out.retain(|reading| argus_core::history::has_source(&reading.id));
     out
 }
 
@@ -1054,6 +1051,7 @@ pub(super) fn watch_catalogue(p: &Palette) -> Vec<Reading> {
 fn watched_here(id: &str) -> bool {
     match id {
         "commit" => FEATURES.commit_charge,
+        "gpuMemory" => FEATURES.process_gpu_memory,
         "io" => FEATURES.other_io,
         "handles" => FEATURES.handle_count,
         _ => true,

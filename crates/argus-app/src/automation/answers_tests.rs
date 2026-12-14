@@ -635,8 +635,12 @@ fn long_series_combines_core_buckets_and_keeps_gaps() {
     assert_eq!(result["bucketSeconds"], MAX_RANGE_MS / 2 / 1000);
     assert_eq!(result["series"]["cpu"]["mean"], json!([40., 80.]));
     assert_eq!(result["series"]["cpu"]["max"], json!([60., 80.]));
-    assert_eq!(result["series"]["cpuVoltage"]["mean"], json!([null, null]));
-    assert_eq!(result["series"]["cpuVoltage"]["max"], json!([null, null]));
+    assert_eq!(result["series"]["cpuTemp"]["mean"], json!([null, null]));
+    assert_eq!(result["series"]["cpuTemp"]["max"], json!([null, null]));
+    // A reading the system does not have at all is no empty one.
+    let left_out = (!FEATURES.cpu_voltage).then(|| json!(["cpuVoltage"]));
+    assert_eq!(result.get("notRecorded"), left_out.as_ref());
+    assert_eq!(result["series"]["cpuVoltage"].is_null(), left_out.is_some());
     assert!(!result["gaps"].as_array().unwrap().is_empty());
 }
 

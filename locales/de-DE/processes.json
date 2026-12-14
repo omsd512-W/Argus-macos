@@ -481,6 +481,7 @@
     "description": "Zum Ändern der Spaltenreihenfolge Einträge in der rechten Liste oder die Spaltenköpfe ziehen.",
     "networkUnavailable": "Ausgewählte Netzwerkspalten werden angezeigt, wenn Verkehrsdaten verfügbar sind.",
     "gpuUnavailable": "Keine GPU erkannt. Ausgewählte GPU-Spalten sind ausgeblendet.",
+    "noSource": "Dieses System liefert den Wert nicht. Die Spalte wird nicht angezeigt.",
     "category": {
       "general": "Allgemein",
       "cpu": "CPU",
