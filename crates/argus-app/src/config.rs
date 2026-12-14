@@ -101,6 +101,20 @@ mod tests {
         assert_eq!(build_kind("0.4.0", true), BuildKind::Development);
     }
 
+    /// Elsewhere the folder is taken as it is: another case is another one.
+    #[cfg(not(windows))]
+    #[test]
+    fn development_profiles_tell_folders_apart_by_case() {
+        let one = super::development_identifier("/tmp/ArgusMac/src-gpui");
+        assert!(super::valid_identifier(&one));
+        // scripts/dev-data.mjs derives the same name to find a development profile.
+        assert_eq!(
+            one,
+            format!("{}.devbuild.1ee11d8eed60", super::identifier())
+        );
+        assert_ne!(one, super::development_identifier("/tmp/argusmac/src-gpui"));
+    }
+
     // Development profiles are named after Windows workspace paths.
     #[cfg(windows)]
     #[test]

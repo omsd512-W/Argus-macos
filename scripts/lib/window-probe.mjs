@@ -4,7 +4,7 @@
 // checkout's serves until the worktree changes the probe itself.
 import { execFileSync } from "node:child_process";
 import { existsSync } from "node:fs";
-import { dirname, resolve } from "node:path";
+import path, { dirname } from "node:path";
 
 export const PROBE = "target/release/argus-window-probe.exe";
 
@@ -37,9 +37,10 @@ export function mainCheckout(cwd = process.cwd(), run = execFileSync) {
 /**
  * The probe to run: `named` when given, else this checkout's, else the main
  * checkout's (`shared`). When none exists the path is this checkout's, for the
- * caller's "build it first" message.
+ * caller's "build it first" message. `paths` is how the system writes them.
  */
-export function windowProbe(named, { root = process.cwd(), exists = existsSync, main = () => mainCheckout(root) } = {}) {
+export function windowProbe(named, { root = process.cwd(), exists = existsSync, main = () => mainCheckout(root), paths = path } = {}) {
+  const { resolve } = paths;
   if (named) return { path: resolve(root, named), shared: false };
   const own = resolve(root, PROBE);
   if (exists(own)) return { path: own, shared: false };

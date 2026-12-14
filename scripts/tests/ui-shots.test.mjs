@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { win32 as paths } from "node:path";
 import { test } from "node:test";
 import { aboutOf, parseSteps, pickFrames, refusals, resizes, runOptions, runSeconds, settles, stepAudits, summary, unlike, unmet, unwanted, verdict } from "../lib/ui-shots.mjs";
 import { outdatedSize, windowProbe } from "../lib/window-probe.mjs";
@@ -24,12 +25,23 @@ test("a worktree without a probe uses the main checkout's", () => {
   const main = () => "D:\\work";
   const own = "D:\\work\\target\\worktrees\\a\\target\\release\\argus-window-probe.exe";
   const theirs = "D:\\work\\target\\release\\argus-window-probe.exe";
-  assert.deepEqual(windowProbe(undefined, { root, main, exists: (path) => path === theirs }), { path: theirs, shared: true });
-  assert.deepEqual(windowProbe(undefined, { root, main, exists: () => true }), { path: own, shared: false });
+  const probe = (named, exists, found = main) => windowProbe(named, { root, main: found, exists, paths });
+  assert.deepEqual(
+    probe(undefined, (path) => path === theirs),
+    { path: theirs, shared: true },
+  );
+  assert.deepEqual(
+    probe(undefined, () => true),
+    { path: own, shared: false },
+  );
   // Neither exists: the worktree's own path, for the message that asks to build it.
-  assert.deepEqual(windowProbe(undefined, { root, main, exists: () => false }), { path: own, shared: false });
-  assert.deepEqual(windowProbe(undefined, { root, main: () => null, exists: () => false }), { path: own, shared: false });
-  assert.deepEqual(windowProbe("probe.exe", { root, main, exists: () => false }), { path: `${root}\\probe.exe`, shared: false });
+  const nowhere = () => false;
+  assert.deepEqual(probe(undefined, nowhere), { path: own, shared: false });
+  assert.deepEqual(
+    probe(undefined, nowhere, () => null),
+    { path: own, shared: false },
+  );
+  assert.deepEqual(probe("probe.exe", nowhere), { path: `${root}\\probe.exe`, shared: false });
 });
 
 test("a probe that sizes in physical pixels is asked to be rebuilt", () => {

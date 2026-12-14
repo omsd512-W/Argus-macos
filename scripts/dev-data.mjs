@@ -10,7 +10,7 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
-import { dirname, isAbsolute, join, resolve } from "node:path";
+import { dirname, isAbsolute, join, posix, resolve, win32 } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { t } from "./lib/console-language.mjs";
 
@@ -27,9 +27,13 @@ export function releaseIdentifier(root = workspace) {
   return JSON.parse(readFileSync(join(root, "resources", "app.json"), "utf8")).identifier;
 }
 
-// Mirrors argus_app::config::development_identifier for the checkout's src-gpui.
-export function developmentIdentifier(root = workspace, release = releaseIdentifier(root)) {
-  const manifest = join(resolve(root), "src-gpui").replaceAll("\\", "/").toLowerCase();
+// Mirrors argus_app::config::development_identifier for the checkout's src-gpui:
+// Windows writes one folder in several ways, elsewhere another case is another folder.
+export function developmentIdentifier(root = workspace, release = releaseIdentifier(root), platform = process.platform) {
+  const windows = platform === "win32";
+  const paths = windows ? win32 : posix;
+  const folder = paths.join(paths.resolve(root), "src-gpui");
+  const manifest = windows ? folder.replaceAll("\\", "/").toLowerCase() : folder;
   return `${release}.devbuild.${createHash("sha256").update(manifest).digest("hex").slice(0, 12)}`;
 }
 
@@ -39,10 +43,18 @@ export function launchIdentifier(args, root = workspace) {
   return at >= 0 && args[at + 1] ? args[at + 1] : developmentIdentifier(root);
 }
 
-function historyDirectory(identifier, environment) {
-  const fallback = join(environment.LOCALAPPDATA, identifier, "history");
+// Where profiles keep their settings and their data: macOS has one folder for both.
+function folders(environment) {
+  const support = process.platform === "darwin" && environment.HOME ? join(environment.HOME, "Library", "Application Support") : undefined;
+  const { APPDATA: settings = support, LOCALAPPDATA: data = support } = environment;
+  assert(settings && data, process.platform === "darwin" ? "HOME required" : "APPDATA and LOCALAPPDATA required");
+  return { settings, data };
+}
+
+function historyDirectory(identifier, { settings, data }) {
+  const fallback = join(data, identifier, "history");
   try {
-    const dir = JSON.parse(readFileSync(join(environment.APPDATA, identifier, "settings.json"), "utf8"))?.historyDir;
+    const dir = JSON.parse(readFileSync(join(settings, identifier, "settings.json"), "utf8"))?.historyDir;
     return typeof dir === "string" && isAbsolute(dir) ? dir : fallback;
   } catch {
     return fallback;
@@ -62,14 +74,14 @@ function sameDirectory(a, b) {
 
 // A development build's history folder and the record of the revisions cleared there.
 export function developmentProfile(identifier, environment = process.env, release = releaseIdentifier()) {
-  assert(environment.APPDATA && environment.LOCALAPPDATA, "APPDATA and LOCALAPPDATA required");
+  const profiles = folders(environment);
   assert(/^[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)+$/.test(identifier), `invalid identifier: ${identifier}`);
   assert(identifier.toLowerCase().startsWith(`${release.toLowerCase()}.`), `not a development identifier: ${identifier}`);
-  const history = historyDirectory(identifier, environment);
+  const history = historyDirectory(identifier, profiles);
   // The installed application's records are never a development build's to clear.
-  for (const dir of [join(environment.LOCALAPPDATA, release, "history"), historyDirectory(release, environment)])
+  for (const dir of [join(profiles.data, release, "history"), historyDirectory(release, profiles)])
     assert(!sameDirectory(dir, history), `history folder shared with the installed application: ${history}`);
-  return { history, stamp: join(environment.LOCALAPPDATA, identifier, STAMP) };
+  return { history, stamp: join(profiles.data, identifier, STAMP) };
 }
 
 export function readRevisions(path = join(workspace, "scripts", "dev-data.json")) {

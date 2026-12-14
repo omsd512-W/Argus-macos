@@ -18,10 +18,32 @@ function files(dir, names) {
 }
 
 test("development identifier matches the Rust derivation", () => {
-  // The same vector as argus_app::config's development_profiles test.
-  assert.equal(developmentIdentifier("D:/Projects/Argus", release), `${release}.devbuild.2d4d646ed1c5`);
-  assert.equal(developmentIdentifier("d:\\projects\\argus", release), developmentIdentifier("D:/Projects/Argus", release));
+  // The same vectors as argus_app::config's development_profiles tests.
+  const windows = (root) => developmentIdentifier(root, release, "win32");
+  assert.equal(windows("D:/Projects/Argus"), `${release}.devbuild.2d4d646ed1c5`);
+  assert.equal(windows("d:\\projects\\argus"), windows("D:/Projects/Argus"));
+  const mac = (root) => developmentIdentifier(root, release, "darwin");
+  assert.equal(mac("/tmp/ArgusMac"), `${release}.devbuild.1ee11d8eed60`);
+  assert.equal(mac("/tmp/ArgusMac/"), mac("/tmp/ArgusMac"));
+  assert.notEqual(mac("/tmp/argusmac"), mac("/tmp/ArgusMac"));
   assert.equal(launchIdentifier(["--hidden", "--identifier", `${release}.test.a`]), `${release}.test.a`);
+});
+
+test("a profile on macOS is one folder under Application Support", { skip: process.platform !== "darwin" }, () => {
+  const { base } = environment();
+  try {
+    const support = join(base, "Library", "Application Support");
+    const id = `${release}.devbuild.abc`;
+    const profile = developmentProfile(id, { HOME: base }, release);
+    assert.equal(profile.history, join(support, id, "history"));
+    assert.equal(profile.stamp, join(support, id, "dev-data.json"));
+    mkdirSync(join(support, id), { recursive: true });
+    writeFileSync(join(support, id, "settings.json"), JSON.stringify({ historyDir: join(support, release, "history") }));
+    assert.throws(() => developmentProfile(id, { HOME: base }, release), /shared/);
+    assert.throws(() => developmentProfile(id, {}, release), /HOME/);
+  } finally {
+    rmSync(base, { recursive: true, force: true });
+  }
 });
 
 test("only development profiles not sharing the installed history folder are cleared", () => {
