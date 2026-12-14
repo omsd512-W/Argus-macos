@@ -119,6 +119,7 @@ set ARGUS_LOCALE=zh-CN
 - `scripts/dev-data.json` 为每类数据记录一个修订号。
 - 每次启动新构建前，脚本比对开发配置目录中 `dev-data.json` 记下的修订号，删除修订号有变化的类别在历史目录中的文件。`history` 为日文件及其旁文件，`watch` 为观察文件。
 - 脚本只处理以发布标识为前缀的开发标识。历史目录与已安装的 Argus 相同时，不删除。
+- 各目录按所在的系统取值，macOS 上配置与历史都在 `~/Library/Application Support/<标识>`。
 
 不经开发脚本时，`node scripts/dev-data.mjs` 执行同样的比对，`node scripts/dev-data.mjs clear <类别>` 立即清除指定的类别。
 
