@@ -25,7 +25,7 @@ use super::handles::{Unopened, efficiency_mode, frozen, open_instance};
 #[cfg(any(windows, target_os = "macos"))]
 use super::model::ProcessRow;
 #[cfg(windows)]
-use super::model::{Coverage, ExtraCounters, ProcessCounters, ProcessExtra};
+use super::model::{Coverage, ExtraCounters, ProcessCounters, ProcessExtra, Sampled};
 #[cfg(windows)]
 use super::on_demand::all_suspended;
 #[cfg(windows)]
@@ -740,6 +740,7 @@ impl ProcessTracker {
                     p.own_name.is_some() && p.app.as_ref().is_some_and(|app| app.listed)
                 }),
                 coverage: Coverage::Full,
+                sampled: Sampled::default(),
                 extra: self
                     .extra
                     .covers(pid)

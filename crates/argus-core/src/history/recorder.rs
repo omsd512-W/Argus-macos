@@ -16,10 +16,8 @@ pub(super) struct ProcAcc {
     pub(super) gpu_mem: Option<u64>,
     pub(super) threads: u32,
     pub(super) handles: u32,
-    measured: bool,
-    /// The samples that listed it, and those of them without its counters.
-    listed: u32,
-    missing: u32,
+    pub(super) measured: bool,
+    pub(super) missing: u32,
     pub(super) name: Arc<str>,
     pub(super) pid: u32,
     pub(super) create_time: crate::identity::ProcessBirthMs,
@@ -30,24 +28,24 @@ pub(super) struct ProcAcc {
     /// `gpu` by adapter (the recorder's channel numbers), summed like it.
     pub(super) gpu_shares: GpuShares,
     pub(super) net: f64,
+    /// What `io` and `net` are over, where they and the disk's are the bytes
+    /// of the whole window and the rest are its means (`spent`, macOS) rather
+    /// than sums over the samples.
+    pub(super) bytes_over: Option<f64>,
+    #[cfg(target_os = "macos")]
+    pub(super) spent: Spent,
 }
 
 impl ProcAcc {
     pub(super) fn divisor(&self, samples: u32) -> f64 {
+        if self.bytes_over.is_some() {
+            return 1.;
+        }
         samples.saturating_sub(self.missing).max(1) as f64
     }
 
-    /// Means over the samples that had a reading, taken for the whole frame's:
-    /// a process that ran for one second of five would have transferred five
-    /// times what it did. It did nothing in the samples it was not in, which
-    /// is a reading too.
-    fn count_absences(&mut self, samples: u32) {
-        let absent = samples.saturating_sub(self.listed);
-        for mean in [&mut self.disk_read, &mut self.disk_write, &mut self.power] {
-            if mean.n > 0 {
-                mean.n = mean.n.saturating_add(absent);
-            }
-        }
+    pub(super) fn bytes_divisor(&self, samples: u32) -> f64 {
+        self.bytes_over.unwrap_or_else(|| self.divisor(samples))
     }
 }
 
@@ -62,14 +60,20 @@ pub(super) struct Window {
     pub(super) present: Vec<bool>,
     pub(super) awake: i64,
     boot: i64,
-    last: i64,
-    interval: i64,
+    pub(super) last: i64,
+    pub(super) interval: i64,
     pub(super) start: i64,
     pub(super) samples: u32,
     pub(super) cpu_peak: f32,
     /// The highest there was: an average would lose a short one.
     pub(super) pressure: Option<crate::system::MemoryPressure>,
-    procs: HashMap<Arc<str>, ProcAcc>,
+    pub(super) procs: HashMap<Arc<str>, ProcAcc>,
+    /// Argus ran until the next window began, however much later than the
+    /// frame's end, as between two samples at 10 s (macOS). The frames up to
+    /// then have what this one has.
+    pub(super) unbroken: bool,
+    #[cfg(target_os = "macos")]
+    pub(super) covered: Covered,
 }
 
 impl Window {
@@ -78,8 +82,24 @@ impl Window {
             .clamp(1, FRAME_MS - self.start.rem_euclid(FRAME_MS))
     }
 
+    /// Goes on to the next of the window's frames, if there is one.
+    fn next_frame(&mut self) -> bool {
+        let next = self.start + self.span();
+        if !self.unbroken || next >= self.last + self.interval {
+            return false;
+        }
+        if self.awake >= 0 {
+            self.awake += next - self.start;
+        }
+        self.start = next;
+        true
+    }
+
     fn reset(&mut self) {
         let proc_reserve = self.procs.len() + 64;
+        #[cfg(target_os = "macos")]
+        self.carry_on();
+        #[cfg(not(target_os = "macos"))]
         self.procs.clear();
         if self.procs.capacity() > proc_reserve * 2 {
             self.procs.shrink_to(proc_reserve);
@@ -101,6 +121,7 @@ impl Window {
         self.samples = 0;
         self.cpu_peak = 0.0;
         self.pressure = None;
+        self.unbroken = false;
     }
 }
 
@@ -112,7 +133,7 @@ pub struct HistoryRecorder {
     live: Live,
     shared: SharedLive,
     boot: Option<i64>,
-    clock_is_live: bool,
+    pub(super) clock_is_live: bool,
     stopped: bool,
     recording: Recording,
     pending_recording: Option<Recording>,
@@ -125,6 +146,11 @@ pub struct HistoryRecorder {
     /// disk) so `record()` does not repeatedly scan `.hist` and rebuild `.idx`.
     retry_after: Option<Instant>,
     io_failures: u32,
+    #[cfg(target_os = "macos")]
+    pace: Pace,
+    /// Tests hand over samples faster than their times say.
+    #[cfg(all(test, target_os = "macos"))]
+    pub(super) awake_all_along: bool,
 }
 
 /// Adds a sample's GPU use of one process to its sums by adapter: the
@@ -206,6 +232,10 @@ impl HistoryRecorder {
             gpu_adapters: Vec::new(),
             retry_after: None,
             io_failures: 0,
+            #[cfg(target_os = "macos")]
+            pace: Pace::default(),
+            #[cfg(all(test, target_os = "macos"))]
+            awake_all_along: false,
             dir,
             file: None,
             window: Window::default(),
@@ -241,21 +271,33 @@ impl HistoryRecorder {
         {
             return;
         }
+        #[cfg(target_os = "macos")]
+        let step = self.step(s.timestamp);
         let changed = self.pending_recording.take();
         if let Some(recording) = changed {
             self.window.interval = s
                 .timestamp
                 .saturating_sub(self.window.last)
                 .clamp(1, FRAME_MS);
+            #[cfg(target_os = "macos")]
+            self.window.settle(Some((s, step)));
             self.flush_window();
             self.recording = recording;
             self.measurement = Measurement::default();
         }
         let slot = align(s.timestamp, 0, FRAME_MS);
         if self.window.samples > 0 && slot != align(self.window.start, 0, FRAME_MS) {
-            if slot == align(self.window.start, 0, FRAME_MS).saturating_add(FRAME_MS) {
+            #[cfg(target_os = "macos")]
+            {
+                self.window.unbroken = step.unbroken;
+            }
+            if self.window.unbroken
+                || slot == align(self.window.start, 0, FRAME_MS).saturating_add(FRAME_MS)
+            {
                 self.window.interval = slot - self.window.last;
             }
+            #[cfg(target_os = "macos")]
+            self.window.settle(Some((s, step)));
             self.flush_window();
         }
         let first_sample = changed.is_some() || self.live.samples.is_empty();
@@ -333,6 +375,8 @@ impl HistoryRecorder {
         w.interval = interval;
         w.last = s.timestamp;
         w.samples = w.samples.saturating_add(1);
+        #[cfg(target_os = "macos")]
+        w.cover(step);
         w.values.resize(values.len(), Mean::default());
         w.present.resize(values.len(), false);
         for (i, &v) in values.iter().enumerate() {
@@ -425,7 +469,8 @@ impl HistoryRecorder {
             ) {
                 acc.create_time = p.create_time;
             }
-            acc.listed = acc.listed.saturating_add(1);
+            #[cfg(target_os = "macos")]
+            acc.spend(p, step, w.samples, self.recording.groups);
             if p.stale || p.sample_reused || p.counters_pending {
                 acc.missing = acc.missing.saturating_add(1);
                 continue;
@@ -460,6 +505,20 @@ impl HistoryRecorder {
                 acc.net += p.net_sent as f64 + p.net_received as f64;
             }
         }
+    }
+
+    /// How long before `ts`, which is now, the last sample was.
+    #[cfg(target_os = "macos")]
+    fn step(&mut self, ts: i64) -> Step {
+        let awake = self.clock_is_live.then(unbiased_ms);
+        #[cfg(test)]
+        let awake = if self.awake_all_along {
+            Some(ts)
+        } else {
+            awake
+        };
+        let before = self.live.samples.back().map(|last| last.ts);
+        self.pace.step(ts, before, awake)
     }
 
     fn can_retry_io(&self) -> bool {
@@ -530,38 +589,40 @@ impl HistoryRecorder {
         }
         let mut w = std::mem::take(&mut self.window);
         (w.programs, w.program_count) = programs_of(&w.last_names);
-        // The Windows build keeps upstream's means.
-        if cfg!(target_os = "macos") {
-            for process in w.procs.values_mut() {
-                process.count_absences(w.samples);
-            }
-        }
+        #[cfg(target_os = "macos")]
+        w.settle(None);
         if self.file.is_none() && !self.can_retry_io() {
             w.reset();
             self.window = w;
             return;
         }
-        match self.write(&w) {
-            Ok(false) => (),
-            Ok(true) => {
-                self.note_io_success();
-                self.live.frames.push_back(w.start);
-                self.live.previous = Some(Stamp {
-                    ts: w.start,
-                    span: w.span(),
-                    boot: w.boot,
-                    awake: w.awake,
-                    stop: 0,
-                });
+        loop {
+            match self.write(&w) {
+                Ok(false) => (),
+                Ok(true) => {
+                    self.note_io_success();
+                    self.live.frames.push_back(w.start);
+                    self.live.previous = Some(Stamp {
+                        ts: w.start,
+                        span: w.span(),
+                        boot: w.boot,
+                        awake: w.awake,
+                        stop: 0,
+                    });
+                }
+                Err(error) => {
+                    self.file = None;
+                    self.note_io_failure(&error);
+                    crate::diagnostics::file_failure(
+                        "history frame write",
+                        &day_path(&self.dir, w.start.div_euclid(DAY_MS)),
+                        &error,
+                    );
+                    break;
+                }
             }
-            Err(error) => {
-                self.file = None;
-                self.note_io_failure(&error);
-                crate::diagnostics::file_failure(
-                    "history frame write",
-                    &day_path(&self.dir, w.start.div_euclid(DAY_MS)),
-                    &error,
-                );
+            if !w.next_frame() {
+                break;
             }
         }
         w.reset();
@@ -578,11 +639,19 @@ impl HistoryRecorder {
             self.window.last
         };
         if self.clock_is_live && self.window.samples > 0 {
-            self.window.interval = self
-                .window
-                .interval
-                .min(ts.saturating_sub(self.window.last))
-                .max(1);
+            let since_last = ts.saturating_sub(self.window.last);
+            #[cfg(target_os = "macos")]
+            {
+                self.window.unbroken = self.step(ts).unbroken;
+            }
+            // Recorded to the end where Argus ran until now; or else as long
+            // as the last sample stands for.
+            self.window.interval = if self.window.unbroken {
+                since_last
+            } else {
+                self.window.interval.min(since_last)
+            }
+            .max(1);
         }
         self.flush_window();
         if let Some(file) = self.file.as_mut() {
@@ -628,9 +697,9 @@ impl HistoryRecorder {
                 match metric {
                     0 => p.cpu / n,
                     1 => p.mem as f64,
-                    2 => p.io / n,
+                    2 => p.io / p.bytes_divisor(w.samples),
                     3 => p.gpu / n,
-                    4 => p.net / n,
+                    4 => p.net / p.bytes_divisor(w.samples),
                     _ => {
                         p.disk_read.get().unwrap_or_default()
                             + p.disk_write.get().unwrap_or_default()

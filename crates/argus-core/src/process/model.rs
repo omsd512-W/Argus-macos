@@ -1,4 +1,4 @@
-use std::sync::Arc;
+use std::{sync::Arc, time::Duration};
 
 use serde::{Deserialize, Deserializer, Serialize};
 
@@ -36,6 +36,20 @@ impl Coverage {
     fn is_full(&self) -> bool {
         *self == Self::Full
     }
+}
+
+/// How a row's readings came about, for what keeps count of them. Only macOS
+/// tells; elsewhere nothing of it is known.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Sampled {
+    /// How long the processor, power and I/O rates are over: since the
+    /// instance's reading before. Zero where this sample has none of its own
+    /// and the row repeats the rates it had.
+    pub counters_over: Option<Duration>,
+    /// The same of the network rates, which come from reports of their own.
+    pub traffic_over: Option<Duration>,
+    /// The number of the program it ran then (`mac_proc::process_version`).
+    pub program: Option<i32>,
 }
 
 #[derive(Debug, Default, Serialize)]
@@ -153,6 +167,8 @@ pub struct ProcessRow {
     pub listed_app: bool,
     #[serde(skip_serializing_if = "Coverage::is_full")]
     pub coverage: Coverage,
+    #[serde(skip)]
+    pub sampled: Sampled,
     /// The counters only optional columns and the details pane show, for
     /// the rows asked for (`ProcessTracker::set_extra_counters`): for every
     /// process, they make serializing a snapshot about half as costly again. Boxed: inline,
@@ -233,6 +249,7 @@ impl Clone for ProcessRow {
             package: self.package.clone(),
             listed_app: self.listed_app,
             coverage: self.coverage,
+            sampled: self.sampled,
             extra: self.extra.clone(),
         }
     }
@@ -302,6 +319,7 @@ impl Clone for ProcessRow {
             package,
             listed_app,
             coverage,
+            sampled,
             extra,
         } = source;
         self.listed_by_roster = *listed_by_roster;
@@ -361,6 +379,7 @@ impl Clone for ProcessRow {
         clone_arc_opt(&mut self.package, package);
         self.listed_app = *listed_app;
         self.coverage = *coverage;
+        self.sampled = *sampled;
         match (&mut self.extra, extra) {
             (Some(dst), Some(src)) => **dst = (**src).clone(),
             (None, None) => {}
@@ -587,6 +606,7 @@ impl<'de> Deserialize<'de> for ProcessRow {
             package: w.package,
             listed_app: w.listed_app,
             coverage: w.coverage,
+            sampled: Sampled::default(),
             extra,
         })
     }
@@ -770,9 +790,9 @@ pub struct Found {
 
 #[cfg(test)]
 mod tests {
-    use std::sync::Arc;
+    use std::{sync::Arc, time::Duration};
 
-    use super::{Coverage, Facts, ProcessCounters, ProcessExtra, ProcessRow};
+    use super::{Coverage, Facts, ProcessCounters, ProcessExtra, ProcessRow, Sampled};
     use crate::gpu_process::GpuEngineUsage;
     use crate::identity::ProcessBirthMs;
     use crate::process::{IoPriority, MemoryPriority};
@@ -855,6 +875,11 @@ mod tests {
             package: Some("Contoso.App_1.0.0.0_x64__abc".into()),
             listed_app: true,
             coverage: Coverage::MacOther,
+            sampled: Sampled {
+                counters_over: Some(Duration::from_millis(38)),
+                traffic_over: Some(Duration::from_millis(39)),
+                program: Some(40),
+            },
             extra: Some(Box::new(ProcessExtra {
                 cpu_kernel: 1.5,
                 cpu_user: 11.0,
@@ -900,11 +925,15 @@ mod tests {
         let mut target = ProcessRow::default();
         target.clone_from(&source);
         assert_eq!(json(&target), json(&source.clone()));
+        // Not told to other programs.
+        assert_eq!(target.sampled, source.sampled);
+        assert_eq!(source.clone().sampled, source.sampled);
 
         // Nothing of the previous row is left behind.
         let mut target = filled();
         target.clone_from(&empty);
         assert_eq!(json(&target), json(&empty));
+        assert_eq!(target.sampled, empty.sampled);
     }
 
     #[test]

@@ -360,9 +360,12 @@ mod tests {
         drop(rec);
         let f = frame(&dir, base).unwrap();
         let p = &f.processes[0];
+        // The mean of the two samples that had one; macOS records the one byte
+        // that was read (`spent`).
+        let disk_read = if cfg!(target_os = "macos") { 0.2 } else { 0.5 };
         assert_eq!(
             (p.io, p.net, p.disk_read, p.disk_write, p.power),
-            (0.2, 0.6, Some(0.5), None, Some(0.))
+            (0.2, 0.6, Some(disk_read), None, Some(0.))
         );
         assert_eq!(p.gpu_mem, Some(4097));
         let q = table(&dir, base, base + FRAME_MS, "net", 1);

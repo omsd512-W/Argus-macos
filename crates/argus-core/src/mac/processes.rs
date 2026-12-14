@@ -32,7 +32,7 @@ use crate::{
         process_version,
     },
     meta::{FileMeta, MetaStore},
-    process::{Coverage, Facts, ProcessCounters, ProcessExtra, ProcessRow, count_lineage},
+    process::{Coverage, Facts, ProcessCounters, ProcessExtra, ProcessRow, Sampled, count_lineage},
     system::CycleUsage,
 };
 
@@ -268,6 +268,8 @@ impl Reading {
 /// The rates between two readings of a process.
 #[derive(Clone, Copy, Default)]
 struct Rates {
+    /// The time between the readings; none for rates told once more.
+    over: Duration,
     /// Percent of the whole machine.
     cpu: f64,
     cpu_kernel: f64,
@@ -282,13 +284,18 @@ struct Rates {
 
 impl Rates {
     fn between(before: &Reading, now: &Reading, logical_cpus: u32) -> Self {
-        let seconds = now.at.duration_since(before.at).as_secs_f64().max(0.001);
+        let over = now
+            .at
+            .duration_since(before.at)
+            .max(Duration::from_millis(1));
+        let seconds = over.as_secs_f64();
         let percent = |now: u64, before: u64| {
             let used = now.saturating_sub(before) as f64 / 1e9;
             (used / seconds / f64::from(logical_cpus) * 100.).min(100.)
         };
         let cpu_kernel = percent(now.system_ns, before.system_ns);
         let mut rates = Self {
+            over,
             cpu: (percent(now.user_ns, before.user_ns) + cpu_kernel).min(100.),
             cpu_kernel,
             ..Self::default()
@@ -406,7 +413,10 @@ impl MacProcesses {
             .get(&process.pid)
             .filter(|known| known.birth_ms == process.birth_ms);
         let rates = match before {
-            Some(known) if reading.at <= known.reading.at => known.rates,
+            Some(known) if reading.at <= known.reading.at => known.rates.map(|rates| Rates {
+                over: Duration::ZERO,
+                ..rates
+            }),
             Some(known) => Some(Rates::between(&known.reading, &reading, self.logical_cpus)),
             None => None,
         };
@@ -476,6 +486,10 @@ impl MacProcesses {
             app_window: self.app_windows.contains(&pid),
             // Until its own counters are read.
             coverage: Coverage::MacOther,
+            sampled: Sampled {
+                program: self.named.get(&pid).and_then(|named| named.version),
+                ..Sampled::default()
+            },
             ..ProcessRow::default()
         }
     }
@@ -486,6 +500,7 @@ impl MacProcesses {
         let mut row = self.identity(process);
         // What it used since the last sample is not known, which is not zero.
         row.counters_pending = measured.is_none();
+        row.sampled.counters_over = measured.map(|rates| rates.over);
         row.cpu = rates.cpu as f32;
         row.cpu_time = (reading.user_ns + reading.system_ns) / 1_000_000;
         row.counters = ProcessCounters {
@@ -887,6 +902,16 @@ mod tests {
         let rates = processes.rates(&new, late).unwrap();
         assert!((rates.cpu - 50.).abs() < 1e-9, "{}", rates.cpu);
         assert_eq!(rates.disk_write, None);
+        assert_eq!(rates.over, Duration::from_secs(2));
+        // No answer since: the same once more, which is over no time. The next
+        // has all that passed.
+        let again = processes.row(&new, late);
+        assert_eq!((again.cpu, again.counters_pending), (50., false));
+        assert_eq!(again.sampled.counters_over, Some(Duration::ZERO));
+        let next = reading(start + Duration::from_secs(5), 1_300, 0);
+        let row = processes.row(&new, next);
+        assert!((row.cpu - 10.).abs() < 1e-4, "{}", row.cpu);
+        assert_eq!(row.sampled.counters_over, Some(Duration::from_secs(3)));
     }
 
     /// A shell that does `script`, its input held open.
@@ -944,6 +969,7 @@ mod tests {
                 settle(before);
             }
             let row = row_of(&mut processes, pid);
+            assert_eq!(row.sampled.program, process_version(pid));
             shown.push((row.create_time, row.path.clone(), row.facts.command_line));
             told.push((
                 row.create_time,

@@ -23,7 +23,7 @@ use std::{
     io::{BufRead, BufReader},
     process::{Child, Stdio},
     sync::{Arc, Mutex},
-    time::Instant,
+    time::{Duration, Instant},
 };
 
 use super::{
@@ -202,13 +202,14 @@ fn fill(reports: &Reports, known: &mut HashMap<u32, Known>, rows: &mut [ProcessR
         let before = known
             .remove(&row.pid)
             .filter(|known| known.birth_ms == birth_ms && known.total.since == total.since);
-        let rates = match before {
+        let (rates, over) = match before {
             // No report since: sampling is faster than `nettop`.
-            Some(known) if known.total.at == total.at => known.rates,
+            Some(known) if known.total.at == total.at => (known.rates, Duration::ZERO),
             Some(known) => rate(known.total.bytes, total.bytes, known.total.at, total.at),
             None => rate((0, 0), total.bytes, total.since, total.at),
         };
         (row.net_received, row.net_sent) = rates;
+        row.sampled.traffic_over = Some(over);
         now.insert(
             row.pid,
             Known {
@@ -221,14 +222,16 @@ fn fill(reports: &Reports, known: &mut HashMap<u32, Known>, rows: &mut [ProcessR
     *known = now;
 }
 
-fn rate(before: Bytes, after: Bytes, from: Instant, to: Instant) -> Bytes {
-    let seconds = to.saturating_duration_since(from).as_secs_f64();
-    if seconds <= 0. {
-        return (0, 0);
+/// The bytes a second, and the time they are over.
+fn rate(before: Bytes, after: Bytes, from: Instant, to: Instant) -> (Bytes, Duration) {
+    let over = to.saturating_duration_since(from);
+    if over.is_zero() {
+        return ((0, 0), over);
     }
     let per_second =
-        |before: u64, after: u64| (after.saturating_sub(before) as f64 / seconds) as u64;
-    (per_second(before.0, after.0), per_second(before.1, after.1))
+        |before: u64, after: u64| (after.saturating_sub(before) as f64 / over.as_secs_f64()) as u64;
+    let rates = (per_second(before.0, after.0), per_second(before.1, after.1));
+    (rates, over)
 }
 
 /// Becomes the program it is given if `script`, its parent, still runs. The
@@ -417,6 +420,31 @@ mod tests {
         reports.take("new.2,900,70,", at(40));
         feed(&mut reports, at(50), &["old.1,5500,9100,", "new.2,900,70,"]);
         assert_eq!(rates(&reports, &mut known, &processes), [(0, 0), (100, 0)]);
+    }
+
+    #[test]
+    fn a_rate_tells_the_time_it_is_over() {
+        let start = Instant::now();
+        let at = |seconds: u64| start + Duration::from_secs(seconds);
+        let (mut reports, mut known) = (Reports::default(), HashMap::new());
+        let mut over = |reports: &Reports| {
+            let mut rows = [1, 2].map(|pid| ProcessRow {
+                pid,
+                create_time: 5.into(),
+                ..ProcessRow::default()
+            });
+            fill(reports, &mut known, &mut rows);
+            rows.map(|row| row.sampled.traffic_over.map(|over| over.as_secs()))
+        };
+        feed(&mut reports, at(0), &["a.1,0,0,"]);
+        feed(&mut reports, at(1), &["a.1,0,0,"]);
+        // `nettop` says nothing of the other.
+        assert_eq!(over(&reports), [Some(1), None]);
+        feed(&mut reports, at(2), &["a.1,0,0,"]);
+        feed(&mut reports, at(4), &["a.1,0,0,"]);
+        assert_eq!(over(&reports), [Some(3), None]);
+        // No report since: what it repeats is not to be counted again.
+        assert_eq!(over(&reports), [Some(0), None]);
     }
 
     #[test]

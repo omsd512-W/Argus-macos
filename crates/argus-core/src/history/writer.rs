@@ -153,9 +153,10 @@ impl DayWriter {
                             0
                         });
             var(&mut rows, encoded_id);
+            let over = p.bytes_divisor(w.samples);
             let mut rates = [
-                (p.io, n),
-                (p.net, n),
+                (p.io, over),
+                (p.net, over),
                 (p.disk_read.sum, f64::from(p.disk_read.n)),
                 (p.disk_write.sum, f64::from(p.disk_write.n)),
             ];

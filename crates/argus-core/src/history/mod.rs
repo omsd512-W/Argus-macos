@@ -3,6 +3,8 @@
 //! the five-second frames. Times and spans are milliseconds. System readings
 //! average finite samples independently; CPU peak is their maximum. Process
 //! working set, dedicated GPU memory, threads and handles are frame maxima.
+//! Process rates average the samples too; the macOS build weighs them by the
+//! time each covers (`spent`).
 //!
 //! Sealed days use ARGH v4. The minute packets keep independent system and
 //! process blocks, the observed intervals, and exact gap evidence. See the
@@ -130,6 +132,8 @@ mod index;
 mod reading;
 mod recorder;
 mod series;
+#[cfg(target_os = "macos")]
+mod spent;
 mod summaries;
 mod table;
 mod usage;
@@ -160,6 +164,8 @@ use index::*;
 use reading::*;
 use recorder::*;
 use series::*;
+#[cfg(target_os = "macos")]
+use spent::*;
 use summaries::*;
 use table::*;
 use usage::*;
