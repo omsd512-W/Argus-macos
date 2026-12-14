@@ -150,15 +150,15 @@ const GRAPHICS: (&str, &str) = ("GPU Stats", "GPU Performance States");
 const STORAGE: &str = "ANS2";
 
 /// A retained CoreFoundation object, released with its owner.
-struct Owned(CFTypeRef);
+pub(super) struct Owned(pub(super) CFTypeRef);
 
 impl Owned {
-    fn new(value: CFTypeRef) -> Option<Self> {
+    pub(super) fn new(value: CFTypeRef) -> Option<Self> {
         // Not `then_some`: it would make, and release, one of nothing.
         (!value.is_null()).then(|| Self(value))
     }
 
-    fn string(text: &str) -> Option<Self> {
+    pub(super) fn string(text: &str) -> Option<Self> {
         Self::new(cf_string(text))
     }
 
@@ -166,7 +166,7 @@ impl Owned {
         Self::new(unsafe { CFNumberCreate(std::ptr::null(), SINT64, (&raw const value).cast()) })
     }
 
-    fn array(values: &[&Self]) -> Option<Self> {
+    pub(super) fn array(values: &[&Self]) -> Option<Self> {
         let array = Self::new(unsafe {
             CFArrayCreateMutable(std::ptr::null(), 0, &raw const kCFTypeArrayCallBacks)
         })?;

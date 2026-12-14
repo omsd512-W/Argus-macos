@@ -167,7 +167,7 @@ pub(super) fn session_id(uid: u32) -> u32 {
 /// Whether macOS itself ships the program, apart from the apps it comes with:
 /// what hiding system processes hides. These folders are sealed or protected,
 /// so nothing else is installed there.
-fn system_program(path: &str) -> bool {
+pub(super) fn system_program(path: &str) -> bool {
     const FOLDERS: [&str; 6] = [
         "/System/",
         "/usr/libexec/",

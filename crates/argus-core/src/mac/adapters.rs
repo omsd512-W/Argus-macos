@@ -11,7 +11,7 @@ use std::{
 use super::{
     CFArrayGetCount, CFArrayGetValueAtIndex, CFArrayRef, CFStringRef, CFTypeRef,
     IORegistryEntryGetParentEntry, IoObject, property_number, property_string, release,
-    release_object, services, string,
+    release_object, services, string, tunnels::Tunnels,
 };
 
 /// How often the names are asked for while an interface has none, so that one
@@ -61,13 +61,14 @@ pub(super) struct Adapter {
 pub(super) struct Adapters {
     known: HashMap<String, Adapter>,
     read: Option<Instant>,
+    tunnels: Tunnels,
     /// What interfaces are asked about their link through.
     socket: Option<UnixDatagram>,
 }
 
 impl Adapters {
-    /// What `interface` is called and is; a tunnel and whatever else the
-    /// system does not name go by the interface.
+    /// What `interface` is called and is; what nothing names goes by the
+    /// interface.
     pub fn get(&mut self, interface: &str, now: Instant) -> Adapter {
         let tunnel = virtual_interface(interface);
         if !tunnel
@@ -79,10 +80,14 @@ impl Adapters {
             self.known = read();
             self.read = Some(now);
         }
-        self.known.get(interface).cloned().unwrap_or(Adapter {
-            name: interface.to_owned(),
+        if let Some(known) = self.known.get(interface) {
+            return known.clone();
+        }
+        let name = tunnel.then(|| self.tunnels.name(interface, now)).flatten();
+        Adapter {
+            name: name.unwrap_or_else(|| interface.to_owned()),
             kind: if tunnel { "virtual" } else { "other" },
-        })
+        }
     }
 
     /// Whether nothing is at the other end of `interface`. Not so for one
@@ -214,9 +219,9 @@ mod tests {
         let mut adapters = Adapters::default();
         let now = Instant::now();
         assert_eq!(
-            adapters.get("utun4", now),
+            adapters.get("utun98765", now),
             Adapter {
-                name: "utun4".into(),
+                name: "utun98765".into(),
                 kind: "virtual",
             }
         );

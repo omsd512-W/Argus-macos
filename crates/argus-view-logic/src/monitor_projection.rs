@@ -40,7 +40,17 @@ pub fn disk_key(info: &argus_core::hardware::DiskInfo) -> String {
 }
 
 pub fn nic_key(info: &argus_core::hardware::NicInfo) -> String {
-    format!("nic:{}|{}", info.description, info.name)
+    // What a tunnel is called on macOS ("Tailscale (utun4)") is learnt only
+    // after it opens, and not always: its interface alone is the key.
+    let tunnel = cfg!(target_os = "macos")
+        && info.kind == "virtual"
+        && info.name.ends_with(&format!(" ({})", info.description));
+    let name = if tunnel {
+        &info.description
+    } else {
+        &info.name
+    };
+    format!("nic:{}|{name}", info.description)
 }
 
 pub fn gpu_key(info: &argus_core::hardware::GpuInfo) -> String {
@@ -1768,6 +1778,26 @@ mod tests {
         info.name = name.into();
         info.description = description.into();
         Arc::new(info)
+    }
+
+    #[test]
+    fn a_tunnel_keeps_its_key_once_it_has_a_name() {
+        let key = |name: &str, kind: &'static str| {
+            let mut info = NicInfo::default();
+            info.name = name.into();
+            info.description = "utun4".into();
+            info.kind = kind;
+            nic_key(&info)
+        };
+        assert_eq!(key("utun4", "virtual"), "nic:utun4|utun4");
+        assert_eq!(key("Office", "virtual"), "nic:utun4|Office");
+        assert_eq!(key("Dock (utun4)", "ethernet"), "nic:utun4|Dock (utun4)");
+        let named = key("Example (utun4)", "virtual");
+        if cfg!(target_os = "macos") {
+            assert_eq!(named, "nic:utun4|utun4");
+        } else {
+            assert_eq!(named, "nic:utun4|Example (utun4)");
+        }
     }
 
     #[test]

@@ -66,7 +66,7 @@ pub(super) fn application_of(pid: u32, birth_ms: i64, path: &str) -> Option<Appl
 }
 
 /// The outermost application a program is in, as its folder.
-fn bundle(path: &str) -> Option<&str> {
+pub(super) fn bundle(path: &str) -> Option<&str> {
     path.find(".app/").map(|at| &path[..at + ".app".len()])
 }
 

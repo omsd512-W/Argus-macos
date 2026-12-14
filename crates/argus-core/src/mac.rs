@@ -20,6 +20,7 @@ mod processes;
 mod sensors;
 mod smc;
 mod traffic;
+mod tunnels;
 mod volumes;
 
 use std::{
