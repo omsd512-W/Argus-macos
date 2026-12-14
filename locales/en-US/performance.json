@@ -312,6 +312,7 @@
     "compressedSaving": "Compressed memory stores an estimated {stored} of data, saving the system {saved} of memory",
     "inUse": "In use",
     "inUseCompressed": "In use (Compressed)",
+    "compressed": "Compressed",
     "available": "Available",
     "committed": "Committed",
     "cached": "Cached",

@@ -398,6 +398,8 @@ pub struct MacSystem {
     uids: Arc<Mutex<HashSet<u32>>>,
     /// Account names, which do not change while Argus runs.
     names: HashMap<u32, Arc<str>>,
+    /// The compressed memory of the last sample.
+    compressor: Option<CompressionStore>,
 }
 
 impl MacSystem {
@@ -420,6 +422,7 @@ impl MacSystem {
             boot_ms,
             uids: Arc::default(),
             names: HashMap::new(),
+            compressor: None,
         }
     }
 
@@ -573,6 +576,9 @@ struct Memory {
     /// "Cached Files": pages of files, and those their owners marked as
     /// disposable.
     cached: u64,
+    /// "Compressed", and what it holds: pages swapped out since are in
+    /// neither. No process has it.
+    compressor: CompressionStore,
 }
 
 impl Memory {
@@ -581,9 +587,16 @@ impl Memory {
         let cached = pages(vm.external_page_count) + pages(vm.purgeable_count);
         // Pages read ahead of their use count both as free and as a file's.
         let free = pages(vm.free_count.saturating_sub(vm.speculative_count));
+        let compressed = pages(vm.compressor_page_count);
         Self {
             used: total.saturating_sub(free).saturating_sub(cached),
             cached,
+            compressor: CompressionStore {
+                pid: 0,
+                working_set: compressed,
+                data: vm.total_uncompressed_pages_in_compressor * page,
+                compressed,
+            },
         }
     }
 }
@@ -607,7 +620,9 @@ impl SystemSource for MacSystem {
             uptime_ms: (now_ms() - self.boot_ms).max(0) as u64,
             ..SystemStats::default()
         };
-        if let Some(memory) = self.memory() {
+        let memory = self.memory();
+        self.compressor = memory.as_ref().map(|memory| memory.compressor);
+        if let Some(memory) = memory {
             stats.mem_used = memory.used;
             stats.mem_available = self.total_memory - stats.mem_used;
             stats.cached = memory.cached;
@@ -630,7 +645,7 @@ impl SystemSource for MacSystem {
     }
 
     fn compression_store(&self) -> Option<CompressionStore> {
-        None
+        self.compressor
     }
 
     fn sessions(&mut self) -> Vec<LogonSession> {
@@ -764,10 +779,49 @@ impl Drive {
     }
 }
 
+/// What a drive has done since it was attached.
+#[derive(Clone, Copy, Default)]
+struct DiskCounters {
+    read: u64,
+    written: u64,
+    /// How long its requests took together, and how many they were.
+    busy_ns: u64,
+    requests: u64,
+}
+
+impl DiskCounters {
+    fn of(driver: IoObject) -> Self {
+        let Some(statistics) = dictionary_of(driver, "Statistics") else {
+            return Self::default();
+        };
+        let count = |name: &str| {
+            let value = dictionary(statistics, name).and_then(number);
+            value.unwrap_or(0).max(0) as u64
+        };
+        let counters = Self {
+            read: count("Bytes (Read)"),
+            written: count("Bytes (Write)"),
+            busy_ns: count("Total Time (Read)").saturating_add(count("Total Time (Write)")),
+            requests: count("Operations (Read)").saturating_add(count("Operations (Write)")),
+        };
+        release(statistics);
+        counters
+    }
+
+    /// How long a request since `before` took on average; 0 without one.
+    fn response_ms(&self, before: &Self) -> f32 {
+        let busy = self.busy_ns.saturating_sub(before.busy_ns);
+        match self.requests.saturating_sub(before.requests) {
+            0 => 0.,
+            requests => (busy as f64 / requests as f64 / 1e6) as f32,
+        }
+    }
+}
+
 struct DiskPrev {
     /// Its place in the last list.
     index: u32,
-    counters: Option<((u64, u64, u64), Instant)>,
+    counters: Option<(DiskCounters, Instant)>,
     built_in: bool,
     temperature: Option<f32>,
     temperature_warning: Option<f32>,
@@ -827,30 +881,7 @@ impl MacHardware {
         let mut models: HashMap<(String, u64), usize> = HashMap::new();
         let mounted = volumes::mounted();
         for (index, (driver, drive)) in drives.into_iter().enumerate() {
-            let statistics = dictionary_of(driver, "Statistics");
-            let bytes_read = statistics
-                .and_then(|statistics| dictionary(statistics, "Bytes (Read)"))
-                .and_then(number)
-                .unwrap_or(0) as u64;
-            let bytes_written = statistics
-                .and_then(|statistics| dictionary(statistics, "Bytes (Write)"))
-                .and_then(number)
-                .unwrap_or(0) as u64;
-            let busy_ns = statistics
-                .map(|statistics| {
-                    let read = dictionary(statistics, "Total Time (Read)")
-                        .and_then(number)
-                        .unwrap_or(0);
-                    let write = dictionary(statistics, "Total Time (Write)")
-                        .and_then(number)
-                        .unwrap_or(0);
-                    read.max(0).saturating_add(write.max(0)) as u64
-                })
-                .unwrap_or(0);
-            if let Some(statistics) = statistics {
-                release(statistics);
-            }
-            let counters = (bytes_read, bytes_written, busy_ns);
+            let counters = DiskCounters::of(driver);
             let alike = models.entry((drive.model.clone(), drive.size)).or_default();
             let history_id = drive.history_id(*alike);
             *alike += 1;
@@ -862,26 +893,19 @@ impl MacHardware {
             previous.read_temperature(driver, now);
             let volumes = volumes::names(driver, &mounted);
             release_object(driver);
-            let (read, write, active) = match previous.counters.replace((counters, now)) {
-                Some(((before_read, before_write, before_busy), at)) => {
-                    let dt = now.duration_since(at).as_secs_f64().max(0.001);
-                    (
-                        Some(bytes_per_second(counters.0.saturating_sub(before_read), dt)),
-                        Some(bytes_per_second(
-                            counters.1.saturating_sub(before_write),
-                            dt,
-                        )),
-                        // How long the requests took together: more than the
-                        // drive was busy where they overlap. The built-in one
-                        // has a better answer (`sample`).
-                        Some(
-                            ((counters.2.saturating_sub(before_busy)) as f64 / (dt * 1e9) * 100.)
-                                .clamp(0., 100.) as f32,
-                        ),
-                    )
-                }
-                None => (None, None, None),
-            };
+            let mut disk = DiskStats::default();
+            if let Some((before, at)) = previous.counters.replace((counters, now)) {
+                let dt = now.duration_since(at).as_secs_f64().max(0.001);
+                let rate = |now: u64, before: u64| bytes_per_second(now.saturating_sub(before), dt);
+                disk.read = Some(rate(counters.read, before.read));
+                disk.write = Some(rate(counters.written, before.written));
+                // How long the requests took together: more than the drive
+                // was busy where they overlap. The built-in one has a better
+                // answer (`sample`).
+                let busy = counters.busy_ns.saturating_sub(before.busy_ns) as f64;
+                disk.active = Some((busy / (dt * 1e9) * 100.).clamp(0., 100.) as f32);
+                disk.response_ms = Some(counters.response_ms(&before));
+            }
             let info = Arc::new(DiskInfo {
                 index: index as u32,
                 history_id,
@@ -894,12 +918,9 @@ impl MacHardware {
             });
             stats.push(DiskStats {
                 info,
-                active,
-                read,
-                write,
                 temperature: previous.temperature,
                 temperature_warning: previous.temperature_warning,
-                ..DiskStats::default()
+                ..disk
             });
         }
         stats
@@ -1735,6 +1756,24 @@ mod tests {
     }
 
     #[test]
+    fn a_request_is_timed_on_the_average_of_those_since() {
+        let before = DiskCounters {
+            busy_ns: 7_000_000,
+            requests: 40,
+            ..Default::default()
+        };
+        let after = |busy_ns, requests| DiskCounters {
+            busy_ns,
+            requests,
+            ..before
+        };
+        assert_eq!(after(19_000_000, 44).response_ms(&before), 3.);
+        assert_eq!(before.response_ms(&before), 0.);
+        // Counted from zero again.
+        assert_eq!(after(1_000_000, 2).response_ms(&before), 0.);
+    }
+
+    #[test]
     fn the_right_to_the_host_port_goes_with_the_source() {
         unsafe extern "C" {
             fn mach_port_get_refs(task: u32, name: u32, right: u32, refs: *mut u32) -> c_int;
@@ -1767,6 +1806,10 @@ mod tests {
         assert_eq!(
             std::mem::offset_of!(VmStatistics64, compressor_page_count),
             128
+        );
+        assert_eq!(
+            std::mem::offset_of!(VmStatistics64, total_uncompressed_pages_in_compressor),
+            144
         );
         assert_eq!(std::mem::offset_of!(IfData, ibytes), 40);
         assert_eq!(std::mem::offset_of!(IfData, obytes), 44);
@@ -1839,17 +1882,24 @@ mod tests {
 
     #[test]
     fn memory_is_divided_as_activity_monitor_does() {
-        // 100 pages: 25 free, 5 of them read ahead, 30 of files and 10 an app
-        // would give up.
+        // 100 pages: 25 free, 5 of them read ahead, 30 of files, 10 an app
+        // would give up, and 8 that hold 20 more.
         let vm = VmStatistics64 {
             free_count: 25,
             speculative_count: 5,
             external_page_count: 30,
             purgeable_count: 10,
+            compressor_page_count: 8,
+            total_uncompressed_pages_in_compressor: 20,
             ..Default::default()
         };
         let memory = Memory::of(&vm, 4096, 100 * 4096);
         assert_eq!((memory.used, memory.cached), (40 * 4096, 40 * 4096));
+        let compressed = memory.compressor.memory(None);
+        assert_eq!(
+            (compressed.resident, compressed.stored),
+            (8 * 4096, 20 * 4096)
+        );
     }
 
     #[test]
@@ -1874,6 +1924,7 @@ mod tests {
         let stats = system.sample();
         assert!(stats.mem_total > 0);
         assert!(stats.mem_used <= stats.mem_total);
+        assert!(system.compression_store().unwrap().working_set <= stats.mem_used);
         assert!(stats.logical_cpus > 0);
         assert!(stats.uptime_ms > 0);
         // The second interval has a CPU baseline.

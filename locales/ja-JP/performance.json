@@ -308,6 +308,7 @@
     "compressedSaving": "圧縮メモリには推定 {stored} のデータが格納されており、システムのメモリを {saved} 節約しています",
     "inUse": "使用中",
     "inUseCompressed": "使用中（圧縮）",
+    "compressed": "圧縮",
     "available": "利用可能",
     "committed": "コミット済み",
     "cached": "キャッシュ済み",

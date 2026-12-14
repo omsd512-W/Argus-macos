@@ -312,6 +312,7 @@
     "compressedSaving": "Sıkıştırılmış bellek tahminen {stored} veri depolayarak sisteme {saved} bellek kazandırıyor",
     "inUse": "Kullanımda",
     "inUseCompressed": "Kullanımda (Sıkıştırılmış)",
+    "compressed": "Sıkıştırılmış",
     "available": "Kullanılabilir",
     "committed": "Kaydedilen",
     "cached": "Önbellekte",

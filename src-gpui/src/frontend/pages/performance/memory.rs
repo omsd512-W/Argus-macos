@@ -176,7 +176,14 @@ impl Desktop {
         let units = ByteUnit::current();
         let gb_stat =
             |key: &str, bytes: f64| self.stat(label(key), gb(bytes), Some(gb_symbol()), None);
-        let in_use = if let Some((resident, stored)) = compression {
+        let saving = |resident: f64, stored: f64| {
+            tr!(
+                "performance.memory.compressedSaving",
+                stored = theme::memory(stored),
+                saved = theme::memory((stored - resident).max(0.))
+            )
+        };
+        let in_use = if let Some((resident, stored)) = compression.filter(|_| !theme::mac()) {
             // "39.5 GB (3.4 GB)", as Task Manager's "In use (Compressed)".
             let unit = |unit: String| {
                 div()
@@ -213,11 +220,7 @@ impl Desktop {
                     "performance.memory.legendCompressed",
                     value = theme::memory(resident)
                 ),
-                tr!(
-                    "performance.memory.compressedSaving",
-                    stored = theme::memory(stored),
-                    saved = theme::memory((stored - resident).max(0.))
-                ),
+                saving(resident, stored),
             ]
             .join("\n");
             self.hinted(
@@ -243,6 +246,28 @@ impl Desktop {
             ),
             gb_stat("performance.memory.cached", sys.cached as f64),
         ];
+        // A figure of its own, as in Activity Monitor: with the pressure, five
+        // would share a row that has no room for two in one of them.
+        if theme::mac()
+            && let Some((resident, stored)) = compression
+        {
+            let hint = [
+                label("performance.memory.compressedDescription"),
+                saving(resident, stored),
+            ]
+            .join("\n");
+            stats.insert(
+                1,
+                self.hinted(
+                    "memory-stat-compressed",
+                    Some(hint),
+                    self.stat_parts(
+                        label("performance.memory.compressed"),
+                        theme::memory(resident),
+                    ),
+                ),
+            );
+        }
         if let Some(pressure) = sys.memory_pressure {
             let value = div()
                 .when_some(pressure::tint(pressure, &p), |d, tint| d.text_color(tint))

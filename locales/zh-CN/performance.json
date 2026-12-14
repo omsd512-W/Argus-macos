@@ -300,6 +300,7 @@
     "compressedSaving": "压缩内存估计存储了 {stored} 的数据，为系统节省了 {saved} 内存",
     "inUse": "使用中",
     "inUseCompressed": "使用中（已压缩）",
+    "compressed": "已压缩",
     "available": "可用",
     "committed": "已提交",
     "cached": "已缓存",

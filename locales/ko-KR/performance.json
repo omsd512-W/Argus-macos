@@ -300,6 +300,7 @@
     "compressedSaving": "압축 메모리에 약 {stored} 분량의 데이터를 저장해 메모리 {saved}만큼을 절약했습니다.",
     "inUse": "사용 중",
     "inUseCompressed": "사용 중(압축)",
+    "compressed": "압축됨",
     "available": "사용 가능",
     "committed": "커밋됨",
     "cached": "캐시됨",

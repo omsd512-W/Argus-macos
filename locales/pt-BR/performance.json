@@ -316,6 +316,7 @@
     "compressedSaving": "A memória compactada armazena cerca de {stored} de dados, economizando {saved} de memória para o sistema",
     "inUse": "Em uso",
     "inUseCompressed": "Em uso (compactada)",
+    "compressed": "Compactada",
     "available": "Disponível",
     "committed": "Confirmada",
     "cached": "Em cache",

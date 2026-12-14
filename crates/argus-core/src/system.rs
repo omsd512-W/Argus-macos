@@ -179,7 +179,8 @@ pub struct MemoryCompression {
     pub stored: u64,
 }
 
-/// The compression store's reply to `MemCompressionInfoRequest`.
+/// The compression store's reply to `MemCompressionInfoRequest`, or what the
+/// macOS kernel, which keeps compressed pages itself, counts of them.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct CompressionStore {
     pub pid: u32,

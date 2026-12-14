@@ -300,6 +300,7 @@
     "compressedSaving": "壓縮記憶體估計儲存了 {stored} 的資料，為系統節省了 {saved} 記憶體",
     "inUse": "使用中",
     "inUseCompressed": "使用中（已壓縮）",
+    "compressed": "已壓縮",
     "available": "可用",
     "committed": "已認可",
     "cached": "已快取",

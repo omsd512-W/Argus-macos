@@ -316,6 +316,7 @@
     "compressedSaving": "הזיכרון הדחוס מאחסן נתונים בהיקף של כ-{stored}, וחוסך למערכת {saved} זיכרון",
     "inUse": "בשימוש",
     "inUseCompressed": "בשימוש (דחוס)",
+    "compressed": "דחוס",
     "available": "זמין",
     "committed": "מוקצה",
     "cached": "במטמון",

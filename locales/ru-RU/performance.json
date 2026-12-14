@@ -320,6 +320,7 @@
     "compressedSaving": "Сжатая память хранит примерно {stored} данных, экономя системе {saved} памяти",
     "inUse": "Используется",
     "inUseCompressed": "Используется (сжатая)",
+    "compressed": "Сжатая",
     "available": "Доступно",
     "committed": "Выделено",
     "cached": "Кэшировано",
