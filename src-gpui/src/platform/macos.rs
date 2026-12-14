@@ -300,9 +300,13 @@ pub(crate) fn start_window_picker(_host: &Host) {}
 
 pub(crate) fn cancel_window_picker(_host: &Host) {}
 
+/// The time between clicks the user has set the system to, as AppKit goes
+/// by it to count them.
 pub(crate) fn double_click_time() -> std::time::Duration {
-    // NSEvent's default; the system setting is read through AppKit later.
-    std::time::Duration::from_millis(500)
+    std::time::Duration::try_from_secs_f64(objc2_app_kit::NSEvent::doubleClickInterval())
+        .ok()
+        .filter(|time| !time.is_zero())
+        .unwrap_or(std::time::Duration::from_millis(500))
 }
 
 pub(crate) const KERNEL_SENSORS_SUPPORTED: bool = false;
