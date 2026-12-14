@@ -242,22 +242,29 @@ impl Desktop {
                     .bg(self.nav.palette.layer)
                     .child(div().flex_1().min_h_0().child(table))
                     .when_some(footer, |d, (summary, note)| {
-                        d.child(
-                            div()
-                                .flex_shrink_0()
-                                .px_3()
-                                .py_1p5()
-                                .border_t_1()
-                                .border_color(self.nav.palette.stroke)
-                                .flex()
-                                .justify_between()
-                                .items_center()
-                                .gap_3()
-                                .text_size(theme::font(12.))
-                                .text_color(self.nav.palette.muted)
-                                .child(summary)
-                                .child(div().truncate().child(note)),
-                        )
+                        let row = div()
+                            .flex_shrink_0()
+                            .px_3()
+                            .py_1p5()
+                            .border_t_1()
+                            .border_color(self.nav.palette.stroke)
+                            .flex()
+                            .justify_between()
+                            .items_center()
+                            .gap_3()
+                            .text_size(theme::font(12.))
+                            .text_color(self.nav.palette.muted);
+                        // Where macOS keeps what cannot be changed here is at
+                        // the end of the note: that goes under the counts, on
+                        // as many lines as it takes, rather than being cut.
+                        d.child(if theme::mac() {
+                            row.flex_wrap()
+                                .gap_y(px(2.))
+                                .child(div().flex_shrink_0().child(summary))
+                                .child(div().min_w_0().child(note))
+                        } else {
+                            row.child(summary).child(div().truncate().child(note))
+                        })
                     })
                     .into_any_element()
             }
