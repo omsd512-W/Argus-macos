@@ -487,6 +487,7 @@
   "rules": {
     "title": "Bir program başladığında öncelik veya verimlilik modu ayarla",
     "desc": "Kaydedilen kurallar çalışan işlemlere hemen uygulanır. Kurallar, listede bir işleme sağ tıklayıp Kural ekle seçilerek de eklenebilir.",
+    "desc@mac": "Kaydedilen kurallar çalışan işlemlere hemen uygulanır. Kurallar, listede bir işleme sağ tıklayıp Kural ekle seçilerek de eklenebilir. macOS önceliği yükseltmeye yalnızca root için izin verir: bir kuralın düşürdüğü öncelik, kural silinip program yeniden başlatıldığında geri gelir.",
     "placeholder": "Program adı, ör. chrome.exe",
     "placeholder@mac": "Program adı, ör. Safari",
     "add": "Ekle",
@@ -513,6 +514,14 @@
       "applied": {
         "one": "{count} işleme uygulandı",
         "other": "{count} işleme uygulandı"
+      },
+      "efficiencyOnly": {
+        "one": "{count} işlemin yalnızca verimlilik modu değiştirildi, önceliği ayarlanamadı",
+        "other": "{count} işlemin yalnızca verimlilik modu değiştirildi, önceliği ayarlanamadı"
+      },
+      "priorityOnly": {
+        "one": "{count} işlemin yalnızca önceliği ayarlandı, verimlilik modu değiştirilemedi",
+        "other": "{count} işlemin yalnızca önceliği ayarlandı, verimlilik modu değiştirilemedi"
       },
       "denied": {
         "one": "{count} işlem için erişim reddedildi; ayrıcalıklı hizmeti etkinleştirin, ancak korumalı işlemler yine de kısıtlı olabilir",

@@ -475,6 +475,7 @@
   "rules": {
     "title": "程序启动时自动设置优先级或效率模式",
     "desc": "保存后对正在运行的进程立即生效。也可在进程列表中右键单击进程，选择“添加规则”。",
+    "desc@mac": "保存后对正在运行的进程立即生效。也可在进程列表中右键单击进程，选择“添加规则”。macOS 只允许 root 提高优先级，规则降低的优先级在删除规则并重新启动程序后才会恢复。",
     "placeholder": "程序名，例如 chrome.exe",
     "placeholder@mac": "程序名，例如 Safari",
     "add": "添加",
@@ -499,6 +500,8 @@
       "disabled": "已停用。",
       "notSeen": "尚未检测到该程序。",
       "applied": "已应用于 {count} 个进程",
+      "efficiencyOnly": "{count} 个仅更改了效率模式（未能设置优先级）",
+      "priorityOnly": "{count} 个仅设置了优先级（未能更改效率模式）",
       "denied": "{count} 个权限不足，可启用特权服务；受保护的进程仍可能受限",
       "denied@mac": "{count} 个权限不足",
       "failed": "{count} 个未能应用，请检查特权服务状态后重新保存规则",

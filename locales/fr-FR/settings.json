@@ -491,6 +491,7 @@
   "rules": {
     "title": "Définir automatiquement la priorité ou le mode d’efficacité au démarrage d’un programme",
     "desc": "Les règles enregistrées s’appliquent immédiatement aux processus en cours d’exécution. Des règles peuvent également être ajoutées en cliquant avec le bouton droit sur un processus dans la liste et en sélectionnant Ajouter une règle.",
+    "desc@mac": "Les règles enregistrées s’appliquent immédiatement aux processus en cours d’exécution. Des règles peuvent également être ajoutées en cliquant avec le bouton droit sur un processus dans la liste et en sélectionnant Ajouter une règle. macOS ne permet qu’à root de relever une priorité : celle qu’une règle a abaissée n’est rétablie qu’une fois la règle supprimée et le programme relancé.",
     "placeholder": "Nom du programme, par ex. chrome.exe",
     "placeholder@mac": "Nom du programme, par ex. Safari",
     "add": "Ajouter",
@@ -518,6 +519,16 @@
         "one": "Appliqué à {count} processus",
         "many": "Appliqué à {count} processus",
         "other": "Appliqué à {count} processus"
+      },
+      "efficiencyOnly": {
+        "one": "Seul le mode d’efficacité de {count} processus a été modifié, pas sa priorité",
+        "many": "Seul le mode d’efficacité de {count} processus a été modifié, pas leur priorité",
+        "other": "Seul le mode d’efficacité de {count} processus a été modifié, pas leur priorité"
+      },
+      "priorityOnly": {
+        "one": "Seule la priorité de {count} processus a été définie, pas son mode d’efficacité",
+        "many": "Seule la priorité de {count} processus a été définie, pas leur mode d’efficacité",
+        "other": "Seule la priorité de {count} processus a été définie, pas leur mode d’efficacité"
       },
       "denied": {
         "one": "Accès refusé pour {count} processus. Activez le service privilégié ; les processus protégés peuvent rester inaccessibles",

@@ -491,6 +491,7 @@
   "rules": {
     "title": "Establecer automáticamente la prioridad o el modo de eficiencia al iniciar un programa",
     "desc": "Las reglas guardadas se aplican de inmediato a los procesos en ejecución. También puede hacer clic derecho en un proceso y seleccionar «Añadir regla».",
+    "desc@mac": "Las reglas guardadas se aplican de inmediato a los procesos en ejecución. También puede hacer clic derecho en un proceso y seleccionar «Añadir regla». macOS solo permite a root aumentar una prioridad: la que redujo una regla se recupera al eliminar la regla y reiniciar el programa.",
     "placeholder": "Nombre del programa, p. ej., chrome.exe",
     "placeholder@mac": "Nombre del programa, p. ej., Safari",
     "add": "Añadir",
@@ -518,6 +519,16 @@
         "one": "Aplicado a {count} proceso",
         "many": "Aplicado a {count} procesos",
         "other": "Aplicado a {count} procesos"
+      },
+      "efficiencyOnly": {
+        "one": "Solo se cambió el modo de eficiencia de {count} proceso, no su prioridad",
+        "many": "Solo se cambió el modo de eficiencia de {count} procesos, no su prioridad",
+        "other": "Solo se cambió el modo de eficiencia de {count} procesos, no su prioridad"
+      },
+      "priorityOnly": {
+        "one": "Solo se estableció la prioridad de {count} proceso, no su modo de eficiencia",
+        "many": "Solo se estableció la prioridad de {count} procesos, no su modo de eficiencia",
+        "other": "Solo se estableció la prioridad de {count} procesos, no su modo de eficiencia"
       },
       "denied": {
         "one": "Acceso denegado a {count} proceso. Active el servicio privilegiado; los procesos protegidos pueden seguir restringidos",

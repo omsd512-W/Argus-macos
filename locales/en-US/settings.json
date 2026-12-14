@@ -487,6 +487,7 @@
   "rules": {
     "title": "Set priority or efficiency mode when a program starts",
     "desc": "Saved rules apply to running processes right away. Rules can also be added by right-clicking a process in the list and selecting Add rule.",
+    "desc@mac": "Saved rules apply to running processes right away. Rules can also be added by right-clicking a process in the list and selecting Add rule. macOS lets only root raise a priority: one that a rule lowered comes back once the rule is deleted and the program restarted.",
     "placeholder": "Program name, e.g. chrome.exe",
     "placeholder@mac": "Program name, e.g. Safari",
     "add": "Add",
@@ -513,6 +514,14 @@
       "applied": {
         "one": "Applied to {count} process",
         "other": "Applied to {count} processes"
+      },
+      "efficiencyOnly": {
+        "one": "Only the efficiency mode of {count} process was changed, not its priority",
+        "other": "Only the efficiency mode of {count} processes was changed, not their priority"
+      },
+      "priorityOnly": {
+        "one": "Only the priority of {count} process was set, not its efficiency mode",
+        "other": "Only the priority of {count} processes was set, not their efficiency mode"
       },
       "denied": {
         "one": "Access denied for {count} process; enable the privileged service, though protected processes may still be restricted",

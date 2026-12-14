@@ -3,6 +3,7 @@
 //! running one again whenever the rules change.
 
 use std::collections::{HashMap, HashSet};
+use std::hash::{DefaultHasher, Hash, Hasher};
 
 use serde::{Deserialize, Serialize};
 
@@ -30,10 +31,34 @@ pub struct ProcessRule {
 #[serde(rename_all = "camelCase", default)]
 pub struct RuleStats {
     pub applied: u32,
+    /// Processes of which it changed the efficiency mode but not the priority
+    /// it was to set too, and the other way round (`RuleOutcome`).
+    pub efficiency_only: u32,
+    pub priority_only: u32,
     /// Processes it could not change without administrator rights.
     pub denied: u32,
     /// Transport or other unexpected errors; never silently replayed.
     pub failed: u32,
+}
+
+/// What became of a rule on one process.
+#[derive(Debug, Clone, PartialEq)]
+pub enum RuleOutcome {
+    /// Of all it was to change.
+    Whole(Result<(), ActionError>),
+    /// One of the two changed, and stays so; the other was refused.
+    EfficiencyOnly,
+    PriorityOnly,
+}
+
+/// A process instance under the name it had when it was checked. On macOS a
+/// process can become another program, which other rules are for.
+type Checked = (u32, ProcessBirthMs, u64);
+
+fn checked(pid: u32, created: ProcessBirthMs, name: &str) -> Checked {
+    let mut hasher = DefaultHasher::new();
+    name.hash(&mut hasher);
+    (pid, created, hasher.finish())
 }
 
 #[derive(Default)]
@@ -42,8 +67,8 @@ pub struct RuleEngine {
     /// Active rule (index into `rules`) by lowercase executable name.
     by_name: HashMap<String, usize>,
     /// Process instances already checked.
-    seen: HashSet<(u32, ProcessBirthMs)>,
-    scratch_seen: HashSet<(u32, ProcessBirthMs)>,
+    seen: HashSet<Checked>,
+    scratch_seen: HashSet<Checked>,
     stats: HashMap<String, RuleStats>,
     /// Check every process on the next call, not just new ones.
     recheck: bool,
@@ -97,6 +122,18 @@ impl RuleEngine {
         processes: impl IntoIterator<Item = (u32, ProcessBirthMs, &'a str)>,
         mut execute: impl FnMut(&ProcessRule, u32, ProcessBirthMs) -> Result<(), ActionError>,
     ) {
+        self.apply_parts_with(processes, |rule, pid, created| {
+            RuleOutcome::Whole(execute(rule, pid, created))
+        });
+    }
+
+    /// The same, where a rule may change one thing of a process though the
+    /// other is refused.
+    pub fn apply_parts_with<'a>(
+        &mut self,
+        processes: impl IntoIterator<Item = (u32, ProcessBirthMs, &'a str)>,
+        mut execute: impl FnMut(&ProcessRule, u32, ProcessBirthMs) -> RuleOutcome,
+    ) {
         if self.by_name.is_empty() {
             // Nothing to do; adding a rule rechecks everything anyway.
             self.seen.clear();
@@ -115,7 +152,7 @@ impl RuleEngine {
         self.scratch_seen.reserve(processes.size_hint().0);
         let mut name = String::new();
         for (pid, created, process_name) in processes {
-            let key = (pid, created);
+            let key = checked(pid, created, process_name);
             self.scratch_seen.insert(key);
             if !self.recheck && self.seen.contains(&key) {
                 continue;
@@ -136,10 +173,12 @@ impl RuleEngine {
             let result = execute(rule, pid, created);
             let stats = self.stats.entry(rule.id.clone()).or_default();
             match result {
-                Ok(()) => stats.applied += 1,
-                Err(ActionError::AccessDenied) => stats.denied += 1,
-                Err(ActionError::NotFound) => {}
-                Err(_) => stats.failed += 1,
+                RuleOutcome::Whole(Ok(())) => stats.applied += 1,
+                RuleOutcome::EfficiencyOnly => stats.efficiency_only += 1,
+                RuleOutcome::PriorityOnly => stats.priority_only += 1,
+                RuleOutcome::Whole(Err(ActionError::AccessDenied)) => stats.denied += 1,
+                RuleOutcome::Whole(Err(ActionError::NotFound)) => {}
+                RuleOutcome::Whole(Err(_)) => stats.failed += 1,
             }
         }
         std::mem::swap(&mut self.seen, &mut self.scratch_seen);
@@ -183,10 +222,105 @@ pub fn apply_rule(
     Ok(())
 }
 
+/// Each change by itself, and what came of both: macOS refuses to raise a
+/// priority, but not the efficiency mode the same rule turns on.
+#[cfg(target_os = "macos")]
+pub fn apply_parts(rule: &ProcessRule, pid: u32, create_time: ProcessBirthMs) -> RuleOutcome {
+    let efficiency = rule
+        .efficiency
+        .map(|on| actions::set_efficiency_mode(pid, create_time, on));
+    let priority = rule
+        .priority
+        .map(|priority| actions::set_priority(pid, create_time, priority).map(drop));
+    joined(efficiency, priority)
+}
+
+#[cfg(any(target_os = "macos", test))]
+fn joined(
+    efficiency: Option<Result<(), ActionError>>,
+    priority: Option<Result<(), ActionError>>,
+) -> RuleOutcome {
+    match (efficiency, priority) {
+        // Nothing is left of a process that ended in between.
+        (Some(Err(ActionError::NotFound)), _) | (_, Some(Err(ActionError::NotFound))) => {
+            RuleOutcome::Whole(Err(ActionError::NotFound))
+        }
+        (Some(Ok(())), Some(Err(_))) => RuleOutcome::EfficiencyOnly,
+        (Some(Err(_)), Some(Ok(()))) => RuleOutcome::PriorityOnly,
+        (Some(result), _) | (None, Some(result)) => RuleOutcome::Whole(result),
+        (None, None) => RuleOutcome::Whole(Ok(())),
+    }
+}
+
 #[cfg(test)]
 mod tests {
-    use super::{ProcessRule, RuleEngine};
+    use super::{ProcessRule, RuleEngine, RuleOutcome, RuleStats, joined};
     use crate::ProcessBirthMs;
+    use crate::actions::{ActionError, Priority};
+
+    fn rule(id: &str, name: &str) -> ProcessRule {
+        ProcessRule {
+            id: id.into(),
+            name: name.into(),
+            enabled: true,
+            priority: Some(Priority::High),
+            efficiency: Some(true),
+        }
+    }
+
+    #[test]
+    fn what_took_effect_is_told_where_the_rest_was_refused() {
+        let denied = || Err(ActionError::AccessDenied);
+        let gone = || Err(ActionError::NotFound);
+        for (efficiency, priority, expected) in [
+            (Some(Ok(())), Some(Ok(())), RuleOutcome::Whole(Ok(()))),
+            (Some(Ok(())), Some(denied()), RuleOutcome::EfficiencyOnly),
+            (Some(denied()), Some(Ok(())), RuleOutcome::PriorityOnly),
+            (Some(denied()), Some(denied()), RuleOutcome::Whole(denied())),
+            (None, Some(denied()), RuleOutcome::Whole(denied())),
+            (Some(Ok(())), None, RuleOutcome::Whole(Ok(()))),
+            (Some(Ok(())), Some(gone()), RuleOutcome::Whole(gone())),
+        ] {
+            assert_eq!(joined(efficiency, priority), expected);
+        }
+        let mut engine = RuleEngine::default();
+        engine.set_rules(vec![rule("r", "worker")]);
+        let outcomes = [
+            RuleOutcome::EfficiencyOnly,
+            RuleOutcome::Whole(denied()),
+            RuleOutcome::PriorityOnly,
+            RuleOutcome::EfficiencyOnly,
+            RuleOutcome::Whole(Ok(())),
+            RuleOutcome::Whole(gone()),
+        ];
+        let processes = (0..6).map(|pid| (pid, ProcessBirthMs::from_raw(1), "worker"));
+        engine.apply_parts_with(processes, |_, pid, _| outcomes[pid as usize].clone());
+        assert_eq!(
+            engine.stats()["r"],
+            RuleStats {
+                applied: 1,
+                efficiency_only: 2,
+                priority_only: 1,
+                denied: 1,
+                failed: 0,
+            }
+        );
+    }
+
+    #[test]
+    fn a_process_that_becomes_another_program_is_checked_again() {
+        let mut engine = RuleEngine::default();
+        engine.set_rules(vec![rule("shell", "sh"), rule("worker", "worker")]);
+        let mut applied = Vec::new();
+        // Started by a script, which then becomes the program.
+        for name in ["launcher", "launcher", "worker", "worker", "sh"] {
+            engine.apply_with([(7, ProcessBirthMs::from_raw(1), name)], |rule, pid, _| {
+                applied.push((rule.id.clone(), pid));
+                Ok(())
+            });
+        }
+        assert_eq!(applied, [("worker".into(), 7), ("shell".into(), 7)]);
+    }
 
     #[test]
     fn unicode_case_variants_match_stored_rules_once_per_process() {

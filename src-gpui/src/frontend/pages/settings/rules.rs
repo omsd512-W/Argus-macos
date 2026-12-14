@@ -19,6 +19,33 @@ const RULE_PRIORITIES: [(Priority, &str); 6] = [
     (Priority::Idle, "processes.priority.idle"),
 ];
 
+/// What a rule has done, each outcome there was with its count.
+fn outcomes(stats: &RuleStats) -> Vec<String> {
+    let mut parts = Vec::new();
+    if stats.applied > 0 {
+        parts.push(tr!("settings.rules.summary.applied", count = stats.applied));
+    }
+    if stats.efficiency_only > 0 {
+        parts.push(tr!(
+            "settings.rules.summary.efficiencyOnly",
+            count = stats.efficiency_only
+        ));
+    }
+    if stats.priority_only > 0 {
+        parts.push(tr!(
+            "settings.rules.summary.priorityOnly",
+            count = stats.priority_only
+        ));
+    }
+    if stats.denied > 0 {
+        parts.push(tr!("settings.rules.summary.denied", count = stats.denied));
+    }
+    if stats.failed > 0 {
+        parts.push(tr!("settings.rules.summary.failed", count = stats.failed));
+    }
+    parts
+}
+
 impl Desktop {
     // ---- Rules ------------------------------------------------------------------
 
@@ -145,27 +172,14 @@ impl Desktop {
             } else if !enabled {
                 label("settings.rules.summary.disabled")
             } else {
-                let RuleStats {
-                    applied,
-                    denied,
-                    failed,
-                } = stats
+                let stats = stats
                     .and_then(|stats| stats.get(&rule.id))
                     .copied()
                     .unwrap_or_default();
-                if applied == 0 && denied == 0 && failed == 0 {
+                let parts = outcomes(&stats);
+                if parts.is_empty() {
                     label("settings.rules.summary.notSeen")
                 } else {
-                    let mut parts = vec![];
-                    if applied > 0 {
-                        parts.push(tr!("settings.rules.summary.applied", count = applied));
-                    }
-                    if denied > 0 {
-                        parts.push(tr!("settings.rules.summary.denied", count = denied));
-                    }
-                    if failed > 0 {
-                        parts.push(tr!("settings.rules.summary.failed", count = failed));
-                    }
                     tr!(
                         "settings.rules.summary.sentence",
                         parts = parts.join(&label("settings.rules.summary.separator"))

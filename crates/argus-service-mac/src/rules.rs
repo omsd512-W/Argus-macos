@@ -137,11 +137,11 @@ fn run(shared: &Shared) {
                 targets = sample;
             }
         }
-        engine.apply_with(
+        engine.apply_parts_with(
             targets
                 .iter()
                 .map(|target| (target.pid, target.created, target.name.as_ref())),
-            rules::apply_rule,
+            rules::apply_parts,
         );
         let mut control = shared.control();
         // Counts of rules replaced meanwhile are of no use.
@@ -233,6 +233,35 @@ mod tests {
         assert!(runner.stats().is_empty() || runner.stats()["test"].applied == 0);
         runner.observe(std::slice::from_ref(&row));
         assert_eq!(applied(&runner), 1);
+    }
+
+    #[test]
+    fn a_rule_tells_what_took_effect_where_the_rest_takes_root() {
+        let child = Asleep(Command::new("/bin/sleep").arg("30").spawn().unwrap());
+        let identity = argus_core::mac_proc::process_identity(child.0.id()).unwrap();
+        let row = ProcessRow {
+            pid: child.0.id(),
+            create_time: identity.birth_ms.into(),
+            name: "sleep".into(),
+            ..ProcessRow::default()
+        };
+        let runner = RuleRunner::spawn(false);
+        runner.set_rules(vec![ProcessRule {
+            priority: Some(argus_core::actions::Priority::High),
+            ..rule(Some(true))
+        }]);
+        runner.observe(std::slice::from_ref(&row));
+        let deadline = Instant::now() + Duration::from_secs(5);
+        while runner.stats().is_empty() && Instant::now() < deadline {
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        let expected = RuleStats {
+            efficiency_only: 1,
+            ..RuleStats::default()
+        };
+        assert_eq!(runner.stats()["test"], expected);
+        let after = argus_core::mac_proc::process_identity(child.0.id()).unwrap();
+        assert_eq!(after.nice, identity.nice);
     }
 
     #[test]

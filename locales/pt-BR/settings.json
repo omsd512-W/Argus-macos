@@ -491,6 +491,7 @@
   "rules": {
     "title": "Definir prioridade ou modo de eficiência ao iniciar um programa",
     "desc": "As regras salvas entram em vigor imediatamente nos processos em execução. Também é possível adicionar regras clicando com o botão direito em um processo na lista e selecionando “Adicionar regra”.",
+    "desc@mac": "As regras salvas entram em vigor imediatamente nos processos em execução. Também é possível adicionar regras clicando com o botão direito em um processo na lista e selecionando “Adicionar regra”. O macOS só permite que o root aumente uma prioridade: a que foi reduzida por uma regra volta ao normal depois que a regra é excluída e o programa é reiniciado.",
     "placeholder": "Nome do programa, ex.: chrome.exe",
     "placeholder@mac": "Nome do programa, ex.: Safari",
     "add": "Adicionar",
@@ -518,6 +519,16 @@
         "one": "Aplicada a {count} processo",
         "many": "Aplicada a {count} processos",
         "other": "Aplicada a {count} processos"
+      },
+      "efficiencyOnly": {
+        "one": "Apenas o modo de eficiência de {count} processo foi alterado, não a prioridade",
+        "many": "Apenas o modo de eficiência de {count} processos foi alterado, não a prioridade",
+        "other": "Apenas o modo de eficiência de {count} processos foi alterado, não a prioridade"
+      },
+      "priorityOnly": {
+        "one": "Apenas a prioridade de {count} processo foi definida, não o modo de eficiência",
+        "many": "Apenas a prioridade de {count} processos foi definida, não o modo de eficiência",
+        "other": "Apenas a prioridade de {count} processos foi definida, não o modo de eficiência"
       },
       "denied": {
         "one": "Acesso negado para {count} processo; ative o serviço privilegiado, embora processos protegidos ainda possam ficar restritos",
