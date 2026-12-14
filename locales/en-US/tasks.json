@@ -35,6 +35,7 @@
   },
   "error": {
     "invalid": "Enter a valid app name, path or command, up to 8192 characters.",
+    "syntax": "The command is incomplete or has a syntax error. Check for an unmatched quote, or nothing after a pipe or redirection.",
     "emptyUser": "Enter a valid target user name (such as DOMAIN\\User or a local account).",
     "cancelled": "Windows authorization was canceled. The task was not started.",
     "notFound": "The app or path could not be found. Check the input or choose Browse.",

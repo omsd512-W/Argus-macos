@@ -35,6 +35,7 @@
   },
   "error": {
     "invalid": "Saisissez un nom d’application, un chemin ou une commande valide, jusqu’à 8 192 caractères.",
+    "syntax": "La commande est incomplète ou comporte une erreur de syntaxe. Vérifiez que les guillemets vont par paires et qu’il ne manque rien après un tube ou une redirection.",
     "emptyUser": "Saisissez un nom d’utilisateur cible valide (tel que DOMAINE\\Utilisateur ou un compte local).",
     "cancelled": "L’autorisation Windows a été annulée. La tâche n’a pas été démarrée.",
     "notFound": "L’application ou le chemin d’accès est introuvable. Vérifiez l’entrée ou choisissez Parcourir.",

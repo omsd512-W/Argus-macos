@@ -35,6 +35,7 @@
   },
   "error": {
     "invalid": "Geben Sie einen gültigen App-Namen, Pfad oder Befehl mit bis zu 8192 Zeichen ein.",
+    "syntax": "Der Befehl ist unvollständig oder enthält einen Syntaxfehler. Prüfen Sie, ob Anführungszeichen paarweise vorkommen und ob nach einer Pipe oder Umleitung etwas fehlt.",
     "emptyUser": "Geben Sie einen gültigen Zielbenutzernamen ein (z. B. DOMÄNE\\Benutzer oder ein lokales Konto).",
     "cancelled": "Windows-Autorisierung wurde abgebrochen. Die Aufgabe wurde nicht gestartet.",
     "notFound": "Die App oder der Pfad konnte nicht gefunden werden. Überprüfen Sie die Eingabe oder wählen Sie Durchsuchen.",

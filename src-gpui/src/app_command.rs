@@ -161,6 +161,7 @@ impl HostActionError {
             Self::Routing(_) => "routing",
             Self::Task(error) => match error.kind {
                 crate::tasks::ErrorKind::Invalid => "invalid",
+                crate::tasks::ErrorKind::Syntax => "syntax",
                 crate::tasks::ErrorKind::Cancelled => "cancelled",
                 crate::tasks::ErrorKind::NotFound => "notFound",
                 crate::tasks::ErrorKind::AccessDenied => "accessDenied",

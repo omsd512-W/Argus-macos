@@ -36,6 +36,8 @@ const MAX_COMMAND: usize = 8192;
 #[serde(rename_all = "camelCase")]
 pub enum ErrorKind {
     Invalid,
+    /// The shell makes nothing of it: a quote left open, a pipe to nowhere.
+    Syntax,
     Cancelled,
     NotFound,
     AccessDenied,

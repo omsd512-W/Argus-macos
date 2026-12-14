@@ -35,6 +35,7 @@
   },
   "error": {
     "invalid": "Ingrese un nombre de aplicación, ruta o comando válido, hasta 8192 caracteres.",
+    "syntax": "El comando está incompleto o tiene un error de sintaxis. Compruebe que las comillas estén emparejadas y que no falte nada después de una tubería o redirección.",
     "emptyUser": "Introduzca un nombre de usuario de destino válido (como DOMINIO\\Usuario o una cuenta local).",
     "cancelled": "Se ha cancelado la autorización de Windows. La tarea no se ha iniciado.",
     "notFound": "No se pudo encontrar la aplicación o la ruta. Verifique la entrada o elija Examinar.",

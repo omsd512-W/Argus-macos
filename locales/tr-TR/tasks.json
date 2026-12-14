@@ -35,6 +35,7 @@
   },
   "error": {
     "invalid": "En fazla 8192 karakterden oluşan geçerli bir uygulama adı, yol veya komut girin.",
+    "syntax": "Komut eksik veya söz dizimi hatalı. Tırnakların çift olduğunu ve boru ya da yönlendirme işaretinden sonra eksik bir şey olmadığını denetleyin.",
     "emptyUser": "Geçerli bir hedef kullanıcı adı girin (ör. ETKİALANI\\Kullanıcı veya yerel bir hesap).",
     "cancelled": "Windows yetkilendirmesi iptal edildi. Görev başlatılmadı.",
     "notFound": "Uygulama veya yol bulunamadı. Girdiyi denetleyin ya da Gözat'ı seçin.",
