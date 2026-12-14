@@ -13,6 +13,7 @@
 
 use std::io::{Read, Write};
 use std::os::unix::net::UnixStream;
+use std::sync::{Mutex, PoisonError};
 use std::time::Duration;
 
 use crate::native_runtime::Host;
@@ -24,9 +25,12 @@ const PATIENCE: Duration = Duration::from_secs(1);
 /// More than any launch has to say.
 const LONGEST: u64 = 1 << 20;
 
-/// Keeps the listening socket alive for as long as the application runs and
-/// removes it on exit.
+/// The listening socket, whose file goes with it.
 pub struct Owner(Claim);
+
+/// The one this process has while it runs. AppKit ends the process without
+/// returning to whoever held it otherwise, and its file would stay behind.
+static OWNED: Mutex<Option<Owner>> = Mutex::new(None);
 
 const FILE: &str = "instance.sock";
 
@@ -56,26 +60,32 @@ pub fn running(identifier: &str) -> bool {
     path_of(identifier, FILE).is_some_and(|path| UnixStream::connect(path).is_ok())
 }
 
-impl Owner {
-    /// Starts accepting launch handoffs. `show_main` reaches the interface
-    /// through the host's event queue, so this may run on its own thread.
-    pub fn start(&self, host: Host) {
-        let Ok(listener) = self.0.socket.try_clone() else {
-            return;
-        };
-        std::thread::spawn(move || {
-            for stream in listener.incoming().flatten() {
-                if own_peer(&stream).is_err() {
-                    continue;
-                }
-                if handed_off(stream, PATIENCE)
-                    .is_some_and(|args| args.iter().all(|arg| arg != "--hidden"))
-                {
-                    crate::shell::show_main(&host);
-                }
+/// Starts accepting launch handoffs, until `shutdown`. `show_main` reaches the
+/// interface through the host's event queue, so this may run on its own
+/// thread.
+pub fn start(owner: Owner, host: Host) {
+    let listener = owner.0.socket.try_clone();
+    *OWNED.lock().unwrap_or_else(PoisonError::into_inner) = Some(owner);
+    let Ok(listener) = listener else {
+        return;
+    };
+    std::thread::spawn(move || {
+        for stream in listener.incoming().flatten() {
+            if own_peer(&stream).is_err() {
+                continue;
             }
-        });
-    }
+            if handed_off(stream, PATIENCE)
+                .is_some_and(|args| args.iter().all(|arg| arg != "--hidden"))
+            {
+                crate::shell::show_main(&host);
+            }
+        }
+    });
+}
+
+/// Makes way for the next instance, once this one has written everything.
+pub fn shutdown() {
+    drop(OWNED.lock().unwrap_or_else(PoisonError::into_inner).take());
 }
 
 /// The arguments a second launch was given, or `None` where the other end

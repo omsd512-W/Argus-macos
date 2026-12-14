@@ -459,8 +459,8 @@ pub fn run() -> anyhow::Result<()> {
     );
     let state = host.app();
     #[cfg(target_os = "macos")]
-    if let Some(owner) = &owner {
-        owner.start(host.clone());
+    if let Some(owner) = owner {
+        instance::start(owner, host.clone());
     }
     if record_history {
         state.sampler.send(Control::SetHistoryOptions(
@@ -545,9 +545,18 @@ pub fn run() -> anyhow::Result<()> {
     let output = argus_core::diagnostics::startup_phase("graphics.event-loop", || {
         frontend::run(host.clone(), options)
     });
+    // macOS comes here only where the window could not be made (`finish`).
     shutdown_all(&host);
     stop_network_session();
     output
+}
+
+/// What is left to write and stop at an ordinary quit on macOS, where AppKit
+/// ends the process after the quit handlers: `frontend::run` does not return.
+#[cfg(target_os = "macos")]
+pub(crate) fn finish(host: &Host) {
+    shutdown_all(host);
+    log::logger().flush();
 }
 
 /// Writes the settings changed on the interface thread and not yet saved
@@ -575,6 +584,9 @@ pub fn shutdown_all(host: &native_runtime::HostServices) {
     flush_settings(host);
     host.app().sampler.shutdown();
     shell::shutdown(host);
+    // Last: until here another instance must not take over the records.
     #[cfg(windows)]
     instance::shutdown(host);
+    #[cfg(target_os = "macos")]
+    instance::shutdown();
 }

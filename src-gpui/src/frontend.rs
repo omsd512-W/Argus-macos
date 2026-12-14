@@ -1001,6 +1001,10 @@ pub fn run(host: Host, options: Options) -> anyhow::Result<()> {
             prefs::flush(Duration::from_secs(2));
             // So are the settings changed on the interface thread.
             crate::flush_settings(&owner);
+            // AppKit ends the process after this: the event loop, which is
+            // what the rest waits for elsewhere, does not return.
+            #[cfg(target_os = "macos")]
+            crate::finish(&owner);
             async {}
         })
         .detach();

@@ -94,9 +94,26 @@ pub fn apply(host: &Host, on: bool) {
 }
 
 /// Stops answering at exit, without waiting for an answer in progress.
+#[cfg(windows)]
 pub fn shutdown() {
     if let Some(server) = state().server.as_ref() {
         server.stopper.stop();
+    }
+}
+
+/// Stops answering at exit, without waiting for an answer in progress. The
+/// socket's file goes as the thread ends, at once where it answers nobody.
+#[cfg(target_os = "macos")]
+pub fn shutdown() {
+    const ENDING: Duration = Duration::from_millis(200);
+    // Not under the lock: the thread notes its last answer there.
+    let Some(server) = state().server.take() else {
+        return;
+    };
+    server.stopper.stop();
+    let until = std::time::Instant::now() + ENDING;
+    while !server.thread.is_finished() && std::time::Instant::now() < until {
+        std::thread::sleep(Duration::from_millis(1));
     }
 }
 
