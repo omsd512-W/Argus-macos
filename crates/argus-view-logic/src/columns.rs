@@ -326,7 +326,7 @@ impl ProcessColumn {
         }
         match self {
             Self::Pid => return Some(f64::from(p.pid)),
-            Self::Ppid => return Some(f64::from(p.ppid)),
+            Self::Ppid => return p.parent_pid().map(f64::from),
             Self::CreateTime => {
                 return (p.create_time.0 > 0).then_some(p.create_time.0 as f64);
             }
@@ -1464,6 +1464,22 @@ mod tests {
         for col in [Col::Cpu, Col::Handles, Col::DiskReadOps, Col::Description] {
             assert!(!col.kept_from_others([&other]));
         }
+    }
+
+    #[test]
+    fn only_the_kernel_has_no_parent_to_tell() {
+        let parent = |pid, ppid| {
+            super::ProcessColumn::Ppid.process_metric(&argus_core::ProcessRow {
+                pid,
+                ppid,
+                ..Default::default()
+            })
+        };
+        // `launchd` is started by the kernel, and that by none.
+        assert_eq!(parent(1, 0), Some(0.));
+        assert_eq!(parent(412, 1), Some(1.));
+        let kernel = (!cfg!(target_os = "macos")).then_some(0.);
+        assert_eq!(parent(0, 0), kernel);
     }
 
     #[cfg(target_os = "macos")]

@@ -191,6 +191,12 @@ impl ProcessRow {
     pub fn is_idle(&self) -> bool {
         self.pid == 0 && cfg!(not(target_os = "macos"))
     }
+
+    /// The PID of the process that started it. The kernel of macOS, which was
+    /// there first, has none: it is told as its own.
+    pub fn parent_pid(&self) -> Option<u32> {
+        (cfg!(not(target_os = "macos")) || self.ppid != self.pid).then_some(self.ppid)
+    }
 }
 
 impl Clone for ProcessRow {
