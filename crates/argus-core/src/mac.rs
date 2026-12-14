@@ -1085,6 +1085,8 @@ impl HardwareSource for MacHardware {
             gpu.clock_mhz = readings.gpu_mhz;
             gpu.clock_max_mhz = readings.gpu_max_mhz;
         }
+        // M1 to M3 have the engine, but not all of them count its work.
+        self.neural &= readings.counts_neural.unwrap_or(true);
         // One, however many dies have a part of it: programs see one.
         let npus = self.neural.then(|| NpuStats {
             id: "neural-engine".into(),

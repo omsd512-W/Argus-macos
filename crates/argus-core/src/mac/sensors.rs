@@ -31,6 +31,9 @@ pub(super) struct Readings {
     pub(super) storage: Option<f32>,
     /// How busy the neural engine was, percent.
     pub(super) neural: Option<f32>,
+    /// Whether this Mac counts what the engine does; not known before the
+    /// sensors answered.
+    pub(super) counts_neural: Option<bool>,
 }
 
 struct Sources {
@@ -95,6 +98,7 @@ impl Sources {
                 .and_then(IoReport::graphics_max)
                 .map(|mhz| mhz as f32),
             storage: activity.storage,
+            counts_neural: Some(self.neural.is_some()),
             neural: self.neural.as_mut().and_then(Neural::busy),
         }
     }
