@@ -406,8 +406,12 @@ impl Desktop {
                 efficiency = count(CoreKind::Efficient)
             ),
         };
-        let mut specs = vec![
-            (label("performance.cpu.baseSpeed"), base_value),
+        let mut specs = Vec::new();
+        // An Apple chip has no speed that its cores are rated for.
+        if base > 0. || cpu.vendor != "Apple" {
+            specs.push((label("performance.cpu.baseSpeed"), base_value));
+        }
+        specs.extend([
             (
                 label("performance.cpu.sockets"),
                 plain(cpu.sockets.to_string()),
@@ -433,7 +437,7 @@ impl Desktop {
                 tr!("performance.cpu.cache", level = 2),
                 plain(fmt_cache(cpu.l2 as f64)),
             ),
-        ];
+        ]);
         // An Apple chip has no third level that a core could call its own.
         if cpu.l3 > 0 || cpu.vendor != "Apple" {
             specs.push((
