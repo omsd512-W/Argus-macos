@@ -3,13 +3,13 @@
 
 use std::{
     io::{Error, ErrorKind, Read, Result},
-    process::{Command, Output, Stdio},
+    process::{Child, Command, ExitStatus, Output, Stdio},
     sync::mpsc,
     time::{Duration, Instant},
 };
 
 /// What `command` prints, ended when it takes longer than `limit`.
-pub(crate) fn output(command: &mut Command, limit: Duration) -> Result<Output> {
+pub fn output(command: &mut Command, limit: Duration) -> Result<Output> {
     let until = Instant::now() + limit;
     let mut child = command
         .stdin(Stdio::null())
@@ -46,17 +46,38 @@ pub(crate) fn output(command: &mut Command, limit: Duration) -> Result<Output> {
             }
         }
     }
-    if let Some(error) = failed {
-        let _ = child.kill();
-        // Collected elsewhere: one that cannot be ended keeps nobody waiting.
-        std::thread::spawn(move || child.wait());
-        return Err(error);
+    // One that is done with its output may still go on.
+    match failed.map_or_else(|| ended_by(&mut child, until), Err) {
+        Ok(status) => Ok(Output {
+            status,
+            stdout,
+            stderr,
+        }),
+        Err(error) => {
+            let _ = child.kill();
+            // Collected elsewhere: one that cannot be ended keeps nobody waiting.
+            std::thread::spawn(move || child.wait());
+            Err(error)
+        }
     }
-    Ok(Output {
-        status: child.wait()?,
-        stdout,
-        stderr,
-    })
+}
+
+/// How `child` ended, unless it has not by `until`.
+fn ended_by(child: &mut Child, until: Instant) -> Result<ExitStatus> {
+    const LONGEST: Duration = Duration::from_millis(20);
+    // It mostly has by the time its output is read.
+    let mut pause = Duration::from_millis(1);
+    loop {
+        if let Some(status) = child.try_wait()? {
+            return Ok(status);
+        }
+        let left = until.saturating_duration_since(Instant::now());
+        if left.is_zero() {
+            return Err(ErrorKind::TimedOut.into());
+        }
+        std::thread::sleep(pause.min(left));
+        pause = (pause * 2).min(LONGEST);
+    }
 }
 
 #[cfg(test)]
@@ -82,9 +103,19 @@ mod tests {
 
     #[test]
     fn a_tool_that_hangs_is_given_up() {
-        let since = Instant::now();
-        let error = shell("exec sleep 20", Duration::from_millis(100)).unwrap_err();
-        assert_eq!(error.kind(), ErrorKind::TimedOut);
-        assert!(since.elapsed() < Duration::from_secs(10));
+        for script in ["exec sleep 20", "exec sleep 20 >&- 2>&-"] {
+            let since = Instant::now();
+            let error = shell(script, Duration::from_millis(100)).unwrap_err();
+            assert_eq!(error.kind(), ErrorKind::TimedOut, "{script}");
+            assert!(since.elapsed() < Duration::from_secs(10), "{script}");
+        }
+    }
+
+    #[test]
+    fn a_tool_may_end_after_its_output() {
+        let script = "echo said; exec >&- 2>&-; sleep 0.2; exit 4";
+        let output = shell(script, Duration::from_secs(20)).unwrap();
+        assert_eq!(output.stdout, b"said\n");
+        assert_eq!(output.status.code(), Some(4));
     }
 }

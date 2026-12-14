@@ -50,7 +50,7 @@ pub mod mac_proc;
 #[cfg(target_os = "macos")]
 mod mac_programs;
 #[cfg(target_os = "macos")]
-mod mac_tools;
+pub mod mac_tools;
 pub mod meta;
 pub mod monitors;
 #[cfg(windows)]
