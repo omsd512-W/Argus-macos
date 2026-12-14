@@ -3,10 +3,16 @@
 //! Only read commands are sent.
 //!
 //! The protocol and the meaning of the keys follow macmon
-//! (github.com/vladkens/macmon): `Tp*`, `Te*` and `Ts*` are sensors on the
-//! processor's die, `Tg*` on the graphics cores'. Which of them sits on which
-//! core is not documented, so only their average is reported. `Ts*P` keys do
-//! not follow the processor's load and are left out.
+//! (github.com/vladkens/macmon): `Tp*` and `Te*` are sensors on the
+//! processor's cores, `Tg*` on the graphics cores. Which of them sits on which
+//! core is not documented, so only their average is reported. `Ts*` are
+//! elsewhere on the die and stay up to 27 degrees behind the cores under load
+//! (an M4; 13 on an M5 Max), so they only count where there are no others, and
+//! of them not the `Ts*P`, which do not follow the load at all.
+//!
+//! Cores without power have no temperature: their sensors read a few degrees,
+//! or exactly 40 on the larger chips from M3 on. They are passed over while
+//! they do, not for good, as any core may be without power when Argus starts.
 
 use std::ffi::{c_int, c_void};
 
@@ -96,6 +102,7 @@ impl Smc {
             .collect();
         keys.sort_unstable();
         keys.dedup();
+        let mut near = Vec::new();
         for name in keys {
             let Some(kind) = SensorKind::of(name) else {
                 continue;
@@ -104,23 +111,29 @@ impl Smc {
                 continue;
             };
             let answers = match kind {
-                SensorKind::Cpu | SensorKind::Gpu => smc.temperature(sensor).is_some(),
-                _ => smc.number(sensor).is_some(),
+                SensorKind::Cpu | SensorKind::NearCpu | SensorKind::Gpu => {
+                    smc.celsius(sensor).is_some()
+                }
+                SensorKind::Fan | SensorKind::MemoryPower => smc.number(sensor).is_some(),
             };
             if !answers {
                 continue;
             }
             match kind {
                 SensorKind::Cpu => smc.cpu.push(sensor),
+                SensorKind::NearCpu => near.push(sensor),
                 SensorKind::Gpu => smc.gpu.push(sensor),
                 SensorKind::Fan => smc.fans.push(sensor),
                 SensorKind::MemoryPower => smc.memory_power.push(sensor),
             }
         }
+        if smc.cpu.is_empty() {
+            smc.cpu = near;
+        }
         Some(smc)
     }
 
-    /// The processor die's average, °C.
+    /// The processor cores' average, °C.
     pub(super) fn cpu_celsius(&self) -> Option<f32> {
         self.average(&self.cpu)
     }
@@ -158,14 +171,14 @@ impl Smc {
     fn average(&self, sensors: &[Sensor]) -> Option<f32> {
         let readings: Vec<f32> = sensors
             .iter()
-            .filter_map(|sensor| self.temperature(*sensor))
+            .filter_map(|sensor| self.celsius(*sensor).and_then(plausible))
             .collect();
         (!readings.is_empty()).then(|| readings.iter().sum::<f32>() / readings.len() as f32)
     }
 
-    fn temperature(&self, sensor: Sensor) -> Option<f32> {
+    fn celsius(&self, sensor: Sensor) -> Option<f32> {
         let bytes = self.read(sensor)?;
-        plausible(celsius(sensor.info.data_type.to_be_bytes(), &bytes)?)
+        celsius(sensor.info.data_type.to_be_bytes(), &bytes)
     }
 
     fn number(&self, sensor: Sensor) -> Option<f32> {
@@ -252,6 +265,8 @@ fn connect() -> Option<u32> {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum SensorKind {
     Cpu,
+    /// On the processor's die, but not at its cores.
+    NearCpu,
     Gpu,
     Fan,
     MemoryPower,
@@ -263,17 +278,23 @@ impl SensorKind {
             [b'P', b'Z', b'D', b'1'..=b'9'] => Some(Self::MemoryPower),
             [b'F', b'0'..=b'9', b'A', b'c'] => Some(Self::Fan),
             [b'T', b'p' | b'e', ..] => Some(Self::Cpu),
-            [b'T', b's', _, last] if *last != b'P' => Some(Self::Cpu),
+            [b'T', b's', _, last] if *last != b'P' => Some(Self::NearCpu),
             [b'T', b'g', ..] => Some(Self::Gpu),
             _ => None,
         }
     }
 }
 
-/// Sensors read a few degrees right after start or where they are unused.
+/// What a sensor without power reads is no temperature: from -9 to 8.4
+/// degrees, or `PARKED`.
 fn plausible(celsius: f32) -> Option<f32> {
-    (celsius > 10. && celsius <= 150.).then_some(celsius)
+    (celsius > 10. && celsius <= 150. && celsius != PARKED).then_some(celsius)
 }
+
+/// What every sensor of a cluster without power reads on M3 Max, M4 Pro and
+/// M4 Max. They measure in 64ths of a degree and finer, so that leaving out a
+/// true one of exactly this changes nothing.
+const PARKED: f32 = 40.;
 
 /// A temperature in one of the types its keys have: a little-endian float, or
 /// big-endian fixed point with eight bits after the point (`sp78`) or two
@@ -320,7 +341,7 @@ mod tests {
         for (name, kind) in [
             (b"Tp01", Some(SensorKind::Cpu)),
             (b"Te05", Some(SensorKind::Cpu)),
-            (b"Ts0D", Some(SensorKind::Cpu)),
+            (b"Ts0D", Some(SensorKind::NearCpu)),
             (b"Ts0P", None),
             (b"Tg0f", Some(SensorKind::Gpu)),
             (b"TB0T", None),
@@ -348,9 +369,11 @@ mod tests {
     }
 
     #[test]
-    fn unused_sensors_are_no_reading() {
-        assert_eq!(plausible(50.), Some(50.));
-        for value in [0., 10., 150.1, f32::NAN] {
+    fn sensors_without_power_are_no_reading() {
+        for value in [10.5, 39.984375, 40.015625, 50., 112.] {
+            assert_eq!(plausible(value), Some(value));
+        }
+        for value in [-8.75, 0., 8.425, 10., 40., 150.1, f32::NAN] {
             assert_eq!(plausible(value), None);
         }
     }
