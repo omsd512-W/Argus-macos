@@ -3,6 +3,7 @@
 use super::held::Held;
 use super::{Desktop, theme, theme::label, widgets};
 use argus_app::config::BuildKind;
+use argus_core::features::FEATURES;
 use gpui_kit::{App, Window};
 
 struct ViewState {
@@ -138,17 +139,21 @@ fn summary(held: &Held, snapshot: Option<&argus_core::Snapshot>, view: &ViewStat
             "settings.about.diagnostics.standard"
         }),
     );
-    row(
-        "common.privilegedService",
-        widgets::service_state(held.privilege.get()),
-    );
-    row(
-        "settings.taskManager.title",
-        match held.taskmgr.get() {
-            Some(status) => label(&format!("settings.taskManager.state.{}", status.state)),
-            None => unknown(),
-        },
-    );
+    if FEATURES.privileged_service {
+        row(
+            "common.privilegedService",
+            widgets::service_state(held.privilege.get()),
+        );
+    }
+    if FEATURES.replace_task_manager {
+        row(
+            "settings.taskManager.title",
+            match held.taskmgr.get() {
+                Some(status) => label(&format!("settings.taskManager.state.{}", status.state)),
+                None => unknown(),
+            },
+        );
+    }
     if info.kernel_sensors_supported {
         row("settings.sensors.title", switch(settings.kernel_sensors));
         row(
@@ -277,7 +282,7 @@ fn summary(held: &Held, snapshot: Option<&argus_core::Snapshot>, view: &ViewStat
 
 #[cfg(test)]
 mod tests {
-    use super::{ViewState, clean, dimension, summary, switch, unknown};
+    use super::{FEATURES, ViewState, clean, dimension, summary, switch, unknown};
     use crate::frontend::held::{Heard, Held};
     use crate::settings::SettingsView;
     use argus_app::commands::AppInfo;
@@ -395,11 +400,14 @@ mod tests {
         // for yet, and neither reads as the state a status starts from.
         held.privilege = Heard::Nothing;
         assert_eq!(summary(&held, None, &view()), report);
+        // Where there is neither, the report has no line of them.
         held.privilege = Heard::Told(argus_service::ServiceStatus::default());
-        assert_ne!(summary(&held, None, &view()), report);
+        let told = summary(&held, None, &view()) != report;
+        assert_eq!(told, FEATURES.privileged_service);
         held.privilege = Heard::NotYet;
         held.taskmgr = Heard::Told(argus_service::taskmgr::Status::default());
-        assert_ne!(summary(&held, None, &view()), report);
+        let told = summary(&held, None, &view()) != report;
+        assert_eq!(told, FEATURES.replace_task_manager);
     }
 
     #[test]
