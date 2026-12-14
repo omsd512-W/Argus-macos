@@ -148,23 +148,47 @@ fn kinds(levels: &[Level], places: &BTreeMap<u32, Place>, processors: u32) -> Ve
         .collect()
 }
 
-/// The size of a cache over the whole chip: `one` of them for every `shared`
-/// cores of each level.
-fn cache(level: &str, per_core: bool) -> u64 {
+/// The caches of one kind of core, as the system tells them.
+#[derive(Debug, Clone, Copy, Default)]
+struct Caches {
+    cores: u64,
+    /// Each core's, for instructions and data.
+    first: u64,
+    /// The one `sharing` of these cores have together.
+    second: u64,
+    sharing: u64,
+    /// The other kinds that use the same one, a bit for each.
+    with: u64,
+}
+
+fn caches() -> Vec<Caches> {
     let count = sysctl_u64("hw.nperflevels").unwrap_or(0).min(8);
     (0..count)
         .map(|index| {
             let value =
                 |name: &str| sysctl_u64(&format!("hw.perflevel{index}.{name}")).unwrap_or(0);
-            let cores = value("physicalcpu");
-            let caches = if per_core {
-                cores
-            } else {
-                cores.div_ceil(value("cpusperl2").max(1))
-            };
-            value(level) * caches
+            Caches {
+                cores: value("physicalcpu"),
+                first: value("l1dcachesize") + value("l1icachesize"),
+                second: value("l2cachesize"),
+                sharing: value("cpusperl2"),
+                with: value("sharesl2"),
+            }
         })
-        .sum()
+        .collect()
+}
+
+/// The sizes of the first and the second level over the whole chip.
+fn cache_sizes(kinds: &[Caches]) -> (u64, u64) {
+    let first = kinds.iter().map(|kind| kind.first * kind.cores).sum();
+    let second = (0..)
+        .zip(kinds)
+        // Counted with the kind before: the two fastest kinds of an M6 have
+        // one cache between them, which each of them tells.
+        .filter(|(index, kind)| kind.with & ((1 << index) - 1) == 0)
+        .map(|(_, kind)| kind.second * kind.cores.div_ceil(kind.sharing.max(1)))
+        .sum();
+    (first, second)
 }
 
 pub(super) fn cpu_info() -> CpuInfo {
@@ -200,6 +224,7 @@ pub(super) fn cpu_info() -> CpuInfo {
         })
         .collect();
     let of_one = |name: &str| sysctl_u64(name).unwrap_or(0);
+    let (l1, l2) = cache_sizes(&caches());
     let total = |per_chip: u64, one: &str| {
         if per_chip > 0 { per_chip } else { of_one(one) }
     };
@@ -217,11 +242,8 @@ pub(super) fn cpu_info() -> CpuInfo {
         performance_cores: of(Kind::Performance),
         efficiency_cores: of(Kind::Efficiency),
         logical,
-        l1: total(
-            cache("l1dcachesize", true) + cache("l1icachesize", true),
-            "hw.l1dcachesize",
-        ),
-        l2: total(cache("l2cachesize", false), "hw.l2cachesize"),
+        l1: total(l1, "hw.l1dcachesize"),
+        l2: total(l2, "hw.l2cachesize"),
         l3: of_one("hw.l3cachesize"),
         threads,
         virtualization: sysctl_u64("kern.hv_support") == Some(1),
@@ -646,6 +668,26 @@ mod tests {
             let mhz = if *number < 6 { 2940 } else { 4788 };
             assert_eq!(tables.cluster(*place), Some(&[mhz][..]), "cpu{number}");
         }
+    }
+
+    #[test]
+    fn a_cache_two_kinds_of_cores_share_counts_once() {
+        const MB: u64 = 1 << 20;
+        let kind = |cores, second, sharing, with| Caches {
+            cores,
+            first: 1,
+            second: second * MB,
+            sharing,
+            with,
+        };
+        let m6 = [kind(2, 20, 2, 0b10), kind(4, 20, 4, 0b01), kind(6, 8, 6, 0)];
+        assert_eq!(cache_sizes(&m6), (12, 28 * MB));
+        let m5_max = [kind(6, 16, 6, 0), kind(12, 8, 6, 0)];
+        assert_eq!(cache_sizes(&m5_max), (18, 32 * MB));
+        // One with eight of its ten performance cores, in clusters of five.
+        let m4_pro = [kind(8, 16, 5, 0), kind(4, 4, 4, 0)];
+        assert_eq!(cache_sizes(&m4_pro), (12, 36 * MB));
+        assert_eq!(cache_sizes(&[]), (0, 0));
     }
 
     #[test]
