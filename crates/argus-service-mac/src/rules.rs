@@ -237,8 +237,16 @@ mod tests {
 
     #[test]
     fn a_rule_tells_what_took_effect_where_the_rest_takes_root() {
+        use argus_core::actions::{Priority, set_priority};
         let child = Asleep(Command::new("/bin/sleep").arg("30").spawn().unwrap());
-        let identity = argus_core::mac_proc::process_identity(child.0.id()).unwrap();
+        let now = || argus_core::mac_proc::process_identity(child.0.id()).unwrap();
+        if now().uid == 0 {
+            return;
+        }
+        // Whatever this runs at itself, the rule asks for more than that.
+        let created = now().birth_ms.into();
+        set_priority(child.0.id(), created, Priority::BelowNormal).unwrap();
+        let identity = now();
         let row = ProcessRow {
             pid: child.0.id(),
             create_time: identity.birth_ms.into(),
@@ -247,7 +255,7 @@ mod tests {
         };
         let runner = RuleRunner::spawn(false);
         runner.set_rules(vec![ProcessRule {
-            priority: Some(argus_core::actions::Priority::High),
+            priority: Some(Priority::High),
             ..rule(Some(true))
         }]);
         runner.observe(std::slice::from_ref(&row));
@@ -260,8 +268,7 @@ mod tests {
             ..RuleStats::default()
         };
         assert_eq!(runner.stats()["test"], expected);
-        let after = argus_core::mac_proc::process_identity(child.0.id()).unwrap();
-        assert_eq!(after.nice, identity.nice);
+        assert_eq!(now().nice, identity.nice);
     }
 
     #[test]
