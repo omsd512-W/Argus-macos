@@ -169,6 +169,12 @@ impl ProcessRow {
     pub fn in_apps(&self) -> bool {
         self.app_window || (self.frozen && self.listed_app)
     }
+
+    /// Stands for the time nothing runs, as PID 0 does on Windows. On macOS
+    /// that is the kernel, which takes its share as any program does.
+    pub fn is_idle(&self) -> bool {
+        self.pid == 0 && cfg!(not(target_os = "macos"))
+    }
 }
 
 impl Clone for ProcessRow {

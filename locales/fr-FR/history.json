@@ -15,6 +15,7 @@
     "empty": "Choisir «Observer le processus» dans le menu contextuel ou les détails d’un processus pour enregistrer en continu la mémoire, le CPU, le GPU, le disque et le réseau du programme, même hors du classement.",
     "openProcesses": "Aller aux processus",
     "start": "Observer le processus",
+    "kernel": "Le noyau ne peut pas être observé",
     "stop": "Arrêter l’enregistrement",
     "delete": "Supprimer l’enregistrement",
     "note": "Chaque lancement depuis le même chemin est enregistré séparément. Les données sont conservées jusqu’à 7 jours. Les plus anciennes sont effacées plus tôt si le stockage est plein. L’arrêt conserve les données. La suppression met fin à l’observation et efface l’enregistrement. Après un redémarrage d’Argus, relancez l’observation.",

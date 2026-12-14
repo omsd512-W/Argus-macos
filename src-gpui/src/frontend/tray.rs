@@ -1687,7 +1687,7 @@ impl Desktop {
             },
         ];
         let mut top: [Option<&argus_core::ProcessRow>; 3] = [None; 3];
-        for p in snapshot.processes.iter().filter(|p| p.pid > 0) {
+        for p in snapshot.processes.iter().filter(|p| !p.is_idle()) {
             for slot in 0..top.len() {
                 if top[slot].is_none_or(|cur| p.cpu.total_cmp(&cur.cpu).is_gt()) {
                     top.copy_within(slot..2, slot + 1);

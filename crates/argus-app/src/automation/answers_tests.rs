@@ -429,6 +429,75 @@ fn a_process_lists_its_non_empty_taskbar_window_titles_in_order() {
     assert_eq!(system["windows"], json!([]));
 }
 
+/// PID 0 is in the list on macOS, with itself for a parent.
+#[test]
+fn the_kernel_has_children_and_no_parent() {
+    let mut fake = machine();
+    let mut kernel = row(0, 0, "kernel_task", 3., 10);
+    kernel.create_time = ProcessBirthMs(NOW - 120_000);
+    fake.snapshot = Some(Arc::new(Snapshot {
+        timestamp: NOW,
+        processes: vec![
+            kernel,
+            row(1, 0, "launchd", 0., 1),
+            row(2, 1, "agent", 0., 1),
+        ],
+        ..Default::default()
+    }));
+    let of = |pid| ask(&fake, Query::Process { pid }).unwrap();
+    let kernel = of(0);
+    assert!(kernel["parent"].is_null(), "{}", kernel["parent"]);
+    assert_eq!(
+        kernel["children"],
+        json!({"count": 1, "names": ["launchd"]})
+    );
+    assert_eq!(of(1)["parent"], json!({"pid": 0, "name": "kernel_task"}));
+    assert_eq!(of(2)["parent"]["pid"], 1);
+}
+
+#[cfg(target_os = "macos")]
+#[test]
+fn counters_that_were_not_read_yet_are_no_zeros() {
+    let mut fake = machine();
+    let mut new = row(300, 4, "new", 0., 0);
+    new.counters_pending = true;
+    fake.snapshot = Some(Arc::new(Snapshot {
+        timestamp: NOW,
+        processes: vec![new, row(301, 4, "idle", 0., 1)],
+        ..Default::default()
+    }));
+    let (new, idle) = (
+        ask(&fake, Query::Process { pid: 300 }).unwrap(),
+        ask(&fake, Query::Process { pid: 301 }).unwrap(),
+    );
+    for key in [
+        "cpuPercent",
+        "cpuTimeSeconds",
+        "privateMemoryMiB",
+        "workingSetMiB",
+        "threads",
+        "ioReadKiBps",
+        "efficiencyMode",
+    ] {
+        assert!(new[key].is_null(), "{key}");
+        assert!(!idle[key].is_null(), "{key}");
+    }
+    let list = |by_name| {
+        ask(
+            &fake,
+            Query::Processes {
+                sort: ProcessSort::Cpu,
+                limit: 10,
+                name: Some("new".into()),
+                by_name,
+            },
+        )
+        .unwrap()
+    };
+    assert!(list(false)["processes"][0]["cpuPercent"].is_null());
+    assert!(list(true)["programs"][0]["memoryMiB"].is_null());
+}
+
 #[test]
 fn client_names_strip_controls_fold_whitespace_and_bound_unicode() {
     let mut snapshot = Snapshot {

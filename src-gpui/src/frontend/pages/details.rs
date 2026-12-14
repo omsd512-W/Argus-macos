@@ -585,9 +585,9 @@ impl Desktop {
                 .members
                 .iter()
                 .copied()
-                .find(|member| member.create_time.0 > 0)
+                .find(|member| model::watchable(member))
         } else {
-            (process.create_time.0 > 0).then_some(process)
+            model::watchable(process).then_some(process)
         };
         let inspector = (!picked.group && process.create_time.0 > 0).then(|| {
             self.details_icon_button(
@@ -610,6 +610,42 @@ impl Desktop {
                 self.nav.anchors.clone(),
             ))
         });
+        let watch = if process.pid == 0 && !process.is_idle() {
+            let why = label("history.watch.kernel");
+            let tip = why.clone();
+            Some(
+                div()
+                    .id("details-no-watch")
+                    .size(px(24.))
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .opacity(0.45)
+                    .role(Role::Button)
+                    .aria_label(why)
+                    .tooltip(move |window, cx| widgets::tooltip(tip.clone(), window, cx))
+                    .child(icon("EyeIcon", p.ink).size(px(14.)))
+                    .into_any_element(),
+            )
+        } else {
+            watch_target.map(|target| {
+                self.details_icon_button(
+                    "details-watch",
+                    "EyeIcon",
+                    label("history.watch.start"),
+                    FrontendAction::WatchProcess(json!({
+                        "op": "start",
+                        "pid": target.pid,
+                        "createTime": target.create_time.0,
+                        "name": target.name,
+                    })),
+                    px(14.),
+                    cx,
+                )
+                .child(self.watch_anchor("details-watch"))
+                .into_any_element()
+            })
+        };
         let controls = div()
             .flex()
             .flex_col()
@@ -636,24 +672,7 @@ impl Desktop {
                         cx,
                     )),
             )
-            .children(watch_target.map(|target| {
-                let watch = self
-                    .details_icon_button(
-                        "details-watch",
-                        "EyeIcon",
-                        label("history.watch.start"),
-                        FrontendAction::WatchProcess(json!({
-                            "op": "start",
-                            "pid": target.pid,
-                            "createTime": target.create_time.0,
-                            "name": target.name,
-                        })),
-                        px(14.),
-                        cx,
-                    )
-                    .child(self.watch_anchor("details-watch"));
-                div().flex().gap(px(2.)).children(inspector).child(watch)
-            }));
+            .children(watch.map(|watch| div().flex().gap(px(2.)).children(inspector).child(watch)));
         let head = self.details_head(
             self.details_process_icon(process, window, cx),
             model::title(process),

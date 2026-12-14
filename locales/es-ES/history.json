@@ -15,6 +15,7 @@
     "empty": "Elija «Observar proceso» en el menú contextual o en los detalles de un proceso para registrar de forma continua la memoria, la CPU, la GPU, el disco y la red del programa, aunque quede fuera de la lista principal.",
     "openProcesses": "Ir a Procesos",
     "start": "Observar proceso",
+    "kernel": "No se puede observar el kernel",
     "stop": "Detener registro",
     "delete": "Eliminar registro",
     "note": "Cada ejecución desde la misma ruta se registra por separado. Los datos se conservan hasta 7 días. Si se alcanza el límite de almacenamiento, se borran antes los más antiguos. Detener la grabación conserva los datos. Eliminarla finaliza la observación y borra el registro. Tras reiniciar Argus, se debe iniciar otra observación.",

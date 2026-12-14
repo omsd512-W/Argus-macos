@@ -1718,22 +1718,25 @@ impl Desktop {
         let watch_target = members
             .iter()
             .copied()
-            .find(|member| member.create_time.0 > 0);
-        items.push(
-            MenuItem::new(
-                label("history.watch.start"),
-                FrontendAction::WatchProcess(watch_target.map_or(Value::Null, |target| {
-                    json!({
-                        "op": "start",
-                        "pid": target.pid,
-                        "createTime": target.create_time.0,
-                        "name": target.name,
-                    })
-                })),
-            )
-            .icon("EyeIcon")
-            .disabled(watch_target.is_none()),
-        );
+            .find(|member| model::watchable(member));
+        let watch = MenuItem::new(
+            label("history.watch.start"),
+            FrontendAction::WatchProcess(watch_target.map_or(Value::Null, |target| {
+                json!({
+                    "op": "start",
+                    "pid": target.pid,
+                    "createTime": target.create_time.0,
+                    "name": target.name,
+                })
+            })),
+        )
+        .icon("EyeIcon")
+        .disabled(watch_target.is_none());
+        items.push(if primary.pid == 0 && !primary.is_idle() {
+            watch.detail(label("history.watch.kernel"))
+        } else {
+            watch
+        });
         items.push(MenuItem::separator());
         if row.expandable && self.process.view != ProcessView::Tree {
             items.push(MenuItem::new(

@@ -345,6 +345,13 @@ fn disk_rates(p: &ProcessRow) -> (Option<u64>, Option<u64>) {
     (p.disk_read, p.disk_write)
 }
 
+/// Whether what the system counts of the process has been read. macOS lists a
+/// process as soon as it is there and a zero until then is no reading; the
+/// Windows build answers as upstream does.
+fn counted(p: &ProcessRow) -> bool {
+    !(MAC && p.counters_pending)
+}
+
 fn sort_value(p: &ProcessRow, sort: ProcessSort, network: bool) -> f64 {
     match sort {
         ProcessSort::Cpu => f64::from(p.cpu),
@@ -386,8 +393,8 @@ fn process_row(p: &ProcessRow, network: bool, time: &Times<'_>) -> Value {
         "name": p.name,
         "description": p.description,
         "startedAt": (p.create_time.0 > 0).then(|| time.at(p.create_time.0)),
-        "cpuPercent": round1(f64::from(p.cpu)),
-        "memoryMiB": mib(p.private_ws),
+        "cpuPercent": counted(p).then(|| round1(f64::from(p.cpu))),
+        "memoryMiB": counted(p).then(|| mib(p.private_ws)),
         "diskReadKiBps": read.map(|v| kibps(v as f64)),
         "diskWriteKiBps": write.map(|v| kibps(v as f64)),
         "networkKiBps": network.then(|| kibps((p.net_received + p.net_sent) as f64)),
@@ -446,11 +453,12 @@ fn processes(
                     let known: Vec<u64> = members.iter().filter_map(|p| f(p)).collect();
                     (!known.is_empty()).then(|| known.iter().sum::<u64>())
                 };
+                let counted = members.iter().any(|p| counted(p));
                 json!({
                     "name": name,
                     "processes": members.len(),
-                    "cpuPercent": round1(total(members, &|p| f64::from(p.cpu))),
-                    "memoryMiB": mib(members.iter().map(|p| p.private_ws).sum()),
+                    "cpuPercent": counted.then(|| round1(total(members, &|p| f64::from(p.cpu)))),
+                    "memoryMiB": counted.then(|| mib(members.iter().map(|p| p.private_ws).sum())),
                     "diskReadKiBps": sum_opt(&|p| p.disk_read).map(|v| kibps(v as f64)),
                     "diskWriteKiBps": sum_opt(&|p| p.disk_write).map(|v| kibps(v as f64)),
                     "networkKiBps": network.then(|| kibps(total(members, &|p| (p.net_received + p.net_sent) as f64))),
@@ -495,7 +503,8 @@ fn process(sources: &dyn Sources, pid: u32) -> Result<Value, Refused> {
     let parent = snapshot
         .processes
         .iter()
-        .find(|q| q.pid == p.ppid && q.create_time.0 <= p.create_time.0)
+        // macOS lists the kernel, which is its own parent.
+        .find(|q| q.pid != p.pid && q.pid == p.ppid && q.create_time.0 <= p.create_time.0)
         .map(|q| json!({"pid": q.pid, "name": q.name}));
     let children: Vec<&ProcessRow> = snapshot
         .processes
@@ -513,8 +522,9 @@ fn process(sources: &dyn Sources, pid: u32) -> Result<Value, Refused> {
         .map(|w| &*w.title)
         .collect();
     let (read, write) = disk_rates(p);
+    let counted = counted(p);
     // Of another account's process, macOS tells neither.
-    let told = p.coverage != Coverage::MacOther;
+    let told = counted && p.coverage != Coverage::MacOther;
     let leak = snapshot
         .leaks
         .iter()
@@ -542,11 +552,11 @@ fn process(sources: &dyn Sources, pid: u32) -> Result<Value, Refused> {
         "suspended": p.suspended,
         "efficiencyMode": told.then_some(p.efficiency),
         "basePriority": p.base_priority,
-        "cpuPercent": round1(f64::from(p.cpu)),
-        "cpuTimeSeconds": round1(p.cpu_time as f64 / 1000.),
-        "privateMemoryMiB": mib(p.private_ws),
-        "workingSetMiB": mib(p.working_set),
-        "commitMiB": mib(p.commit),
+        "cpuPercent": counted.then(|| round1(f64::from(p.cpu))),
+        "cpuTimeSeconds": counted.then(|| round1(p.cpu_time as f64 / 1000.)),
+        "privateMemoryMiB": counted.then(|| mib(p.private_ws)),
+        "workingSetMiB": counted.then(|| mib(p.working_set)),
+        "commitMiB": counted.then(|| mib(p.commit)),
         "ioReadKiBps": told.then(|| kibps(p.io_read as f64)),
         "ioWriteKiBps": told.then(|| kibps(p.io_write as f64)),
         "diskReadKiBps": read.map(|v| kibps(v as f64)),
@@ -557,7 +567,7 @@ fn process(sources: &dyn Sources, pid: u32) -> Result<Value, Refused> {
         "gpuEngine": p.gpu_engine,
         "gpuDedicatedMiB": p.gpu_dedicated.map(mib),
         "gpuSharedMiB": p.gpu_shared.map(mib),
-        "threads": p.threads,
+        "threads": counted.then_some(p.threads),
         "handles": FEATURES.handle_count.then_some(p.handles),
         "suspectedLeak": leak,
     }))

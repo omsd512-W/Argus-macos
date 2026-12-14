@@ -15,6 +15,7 @@
     "empty": "Bir programın bellek, CPU, GPU, disk ve ağ değerlerini, en yoğunlar listesinin altına düşse bile kaydetmeye devam etmek için işlemin bağlam menüsünden veya ayrıntılarından “İşlemi izle”yi seçin.",
     "openProcesses": "İşlemler'e git",
     "start": "İşlemi izle",
+    "kernel": "Çekirdek izlenemez",
     "stop": "Kaydı durdur",
     "delete": "Kaydı sil",
     "note": "Aynı yoldan yapılan her başlatma ayrı kaydedilir. Veriler en fazla 7 gün tutulur. Depolama dolarsa eski veriler daha erken temizlenir. Durdurmak verileri korur. Silmek gözlemi sonlandırır ve kaydı siler. Argus'u yeniden başlattıktan sonra gözlemi yeniden başlatın.",

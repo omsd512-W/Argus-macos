@@ -211,7 +211,7 @@ pub fn busiest(processes: &[ProcessRow], device: Device, count: usize) -> Busies
     let mut known = false;
     let mut groups: HashMap<String, Group> = HashMap::new();
     let keys = model::AppKeys::of(processes);
-    for (index, p) in processes.iter().enumerate().filter(|(_, p)| p.pid > 0) {
+    for (index, p) in processes.iter().enumerate().filter(|(_, p)| !p.is_idle()) {
         let figures = device.figures(p);
         known |= figures.is_some();
         let figures = figures.unwrap_or_default();
@@ -357,7 +357,7 @@ impl Adapter {
 fn gpu_busiest(processes: &[ProcessRow], adapter: Option<&Adapter>, count: usize) -> Busiest {
     let mut members = HashMap::<String, Vec<&ProcessRow>>::new();
     let keys = model::AppKeys::of(processes);
-    for (index, p) in processes.iter().enumerate().filter(|(_, p)| p.pid > 0) {
+    for (index, p) in processes.iter().enumerate().filter(|(_, p)| !p.is_idle()) {
         members
             .entry(keys.get(index).to_owned())
             .or_default()
@@ -778,9 +778,23 @@ mod tests {
     }
 
     #[test]
+    fn pid_0_is_among_them_where_it_is_the_kernel() {
+        let list = processes(&[
+            process(0, "", json!({"name": "kernel_task", "cpu": 90., "gpu": 5.})),
+            process(1, "/sbin/launchd", json!({"cpu": 3., "gpu": 1.})),
+        ]);
+        for device in [Device::Cpu, Device::Gpu] {
+            let top = busiest(&list, device, 5);
+            // Windows has the time nothing runs there.
+            let kernel = top.apps.iter().any(|app| app.pid == 0);
+            assert_eq!(kernel, cfg!(target_os = "macos"));
+            assert!(top.apps.iter().any(|app| app.pid == 1));
+        }
+    }
+
+    #[test]
     fn an_applications_processes_count_together() {
         let list = processes(&[
-            process(0, "", json!({"name": "Idle", "cpu": 90.})),
             process(
                 1,
                 r"C:\Apps\chrome.exe",
@@ -795,7 +809,6 @@ mod tests {
             process(7, r"C:\Apps\idle.exe", json!({"cpu": 0.})),
         ]);
         let top = busiest(&list, Device::Cpu, 2);
-        // The idle processor's process is not among them.
         let names = top
             .apps
             .iter()
@@ -806,7 +819,7 @@ mod tests {
         let chrome = &top.apps[1];
         assert_eq!((chrome.count, chrome.figures), (3, [9., 0.]));
         // Ending it ends all three.
-        assert_eq!(chrome.key, crate::model::app_key(&list, &list[3]));
+        assert_eq!(chrome.key, crate::model::app_key(&list, &list[2]));
         assert!(chrome.ready);
         // Acting on its busiest process.
         assert_eq!(chrome.pid, 2);

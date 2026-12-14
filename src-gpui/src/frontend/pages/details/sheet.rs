@@ -229,6 +229,10 @@ impl Desktop {
                 ),
                 Look::Link(model::identity(parent)),
             ),
+            // The kernel, which was there first.
+            None if process.ppid == process.pid => {
+                Fact::new(label("details.parent"), missing(), Look::Faint)
+            }
             None => Fact::new(
                 label("details.parent"),
                 tr!("details.noParent", pid = process.ppid),

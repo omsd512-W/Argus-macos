@@ -94,8 +94,10 @@ fn cell(row: &Row, field: &Field) -> String {
             if row.member_count() > 1 || row.section.is_some() {
                 String::new()
             } else {
+                // No service, and no connection, is PID 0's.
+                let listed = row.primary_process().is_some_and(|p| !p.is_idle());
                 row.pid()
-                    .filter(|&pid| pid != 0)
+                    .filter(|&pid| pid != 0 || listed)
                     .map(|v| v.to_string())
                     .unwrap_or_default()
             }

@@ -1033,8 +1033,8 @@ impl Flyout {
                 "detail-menu-end",
                 "EndIcon",
                 end,
-                app.ready
-                    .then(|| Ask::End(app.key.clone(), app.name.clone())),
+                // The kernel, which macOS lists as PID 0, cannot be ended.
+                (app.ready && app.pid > 0).then(|| Ask::End(app.key.clone(), app.name.clone())),
                 true,
                 cx,
             ));

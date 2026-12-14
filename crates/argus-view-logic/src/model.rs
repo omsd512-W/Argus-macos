@@ -137,6 +137,12 @@ pub fn tree_endable(process: &ProcessRow) -> bool {
     cfg!(not(target_os = "macos")) || process.pid > 1
 }
 
+/// Whether the process can be observed (`argus_core::watch`). An observation
+/// goes by the program's file, and the kernel has none.
+pub fn watchable(process: &ProcessRow) -> bool {
+    process.pid != 0 && process.create_time.0 > 0
+}
+
 /// Identity and independent GPU/network sources can precede native counters.
 pub fn process_metric(process: &ProcessRow, col: ProcessColumn) -> Option<f64> {
     col.process_metric(process)

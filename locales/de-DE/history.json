@@ -15,6 +15,7 @@
     "empty": "Im Kontextmenü oder in den Details eines Prozesses „Prozess beobachten“ wählen, um Speicher, CPU, GPU, Datenträger und Netzwerk des Programms fortlaufend aufzuzeichnen, auch unterhalb der Spitzenliste.",
     "openProcesses": "Zu den Prozessen",
     "start": "Prozess beobachten",
+    "kernel": "Der Kernel kann nicht beobachtet werden",
     "stop": "Aufzeichnung stoppen",
     "delete": "Aufzeichnung löschen",
     "note": "Jeder Start vom selben Pfad wird separat aufgezeichnet. Die Daten bleiben bis zu 7 Tage erhalten. Bei Erreichen des Speicherlimits werden die ältesten Daten früher gelöscht. Stoppen behält die Daten bei. Löschen beendet die Beobachtung und entfernt die Aufzeichnung. Nach einem Neustart von Argus die Beobachtung erneut starten.",
