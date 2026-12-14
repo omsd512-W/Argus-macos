@@ -125,7 +125,9 @@ impl Trend {
 pub struct PowerTracker {
     epoch: Option<Instant>,
     last: Option<Instant>,
-    trends: HashMap<(u32, ProcessBirthMs), Trend>,
+    /// By instance and, on macOS, the program it runs: another that takes over
+    /// (`exec`) has a trend of its own.
+    trends: HashMap<(u32, ProcessBirthMs, Option<i32>), Trend>,
     pass: u64,
 }
 
@@ -177,7 +179,8 @@ impl PowerTracker {
             let Some(estimate) = estimate else {
                 continue;
             };
-            let trend = match self.trends.entry((p.pid, p.create_time)) {
+            let instance = (p.pid, p.create_time, p.sampled.program);
+            let trend = match self.trends.entry(instance) {
                 Entry::Occupied(entry) => {
                     let trend = entry.into_mut();
                     match secs {
@@ -325,11 +328,19 @@ mod tests {
         }];
         tracker.apply(&mut reused_pid, 4, start + Duration::from_secs(21));
         assert_eq!(reused_pid[0].power_trend, None);
+        // As another program is that takes over from it on macOS.
+        for second in 22..=40 {
+            tracker.apply(&mut reused_pid, 4, start + Duration::from_secs(second));
+        }
+        assert!(reused_pid[0].power_trend.is_some());
+        reused_pid[0].sampled.program = Some(3);
+        tracker.apply(&mut reused_pid, 4, start + Duration::from_secs(41));
+        assert_eq!(reused_pid[0].power_trend, None);
         let mut pending = [ProcessRow {
             counters_pending: true,
             ..row(8, 0.0)
         }];
-        tracker.apply(&mut pending, 4, start + Duration::from_secs(22));
+        tracker.apply(&mut pending, 4, start + Duration::from_secs(42));
         assert_eq!((pending[0].power, pending[0].power_trend), (None, None));
         assert!(tracker.trends.is_empty());
     }
