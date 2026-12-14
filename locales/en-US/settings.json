@@ -547,24 +547,28 @@
       "downloadingPercent": "Downloading {version} · {percent}%",
       "ready": "Argus {version} is ready",
       "installing": "Starting the installer for {version}…",
+      "installing@mac": "Installing {version}…",
       "error": "Update failed"
     },
     "current": "Current version {version} · {build}",
     "detail": {
       "ready": "Installing requires administrator permission. Argus exits during the installation and restarts when it's done.",
+      "ready@mac": "Argus exits to install the update and reopens when it's done.",
       "portable": "The portable version doesn't update automatically. Download the new version from the release page.",
       "downloaded": "Downloaded {received} from {source}.",
       "downloadedOf": "Downloaded {received} of {total} from {source}.",
       "checked": "Last checked: {time}.",
       "checkedFrom": "Last checked: {time}, from {source}.",
-      "source": "Updates come from GitHub Releases or the official Argus mirror. Argus verifies the installer signature before installation."
+      "source": "Updates come from GitHub Releases or the official Argus mirror. Argus verifies the installer signature before installation.",
+      "source@mac": "Updates come from GitHub Releases. Argus verifies their signature before installation."
     },
     "restart": "Restart and update",
     "download": "Download",
     "check": "Check for updates",
     "auto": {
       "title": "Check for updates automatically",
-      "desc": "Checks once a day. New versions download in the background and are installed only after confirmation."
+      "desc": "Checks once a day. New versions download in the background and are installed only after confirmation.",
+      "desc@mac": "Checks for stable releases once a day. They download in the background and are installed only after confirmation. Prereleases have to be downloaded manually."
     },
     "whatsNew": {
       "title": "Show what's new after updating",
@@ -580,13 +584,16 @@
     "route": {
       "label": "Download source",
       "desc": "GitHub proxies are run by third parties and can see this PC's IP address and the files it downloads. Installers must pass signature and version checks.",
+      "desc@mac": "GitHub proxies are run by third parties and can see this Mac's IP address and the files it downloads. Updates must pass signature and version checks.",
       "auto": "Automatic (GitHub, official mirror, then proxies)",
+      "auto@mac": "Automatic (GitHub, then proxies)",
       "direct": "GitHub only",
       "proxy": "GitHub proxy only"
     },
     "proxy": {
       "label": "GitHub proxy",
       "fallback": "If GitHub and the official mirror are unavailable, Argus tries this proxy, then the other built-in proxies.",
+      "fallback@mac": "If GitHub is unavailable, Argus tries this proxy, then the other built-in proxies.",
       "only": "All update requests go through this proxy.",
       "custom": "Custom…"
     },

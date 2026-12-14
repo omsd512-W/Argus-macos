@@ -556,24 +556,28 @@
       "downloadingPercent": "Descargando {version} · {percent} %",
       "ready": "Argus {version} está listo",
       "installing": "Iniciando el instalador de {version}…",
+      "installing@mac": "Instalando {version}…",
       "error": "Error en la actualización"
     },
     "current": "Versión actual {version} · {build}",
     "detail": {
       "ready": "La instalación requiere permiso de administrador. Argus se cierra durante la instalación y se reinicia cuando termina.",
+      "ready@mac": "Argus se cierra para instalar la actualización y se vuelve a abrir cuando termina.",
       "portable": "La versión portátil no se actualiza automáticamente. Descargue la nueva versión desde la página de lanzamiento.",
       "downloaded": "Descargado {received} de {source}.",
       "downloadedOf": "Se han descargado {received} de {total} desde {source}.",
       "checked": "Última comprobación: {time}.",
       "checkedFrom": "Última comprobación: {time}, de {source}.",
-      "source": "Las actualizaciones proceden de GitHub Releases o del servidor espejo oficial de Argus. Se verifica la firma del instalador antes de instalar."
+      "source": "Las actualizaciones proceden de GitHub Releases o del servidor espejo oficial de Argus. Se verifica la firma del instalador antes de instalar.",
+      "source@mac": "Las actualizaciones proceden de GitHub Releases. Se verifica su firma antes de instalar."
     },
     "restart": "Reiniciar y actualizar",
     "download": "Descargar",
     "check": "Buscar actualizaciones",
     "auto": {
       "title": "Buscar actualizaciones automáticamente",
-      "desc": "Comprueba una vez al día. Las nuevas versiones se descargan en segundo plano y se instalan solo después de la confirmación."
+      "desc": "Comprueba una vez al día. Las nuevas versiones se descargan en segundo plano y se instalan solo después de la confirmación.",
+      "desc@mac": "Busca versiones estables una vez al día. Se descargan en segundo plano y se instalan solo después de la confirmación. Las versiones preliminares deben descargarse manualmente."
     },
     "whatsNew": {
       "title": "Mostrar novedades después de actualizar",
@@ -589,13 +593,16 @@
     "route": {
       "label": "Origen de descarga",
       "desc": "Los proxies de GitHub son operados por terceros y pueden conocer la dirección IP de este equipo y los archivos que descarga. Los instaladores deben superar la comprobación de firma y de versión.",
+      "desc@mac": "Los proxies de GitHub son operados por terceros y pueden conocer la dirección IP de este Mac y los archivos que descarga. Las actualizaciones deben superar la comprobación de firma y de versión.",
       "auto": "Automático (GitHub, espejo oficial, luego proxies)",
+      "auto@mac": "Automático (GitHub, luego proxies)",
       "direct": "GitHub solamente",
       "proxy": "Solo mediante proxy de GitHub"
     },
     "proxy": {
       "label": "Proxy de GitHub",
       "fallback": "Si fallan GitHub y el servidor espejo oficial, Argus prueba este proxy y después los demás proxies integrados.",
+      "fallback@mac": "Si falla GitHub, Argus prueba este proxy y después los demás proxies integrados.",
       "only": "Todas las solicitudes de actualización pasan por este proxy.",
       "custom": "Personalizado…"
     },

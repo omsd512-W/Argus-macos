@@ -71,6 +71,7 @@
     "routeDirect": "GitHub only",
     "routeProxy": "GitHub proxy only",
     "proxyNotice": "GitHub proxies are run by third parties and can see this PC's IP address and the files it downloads. Installers must pass signature and version checks.",
+    "proxyNotice@mac": "GitHub proxies are run by third parties and can see this Mac's IP address and the files it downloads. Updates must pass signature and version checks.",
     "unavailable": "This version can't update itself."
   },
   "privilege": {

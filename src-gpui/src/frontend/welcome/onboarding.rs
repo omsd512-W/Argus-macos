@@ -783,19 +783,23 @@ impl Desktop {
                             cx,
                         ),
                     ))
-                    .child(self.onboarding_row(
-                        label("settings.update.notify.title"),
-                        Some(label("onboarding.update.notifyHint")),
-                        self.setting_toggle(
-                            "onboarding-updateNotify",
-                            "settings.update.notify.title",
-                            settings.update_notify,
-                            |enabled| crate::app_command::AppCommand::SetUpdateNotify { enabled },
-                            window,
-                            cx,
-                        ),
-                    ))
-                    .child(
+                    .children(FEATURES.update_notifications.then(|| {
+                        self.onboarding_row(
+                            label("settings.update.notify.title"),
+                            Some(label("onboarding.update.notifyHint")),
+                            self.setting_toggle(
+                                "onboarding-updateNotify",
+                                "settings.update.notify.title",
+                                settings.update_notify,
+                                |enabled| crate::app_command::AppCommand::SetUpdateNotify {
+                                    enabled,
+                                },
+                                window,
+                                cx,
+                            ),
+                        )
+                    }))
+                    .children(FEATURES.update_channels.then(|| {
                         self.onboarding_row(
                             label("onboarding.update.channel"),
                             (channel == UpdateChannel::Beta)
@@ -821,8 +825,8 @@ impl Desktop {
                                     .collect(),
                                 cx,
                             ),
-                        ),
-                    )
+                        )
+                    }))
                     .child(self.onboarding_row(
                         label("onboarding.update.route"),
                         None,

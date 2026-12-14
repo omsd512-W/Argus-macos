@@ -108,6 +108,11 @@ fn between(releases: Vec<Release>, from: Option<&str>, to: &str) -> Vec<Release>
         .collect::<Vec<_>>();
     if from.is_none() {
         list.truncate(1);
+        // The changelog is upstream's: a version of the macOS port's own is
+        // not in it, and the one before is not what that version brought.
+        if cfg!(target_os = "macos") {
+            list.retain(|r| version(&r.version) == to);
+        }
     }
     list
 }
@@ -196,7 +201,10 @@ impl Desktop {
         if self.held.info.updated && self.held.settings.seen_version != env!("CARGO_PKG_VERSION") {
             let from = self.prefs.get::<Option<String>>("update.from", None);
             self.prefs.set("update.from", Value::Null);
-            if self.held.settings.whats_new {
+            // On macOS the changelog may say nothing of this version.
+            let told = !cfg!(target_os = "macos")
+                || !between(changelog(), from.as_deref(), env!("CARGO_PKG_VERSION")).is_empty();
+            if self.held.settings.whats_new && told {
                 self.open_dialog("whatsnew", json!({"from":from}), window, cx);
             } else {
                 let args = json!({"from":from});
@@ -327,7 +335,9 @@ impl Desktop {
         };
         // The Windows notification comes from the tray icon: with the icon
         // hidden, the window says it once shown.
-        let notify = self.held.settings.update_notify && self.held.settings.tray_visible;
+        let notify = FEATURES.update_notifications
+            && self.held.settings.update_notify
+            && self.held.settings.tray_visible;
         let Some(notice) = update_notice::notice(offer, shown, notify) else {
             return;
         };

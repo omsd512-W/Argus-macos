@@ -43,6 +43,10 @@ pub struct Features {
     pub replace_task_manager: bool,
     /// Finding and installing newer versions.
     pub updates: bool,
+    /// Choosing whether prereleases count as newer versions too.
+    pub update_channels: bool,
+    /// Saying in a notification of the system that there is a newer version.
+    pub update_notifications: bool,
     /// Choosing how the icon beside the clock looks and what it opens.
     pub tray_styles: bool,
     /// Choosing what draws the window.
@@ -84,6 +88,8 @@ const WINDOWS: Features = Features {
     privileged_service: true,
     replace_task_manager: true,
     updates: true,
+    update_channels: true,
+    update_notifications: true,
     tray_styles: true,
     graphics_choice: true,
     window_motion: true,
@@ -122,8 +128,11 @@ const MACOS: Features = Features {
     delete_service: false,
     // There is nothing to replace.
     replace_task_manager: false,
-    // Not written yet.
-    updates: false,
+    updates: true,
+    // A prerelease is installed by hand, and updates to the next release.
+    update_channels: false,
+    // The menu bar item and the window say it.
+    update_notifications: false,
     tray_styles: false,
     graphics_choice: false,
     window_motion: false,

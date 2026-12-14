@@ -71,6 +71,7 @@
     "routeDirect": "僅連線 GitHub",
     "routeProxy": "僅使用加速 Proxy",
     "proxyNotice": "加速 Proxy 由第三方提供，可得知本機的 IP 位址及所下載的檔案；安裝套件須通過簽章與版本號驗證。",
+    "proxyNotice@mac": "加速 Proxy 由第三方提供，可得知本機的 IP 位址及所下載的檔案；更新須通過簽章與版本號驗證。",
     "unavailable": "此版本不支援應用程式內更新。"
   },
   "privilege": {

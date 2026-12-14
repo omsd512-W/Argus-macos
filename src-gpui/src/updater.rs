@@ -16,6 +16,12 @@
 //! with what the dialog shows about it, so it survives a restart. It is
 //! checked again when Argus starts and right before it runs, and removed once
 //! its version is installed.
+//!
+//! The macOS port does the same with the releases of its own repository,
+//! which are signed with its own key and are the application in an archive
+//! instead of an installer (`update_install`). It has the stable channel
+//! alone: a prerelease is put in place by hand and updates to the next
+//! release, not to another prerelease. The mirror has none of them.
 
 use std::borrow::Cow;
 use std::fs;
@@ -28,21 +34,25 @@ use crate::update_signature::{SIGNATURE, Signatures, TrustedKeys, verify_update}
 use crate::update_state::{Inner, Ready};
 pub use crate::update_state::{InstallError, ReleaseEntry, UpdatePhase, UpdateStatus, Updates};
 use crate::update_transport::{Error, Update};
+use argus_core::features::FEATURES;
 use argus_core::tr;
-use argus_update_signature::{Arch, Artifact};
+use argus_update_signature::Artifact;
 use serde::{Deserialize, Serialize};
 
 use crate::settings::{UpdateChannel, UpdateRoute};
 
 /// The upstream repository and its official release distribution hosts.
 pub(crate) const REPO: &str = "https://github.com/Ray-lea/Argus";
-/// Where this build's own source and issues are. The macOS port has a
-/// repository of its own, and upstream does not take its problems.
+/// Where this build's own source, issues and releases are. The macOS port has
+/// a repository of its own, and upstream does not take its problems.
 pub(crate) const SOURCE_REPO: &str = if cfg!(target_os = "macos") {
     "https://github.com/omsd512-W/Argus-macos"
 } else {
     REPO
 };
+/// Whether the repository may have prereleases alone, as the macOS port's has
+/// to begin with.
+const UNRELEASED: bool = cfg!(target_os = "macos");
 const OFFICIAL_FEEDS: &str = "https://update.argustask.com";
 const OFFICIAL_DOWNLOADS: &str = "https://dl.argustask.com";
 /// Public GitHub proxies that served release downloads byte for byte when
@@ -109,7 +119,7 @@ fn now_ms() -> i64 {
 }
 
 /// What this machine's installer is signed as.
-const INSTALLER: Artifact = Artifact::Installer(Arch::current());
+const INSTALLER: Artifact = Artifact::of_this_build();
 
 /// Whether this image is a portable download rather than the installation:
 /// the installed argus.exe, or a copy made from it (an administrator start's,
@@ -177,13 +187,9 @@ pub fn run_mode() -> Option<i32> {
 /// (`SettingsStore::unread`).
 pub fn init_updates(identifier: &str, settings_unread: bool) -> (Updates, bool) {
     let portable = is_portable(identifier);
-    let key_empty = argus_app::config::manifest()["updater"]["pubkey"]
-        .as_str()
-        .unwrap_or_default()
-        .is_empty();
-    // What the releases hold is for Windows (`launch`).
+    let key_empty = TrustedKeys::embedded().minisign.is_empty();
     let disabled = disabled_reason(cfg!(debug_assertions), key_empty, settings_unread)
-        .or_else(|| cfg!(not(windows)).then(|| tr!("onboarding.update.unavailable")));
+        .or_else(|| (!replaceable()).then(|| tr!("onboarding.update.unavailable")));
     let status = UpdateStatus {
         state: if disabled.is_some() {
             UpdatePhase::Disabled
@@ -201,6 +207,15 @@ pub fn init_updates(identifier: &str, settings_unread: bool) -> (Updates, bool) 
         Updates(Mutex::new(Inner::new(status)), restored),
         disabled.is_none(),
     )
+}
+
+/// Whether an update can take the place of this program at all: on macOS a
+/// program outside an application is nothing a release holds.
+fn replaceable() -> bool {
+    #[cfg(target_os = "macos")]
+    return crate::update_install::running().is_some();
+    #[cfg(not(target_os = "macos"))]
+    true
 }
 
 /// Why this run looks for no update, as the updates card says it; None when
@@ -333,9 +348,12 @@ impl ReleaseSource {
         };
         match self {
             Self::Official => via(&format!("{OFFICIAL_FEEDS}/{file}"), None),
-            Self::GitHub => via(&format!("{REPO}/releases/latest/download/{file}"), None),
+            Self::GitHub => via(
+                &format!("{SOURCE_REPO}/releases/latest/download/{file}"),
+                None,
+            ),
             Self::Proxy(prefix) => via(
-                &format!("{REPO}/releases/latest/download/{file}"),
+                &format!("{SOURCE_REPO}/releases/latest/download/{file}"),
                 Some(prefix),
             ),
         }
@@ -347,7 +365,7 @@ impl ReleaseSource {
 
     fn artifact_for(&self, original: &Url, version: &str, arch: &str) -> Result<Url, String> {
         let file = file_name_for(version, arch).ok_or_else(|| tr!("updater.invalidVersion"))?;
-        let upstream = format!("{REPO}/releases/download/v{version}/{file}");
+        let upstream = format!("{SOURCE_REPO}/releases/download/v{version}/{file}");
         let mirror = format!("{OFFICIAL_DOWNLOADS}/v{version}/{file}");
         let github_url = if original.as_str() == mirror {
             upstream.as_str()
@@ -370,7 +388,7 @@ impl ReleaseSource {
 }
 
 fn on_github(url: &Url) -> bool {
-    Url::parse(REPO).is_ok_and(|repo| repo.origin() == url.origin())
+    Url::parse(SOURCE_REPO).is_ok_and(|repo| repo.origin() == url.origin())
 }
 
 fn sources(route: UpdateRoute, proxy: &str) -> Vec<ReleaseSource> {
@@ -378,11 +396,12 @@ fn sources(route: UpdateRoute, proxy: &str) -> Vec<ReleaseSource> {
         UpdateRoute::Direct => vec![ReleaseSource::GitHub],
         UpdateRoute::Proxy => vec![ReleaseSource::Proxy(proxy.into())],
         UpdateRoute::Auto => {
-            let mut all = vec![
-                ReleaseSource::GitHub,
-                ReleaseSource::Official,
-                ReleaseSource::Proxy(proxy.into()),
-            ];
+            let mut all = vec![ReleaseSource::GitHub];
+            // It mirrors the repository for Windows.
+            if SOURCE_REPO == REPO {
+                all.push(ReleaseSource::Official);
+            }
+            all.push(ReleaseSource::Proxy(proxy.into()));
             all.extend(
                 PROXY_PRESETS
                     .into_iter()
@@ -506,6 +525,8 @@ fn cause(e: &Error) -> Cow<'static, str> {
 struct Failed {
     shown: String,
     logged: Cow<'static, str>,
+    /// The source answered that it has no such file.
+    missing: bool,
 }
 
 impl Failed {
@@ -513,6 +534,7 @@ impl Failed {
         Self {
             shown: describe(e),
             logged: cause(e),
+            missing: matches!(e, Error::Reqwest(e) if e.status() == Some(reqwest::StatusCode::NOT_FOUND)),
         }
     }
 
@@ -522,6 +544,7 @@ impl Failed {
         Self {
             shown,
             logged: "invalid update address".into(),
+            missing: false,
         }
     }
 }
@@ -633,6 +656,15 @@ async fn find(channel: UpdateChannel, source: &ReleaseSource) -> Result<Option<U
     .map_err(|e| Failed::of(&e))
 }
 
+/// The channel checked: the one chosen, where there is a choice.
+fn channel(settings: &crate::settings::Settings) -> UpdateChannel {
+    if FEATURES.update_channels {
+        settings.update_channel
+    } else {
+        UpdateChannel::Stable
+    }
+}
+
 /// Whether `channel` offers `version`: the stable channel releases alone,
 /// the beta channel prereleases as well.
 fn offers(channel: UpdateChannel, version: &str) -> bool {
@@ -698,18 +730,30 @@ async fn check_once(app: &Host, generation: u64) {
     }
 
     let settings = app.settings().get();
+    let channel = channel(&settings);
     let sources = sources(settings.update_route, &settings.update_proxy);
     // What each source said: for the dialog, and (`causes`) for the log.
     let mut failures = Vec::new();
     let mut causes = Vec::new();
     let mut found = None;
+    // A proxy without the manifest, which may be the proxy's own fault.
+    let mut missing = None;
     for (index, source) in sources.iter().enumerate() {
-        match find(settings.update_channel, source).await {
+        match find(channel, source).await {
             Ok(update) => {
                 found = Some((index, update));
                 break;
             }
+            // GitHub's latest release is never a prerelease: until there is
+            // another one, there is no manifest and nothing to update to.
+            Err(e) if e.missing && UNRELEASED && *source == ReleaseSource::GitHub => {
+                found = Some((index, None));
+                break;
+            }
             Err(e) => {
+                if e.missing && UNRELEASED {
+                    missing.get_or_insert((index, None));
+                }
                 failures.push(tr!(
                     "updater.sourceFailed",
                     source = source.label(),
@@ -719,6 +763,7 @@ async fn check_once(app: &Host, generation: u64) {
             }
         }
     }
+    let found = found.or(missing);
 
     let now = now_ms();
     let Some((index, update)) = found else {
@@ -833,7 +878,7 @@ async fn check_once(app: &Host, generation: u64) {
                 let host = source.label();
                 let pending = Pending {
                     version: update.version.clone(),
-                    channel: settings.update_channel,
+                    channel,
                     file: String::new(),
                     signature: update.signature.clone(),
                     pq_signature: update.pq_signature.clone(),
@@ -974,7 +1019,13 @@ fn file_name_for(version: &str, arch: &str) -> Option<String> {
         && version
             .chars()
             .all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | '+')))
-    .then(|| format!("Argus_{version}_{arch}-setup.exe"))
+    .then(|| {
+        if cfg!(target_os = "macos") {
+            format!("Argus_{version}_macos-{arch}.zip")
+        } else {
+            format!("Argus_{version}_{arch}-setup.exe")
+        }
+    })
 }
 
 /// Saves a verified installer for later. An older one stays until the new one
@@ -1087,7 +1138,7 @@ fn restore(app: &Host) {
         }
         return;
     };
-    let channel = app.settings().get().update_channel;
+    let channel = channel(&app.settings().get());
     let kept = serde_json::from_str::<Pending>(&text)
         .ok()
         .filter(|p| restorable(p, channel));
@@ -1327,14 +1378,69 @@ fn launch(app: &Host, ready: &Ready) -> Failure {
     crate::exit_now(app)
 }
 
-/// macOS has no installer that replaces a running application: the build
-/// this project makes is not signed or notarized and updates are not offered.
-#[cfg(not(windows))]
-fn launch(_app: &Host, _ready: &Ready) -> Failure {
-    Failure::Other {
-        shown: tr!("updater.unsupported"),
-        logged: "no update installer exists for macOS".into(),
+/// Checks the kept archive once more and puts the application in it in the
+/// place of this one (`update_install`). Exits the process once the system
+/// has opened it; until then this one can be put back.
+#[cfg(target_os = "macos")]
+fn launch(app: &Host, ready: &Ready) -> Failure {
+    use crate::update_install::{Refused, replace, running};
+
+    let bytes = match fs::read(&ready.path) {
+        Ok(bytes) => bytes,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Failure::Changed,
+        Err(e) => {
+            argus_core::diagnostics::file_failure("update archive read", &ready.path, &e);
+            return Failure::io(&e);
+        }
+    };
+    let signatures = Signatures {
+        minisign: &ready.signature,
+        pq: ready.pq_signature.as_deref(),
+    };
+    let keys = TrustedKeys::embedded();
+    if verify_update(&bytes, signatures, &keys, INSTALLER, &ready.version).is_err() {
+        return Failure::Changed;
     }
+    let Some(here) = running() else {
+        return Failure::Other {
+            shown: tr!("onboarding.update.unavailable"),
+            logged: "not running from an application".into(),
+        };
+    };
+    // What is checked is what is unpacked: these bytes, not the file again.
+    let replaced = match replace(&here, &bytes, &ready.version) {
+        Ok(replaced) => replaced,
+        Err(Refused::Io(e)) => return Failure::io(&e),
+        Err(Refused::Place) => {
+            return Failure::Other {
+                shown: tr!("updater.place"),
+                logged: "no right to replace the application where it is".into(),
+            };
+        }
+        Err(Refused::System(needed)) => {
+            return Failure::Other {
+                shown: tr!("updater.needsSystem", version = needed),
+                logged: "the update needs a later macOS".into(),
+            };
+        }
+        Err(Refused::Contents(reason)) => {
+            return Failure::Other {
+                shown: tr!("updater.contents"),
+                logged: reason.into(),
+            };
+        }
+    };
+    if let Err(e) = crate::restart::open_replaced(app, &[UPDATED_ARG]) {
+        if let Err(e) = replaced.undo() {
+            argus_core::diagnostics::warn(
+                "put back the application before the update",
+                argus_core::diagnostics::io(&e),
+            );
+        }
+        return Failure::io(&e);
+    }
+    drop(replaced);
+    crate::exit_now(app)
 }
 
 /// The kept installer, from its signature check until it has started. The
@@ -1497,7 +1603,7 @@ pub fn open_release_page(version: &str) -> Result<(), String> {
     {
         return Err(tr!("updater.invalidVersion"));
     }
-    crate::shell::open_url(&format!("{REPO}/releases/tag/v{version}"))
+    crate::shell::open_url(&format!("{SOURCE_REPO}/releases/tag/v{version}"))
 }
 
 // The installer and the path checks it runs exist on Windows only.
@@ -2360,5 +2466,67 @@ mod tests {
         // FILE_WRITE_ATTRIBUTES
         set_reparse_point(&path, 0x0100, &data);
         assert!(Held::new(file, &path).is_err());
+    }
+}
+
+#[cfg(target_os = "macos")]
+#[cfg(test)]
+mod mac_tests {
+    use super::*;
+
+    /// Nothing is asked of the repository for Windows or its mirror.
+    #[test]
+    fn updates_come_from_the_ports_own_releases() {
+        let manifest = ReleaseSource::GitHub
+            .manifest(UpdateChannel::Stable)
+            .unwrap();
+        let latest = format!("{SOURCE_REPO}/releases/latest/download/latest.json");
+        assert_eq!(manifest.as_str(), latest);
+        for route in [UpdateRoute::Auto, UpdateRoute::Direct, UpdateRoute::Proxy] {
+            let sources = sources(route, PROXY_PRESETS[0]);
+            assert!(!sources.contains(&ReleaseSource::Official), "{route:?}");
+        }
+        let file = file_name("1.2.3").unwrap();
+        assert_eq!(file, "Argus_1.2.3_macos-arm64.zip");
+        assert_eq!(Artifact::of_file_name(&file), Some(INSTALLER));
+        let address = Url::parse(&format!("{SOURCE_REPO}/releases/download/v1.2.3/{file}"));
+        let address = address.unwrap();
+        assert_eq!(
+            ReleaseSource::GitHub.artifact(&address, "1.2.3").unwrap(),
+            address
+        );
+    }
+
+    /// The keys for Windows are not taken, nor the other way round.
+    #[test]
+    fn the_port_trusts_its_own_key() {
+        let config = argus_app::config::manifest();
+        let own = TrustedKeys::embedded();
+        assert_eq!(config["macosUpdater"]["pubkey"], own.minisign.as_str());
+        assert_ne!(config["updater"]["pubkey"], own.minisign.as_str());
+    }
+
+    /// A prerelease waits for the next release: neither the channel chosen on
+    /// another system nor a kept archive brings it another prerelease.
+    #[test]
+    fn only_releases_are_offered() {
+        let settings = crate::settings::Settings {
+            update_channel: UpdateChannel::Beta,
+            ..Default::default()
+        };
+        assert_eq!(channel(&settings), UpdateChannel::Stable);
+        let kept = |version: &str| Pending {
+            version: version.into(),
+            channel: UpdateChannel::Stable,
+            file: file_name(version).unwrap(),
+            signature: String::new(),
+            pq_signature: None,
+            date: None,
+            signed_notes: None,
+            source: None,
+        };
+        assert!(restorable(&kept("999.0.0"), UpdateChannel::Stable));
+        assert!(!restorable(&kept("999.0.0-mac.1"), UpdateChannel::Stable));
+        assert!(newer("0.8.8", "0.8.8-mac.1"));
     }
 }

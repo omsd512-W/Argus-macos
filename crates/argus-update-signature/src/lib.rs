@@ -66,12 +66,33 @@ impl Arch {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Artifact {
     Installer(Arch),
+    /// The macOS application for Apple silicon, as a ZIP archive.
+    MacArchive,
     ReleaseNotes,
 }
 
 impl Artifact {
+    /// What this program updates itself with.
+    pub const fn of_this_build() -> Self {
+        if cfg!(target_os = "macos") {
+            Self::MacArchive
+        } else {
+            Self::Installer(Arch::current())
+        }
+    }
+
+    /// What an update manifest's platform entry offers (`windows-x86_64`,
+    /// `macos-aarch64`, …).
+    pub fn of_platform(key: &str) -> Option<Self> {
+        match key {
+            "macos-aarch64" | "macos-aarch64-zip" => Some(Self::MacArchive),
+            _ => Arch::of_platform(key).map(Self::Installer),
+        }
+    }
+
     pub const fn label(self) -> &'static str {
         match self {
+            Self::MacArchive => "macos-aarch64-application",
             Self::Installer(Arch::X64) => "windows-x86_64-installer",
             Self::Installer(Arch::Arm64) => "windows-aarch64-installer",
             Self::ReleaseNotes => "release-notes",
@@ -86,6 +107,8 @@ impl Artifact {
             Some(Self::Installer(Arch::X64))
         } else if name.ends_with("_arm64-setup.exe") {
             Some(Self::Installer(Arch::Arm64))
+        } else if name.ends_with("_macos-arm64.zip") {
+            Some(Self::MacArchive)
         } else if name == "release-notes.json" {
             Some(Self::ReleaseNotes)
         } else {

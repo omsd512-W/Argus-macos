@@ -63,6 +63,9 @@ mod system_fonts;
 mod tasks;
 mod tray_anchor;
 mod update_check;
+#[cfg(target_os = "macos")]
+#[path = "update_install_macos.rs"]
+mod update_install;
 mod update_signature;
 mod update_state;
 mod update_transport;

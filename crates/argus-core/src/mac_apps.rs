@@ -64,6 +64,7 @@ unsafe extern "C" {
     static kSecCodeInfoCertificates: CFTypeRef;
 
     fn SecStaticCodeCreateWithPath(url: CFTypeRef, flags: u32, code: *mut CFTypeRef) -> c_int;
+    fn SecStaticCodeCheckValidity(code: CFTypeRef, flags: u32, requirement: CFTypeRef) -> c_int;
     fn SecCodeCopySigningInformation(
         code: CFTypeRef,
         flags: u32,
@@ -202,6 +203,46 @@ pub(crate) fn publisher(file: &Path) -> Option<String> {
         return Some("Apple".to_owned());
     }
     organization(&certificate)
+}
+
+/// What an application says of itself in its `Info.plist`.
+#[derive(Debug, PartialEq, Eq)]
+pub struct Information {
+    pub identifier: String,
+    pub version: String,
+    /// The oldest macOS it opens on.
+    pub minimum_system: Option<String>,
+}
+
+/// `app` is the application's folder.
+pub fn information(app: &Path) -> Option<Information> {
+    let file = plist::Value::from_file(app.join("Contents/Info.plist")).ok()?;
+    let entries = file.as_dictionary()?;
+    let text = |key: &str| Some(entries.get(key)?.as_string()?.to_owned());
+    Some(Information {
+        identifier: text("CFBundleIdentifier")?,
+        version: text("CFBundleShortVersionString")?,
+        minimum_system: text("LSMinimumSystemVersion"),
+    })
+}
+
+/// Whether an application is signed and whole: everything its signature
+/// covers is as it was signed. Who signed it is not asked.
+pub fn intact(app: &Path) -> bool {
+    const ALL_ARCHITECTURES: u32 = 1;
+    const NESTED_CODE: u32 = 1 << 3;
+    const STRICT: u32 = 1 << 4;
+    let Some(url) = Owned::url(app) else {
+        return false;
+    };
+    let mut code = std::ptr::null();
+    if unsafe { SecStaticCodeCreateWithPath(url.0, 0, &mut code) } != 0 {
+        return false;
+    }
+    Owned::new(code).is_some_and(|code| {
+        let flags = ALL_ARCHITECTURES | NESTED_CODE | STRICT;
+        unsafe { SecStaticCodeCheckValidity(code.0, flags, std::ptr::null()) == 0 }
+    })
 }
 
 /// The name on the certificate a program is signed with.

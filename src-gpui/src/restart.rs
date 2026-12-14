@@ -122,16 +122,21 @@ pub fn wait_for_pid_exit(pid: u32, timeout: Duration) {
     }
 }
 
+/// The application the program `exe` is in: `Argus.app` for
+/// `Argus.app/Contents/MacOS/argus`.
+#[cfg(target_os = "macos")]
+pub fn application(exe: &std::path::Path) -> Option<&std::path::Path> {
+    exe.ancestors()
+        .nth(3)
+        .filter(|app| app.extension().is_some_and(|extension| extension == "app"))
+}
+
 /// What starts `exe` again with `args`.
 fn command(exe: &std::path::Path, args: &[String], hidden: bool) -> std::process::Command {
     // On macOS a program another one starts stays behind the windows of the
     // others. Opened by the system, the application comes to the front.
     #[cfg(target_os = "macos")]
-    if let Some(app) = exe
-        .ancestors()
-        .nth(3)
-        .filter(|app| app.extension().is_some_and(|extension| extension == "app"))
-    {
+    if let Some(app) = application(exe) {
         let mut open = std::process::Command::new("/usr/bin/open");
         open.arg(if hidden { "-gn" } else { "-n" })
             .arg(app)
@@ -145,6 +150,45 @@ fn command(exe: &std::path::Path, args: &[String], hidden: bool) -> std::process
     command
 }
 
+/// What starts `exe` as the instance after this one, with `extra` besides
+/// the arguments every restart has.
+fn next(app: &Host, exe: &std::path::Path, extra: &[&str]) -> std::process::Command {
+    let (test, identifier) = match LAUNCH_IDENTITY.get() {
+        Some(id) => (id.test, id.identifier.as_str()),
+        None => (false, app.config().identifier.as_str()),
+    };
+    let hidden = app
+        .get_window("main")
+        .is_some_and(|w| !w.is_visible().unwrap_or(false));
+    let mut args = restart_args(
+        test,
+        identifier,
+        &crate::default_identifier(),
+        hidden,
+        std::process::id(),
+    );
+    args.extend(extra.iter().map(|arg| (*arg).to_owned()));
+    let mut command = command(exe, &args, hidden);
+    command
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null());
+    command
+}
+
+/// Has the system open what has taken the place of the running application,
+/// with `extra` among its arguments, and waits until it says it has. The new
+/// instance waits for this one to exit.
+#[cfg(target_os = "macos")]
+pub fn open_replaced(app: &Host, extra: &[&str]) -> std::io::Result<()> {
+    let status = next(app, &std::env::current_exe()?, extra).status()?;
+    if status.success() {
+        Ok(())
+    } else {
+        Err(std::io::Error::other(format!("open: {status}")))
+    }
+}
+
 /// Spawns the replacement Argus process with the current privilege level and
 /// requests a clean shutdown (`app.exit(0)`) once the child starts.
 pub fn relaunch(app: &Host) -> std::io::Result<()> {
@@ -154,24 +198,7 @@ pub fn relaunch(app: &Host) -> std::io::Result<()> {
             argus_core::diagnostics::io(error),
         );
     })?;
-    let (test, identifier) = match LAUNCH_IDENTITY.get() {
-        Some(id) => (id.test, id.identifier.as_str()),
-        None => (false, app.config().identifier.as_str()),
-    };
-    let hidden = app
-        .get_window("main")
-        .is_some_and(|w| !w.is_visible().unwrap_or(false));
-    let args = restart_args(
-        test,
-        identifier,
-        &crate::default_identifier(),
-        hidden,
-        std::process::id(),
-    );
-    command(&exe, &args, hidden)
-        .stdin(std::process::Stdio::null())
-        .stdout(std::process::Stdio::null())
-        .stderr(std::process::Stdio::null())
+    next(app, &exe, &[])
         .spawn()
         .map(|_| ())
         .inspect_err(|error| {

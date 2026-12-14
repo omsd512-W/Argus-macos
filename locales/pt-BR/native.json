@@ -95,12 +95,15 @@
     "downloadFailed": "Não foi possível baixar a atualização: {error}",
     "nothingReady": "Não há nenhuma atualização pronta para instalar.",
     "installerFailed": "Não foi possível iniciar o instalador: {error}",
+    "installerFailed@mac": "Não foi possível instalar a atualização: {error}",
     "invalidVersion": "Número de versão inválido",
     "noDataFolder": "Não foi possível encontrar a pasta para atualizações baixadas",
     "saveFailed": "Não foi possível salvar a atualização baixada: {error}",
     "keptChanged": "O pacote de atualização baixado foi modificado ou removido; ele será baixado novamente.",
     "cancelled": "A autorização de administrador foi cancelada; a atualização não foi instalada.",
-    "unsupported": "A instalação de atualizações ainda não é compatível com o macOS."
+    "place": "O Argus não tem permissão para substituir o app no local atual. Baixe a nova versão do GitHub, mova-a para a pasta Aplicativos e abra-a a partir dela",
+    "needsSystem": "A nova versão requer o macOS {version} ou posterior",
+    "contents": "O conteúdo da atualização está incorreto"
   },
   "core": {
     "connections": {

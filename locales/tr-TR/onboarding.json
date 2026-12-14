@@ -71,6 +71,7 @@
     "routeDirect": "Yalnızca GitHub",
     "routeProxy": "Yalnızca GitHub proxy'si",
     "proxyNotice": "GitHub proxy'leri üçüncü taraflarca işletilir ve bu bilgisayarın IP adresini ve indirdiği dosyaları görebilir. Yükleyiciler imza ve sürüm denetimlerinden geçmek zorundadır.",
+    "proxyNotice@mac": "GitHub proxy'leri üçüncü taraflarca işletilir ve bu Mac'in IP adresini ve indirdiği dosyaları görebilir. Güncellemeler imza ve sürüm denetimlerinden geçmek zorundadır.",
     "unavailable": "Bu sürüm kendini güncelleyemez."
   },
   "privilege": {

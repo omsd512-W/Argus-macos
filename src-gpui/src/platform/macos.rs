@@ -314,7 +314,7 @@ pub(crate) const INSTALLER_ARCH: &str = if cfg!(target_arch = "aarch64") {
 
 pub(crate) fn update_targets() -> [String; 2] {
     let platform = format!("{}-{}", std::env::consts::OS, std::env::consts::ARCH);
-    [platform.clone(), format!("{platform}-dmg")]
+    [platform.clone(), format!("{platform}-zip")]
 }
 
 /// Describes why the current process cannot display windows. macOS sessions

@@ -104,6 +104,10 @@ fn artifacts_follow_the_release_file_names_and_manifest_keys() {
         Some(Artifact::Installer(Arch::Arm64))
     );
     assert_eq!(
+        Artifact::of_file_name("Argus_0.8.0_macos-arm64.zip"),
+        Some(Artifact::MacArchive)
+    );
+    assert_eq!(
         Artifact::of_file_name("release-notes.json"),
         Some(Artifact::ReleaseNotes)
     );
@@ -117,7 +121,13 @@ fn artifacts_follow_the_release_file_names_and_manifest_keys() {
         ("windows-i686", None),
     ] {
         assert_eq!(Arch::of_platform(key), arch, "{key}");
+        assert_eq!(Artifact::of_platform(key), arch.map(Artifact::Installer));
     }
+    assert_eq!(
+        Artifact::of_platform("macos-aarch64"),
+        Some(Artifact::MacArchive)
+    );
+    assert_eq!(Artifact::of_platform("macos-x86_64"), None);
 }
 
 #[test]

@@ -71,6 +71,7 @@
     "routeDirect": "GitHub만 사용",
     "routeProxy": "GitHub 프록시만 사용",
     "proxyNotice": "GitHub 프록시는 제3자가 운영하며, 이 PC의 IP 주소와 다운로드한 파일을 확인할 수 있습니다. 설치 프로그램은 서명과 버전 검사를 통과해야 합니다.",
+    "proxyNotice@mac": "GitHub 프록시는 제3자가 운영하며, 이 Mac의 IP 주소와 다운로드한 파일을 확인할 수 있습니다. 업데이트는 서명과 버전 검사를 통과해야 합니다.",
     "unavailable": "이 버전은 앱 내 업데이트를 지원하지 않습니다."
   },
   "privilege": {

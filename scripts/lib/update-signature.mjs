@@ -16,6 +16,7 @@ const BASE64 = /^[A-Za-z0-9+/]+={0,2}$/;
 export function artifactOf(name) {
   if (name.endsWith("_x64-setup.exe")) return "windows-x86_64-installer";
   if (name.endsWith("_arm64-setup.exe")) return "windows-aarch64-installer";
+  if (name.endsWith("_macos-arm64.zip")) return "macos-aarch64-application";
   if (name === "release-notes.json") return "release-notes";
   return null;
 }

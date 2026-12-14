@@ -556,24 +556,28 @@
       "downloadingPercent": "Téléchargement de {version} · {percent} %",
       "ready": "Argus {version} est prêt",
       "installing": "Démarrage du programme d’installation de {version}…",
+      "installing@mac": "Installation de {version}…",
       "error": "Échec de la mise à jour"
     },
     "current": "Version actuelle {version} · {build}",
     "detail": {
       "ready": "L’installation nécessite l’autorisation de l’administrateur. Argus se ferme pendant l’installation et redémarre une fois l’opération terminée.",
+      "ready@mac": "Argus se ferme pour installer la mise à jour, puis se rouvre une fois l’opération terminée.",
       "portable": "La version portable ne se met pas à jour automatiquement. Téléchargez la nouvelle version depuis la page de publication.",
       "downloaded": "Téléchargé {received} depuis {source}.",
       "downloadedOf": "Téléchargé {received} de {total} à partir de {source}.",
       "checked": "Dernière vérification : {time}.",
       "checkedFrom": "Dernière vérification : {time}, de {source}.",
-      "source": "Les mises à jour proviennent de GitHub Releases ou du miroir officiel d’Argus. La signature du programme d’installation est vérifiée avant l’installation."
+      "source": "Les mises à jour proviennent de GitHub Releases ou du miroir officiel d’Argus. La signature du programme d’installation est vérifiée avant l’installation.",
+      "source@mac": "Les mises à jour proviennent de GitHub Releases. Leur signature est vérifiée avant l’installation."
     },
     "restart": "Redémarrer et mettre à jour",
     "download": "Télécharger",
     "check": "Rechercher des mises à jour",
     "auto": {
       "title": "Rechercher automatiquement les mises à jour",
-      "desc": "Vérifie une fois par jour. Les nouvelles versions sont téléchargées en arrière-plan et ne sont installées qu’après confirmation."
+      "desc": "Vérifie une fois par jour. Les nouvelles versions sont téléchargées en arrière-plan et ne sont installées qu’après confirmation.",
+      "desc@mac": "Recherche les versions stables une fois par jour. Elles sont téléchargées en arrière-plan et ne sont installées qu’après confirmation. Les préversions doivent être téléchargées manuellement."
     },
     "whatsNew": {
       "title": "Afficher les nouveautés après la mise à jour",
@@ -589,13 +593,16 @@
     "route": {
       "label": "Source de téléchargement",
       "desc": "Les proxys GitHub sont exploités par des tiers, qui peuvent voir l’adresse IP de ce PC et les fichiers téléchargés. Les programmes d’installation doivent passer la vérification de signature et de version.",
+      "desc@mac": "Les proxys GitHub sont exploités par des tiers, qui peuvent voir l’adresse IP de ce Mac et les fichiers téléchargés. Les mises à jour doivent passer la vérification de signature et de version.",
       "auto": "Automatique (GitHub, miroir officiel, puis proxys)",
+      "auto@mac": "Automatique (GitHub, puis proxys)",
       "direct": "GitHub uniquement",
       "proxy": "Via le proxy GitHub uniquement"
     },
     "proxy": {
       "label": "Proxy GitHub",
       "fallback": "Si GitHub et le miroir officiel ne sont pas disponibles, Argus essaie ce proxy, puis les autres proxys intégrés.",
+      "fallback@mac": "Si GitHub n’est pas disponible, Argus essaie ce proxy, puis les autres proxys intégrés.",
       "only": "Toutes les demandes de mise à jour passent par ce proxy.",
       "custom": "Personnalisé…"
     },

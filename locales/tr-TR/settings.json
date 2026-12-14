@@ -547,24 +547,28 @@
       "downloadingPercent": "{version} indiriliyor · {percent}%",
       "ready": "Argus {version} hazır",
       "installing": "{version} yükleyicisi başlatılıyor…",
+      "installing@mac": "{version} yükleniyor…",
       "error": "Güncelleme başarısız"
     },
     "current": "Geçerli sürüm {version} · {build}",
     "detail": {
       "ready": "Yükleme için yönetici izni gerekir. Argus yükleme sırasında kapanır ve bittiğinde yeniden başlar.",
+      "ready@mac": "Argus güncellemeyi yüklemek için kapanır ve bittiğinde yeniden açılır.",
       "portable": "Taşınabilir sürüm otomatik olarak güncellenmez. Yeni sürümü sürüm sayfasından indirin.",
       "downloaded": "{source} kaynağından {received} indirildi.",
       "downloadedOf": "{source} kaynağından {total} içinden {received} indirildi.",
       "checked": "Son denetim: {time}.",
       "checkedFrom": "Son denetim: {time}, {source} kaynağından.",
-      "source": "Güncellemeler GitHub Releases'ten veya resmi Argus yansısından gelir. Argus, yüklemeden önce yükleyici imzasını doğrular."
+      "source": "Güncellemeler GitHub Releases'ten veya resmi Argus yansısından gelir. Argus, yüklemeden önce yükleyici imzasını doğrular.",
+      "source@mac": "Güncellemeler GitHub Releases'ten gelir. Argus, yüklemeden önce imzalarını doğrular."
     },
     "restart": "Yeniden başlat ve güncelle",
     "download": "İndir",
     "check": "Güncellemeleri denetle",
     "auto": {
       "title": "Güncellemeleri otomatik denetle",
-      "desc": "Günde bir kez denetler. Yeni sürümler arka planda indirilir ve yalnızca onaydan sonra yüklenir."
+      "desc": "Günde bir kez denetler. Yeni sürümler arka planda indirilir ve yalnızca onaydan sonra yüklenir.",
+      "desc@mac": "Kararlı sürümleri günde bir kez denetler. Sürümler arka planda indirilir ve yalnızca onaydan sonra yüklenir. Ön sürümlerin elle indirilmesi gerekir."
     },
     "whatsNew": {
       "title": "Güncellemeden sonra yenilikleri göster",
@@ -580,13 +584,16 @@
     "route": {
       "label": "İndirme kaynağı",
       "desc": "GitHub proxy'leri üçüncü taraflarca işletilir ve bu bilgisayarın IP adresini ve indirdiği dosyaları görebilir. Yükleyiciler imza ve sürüm denetimlerinden geçmek zorundadır.",
+      "desc@mac": "GitHub proxy'leri üçüncü taraflarca işletilir ve bu Mac'in IP adresini ve indirdiği dosyaları görebilir. Güncellemeler imza ve sürüm denetimlerinden geçmek zorundadır.",
       "auto": "Otomatik (GitHub, resmi yansı, ardından proxy'ler)",
+      "auto@mac": "Otomatik (GitHub, ardından proxy'ler)",
       "direct": "Yalnızca GitHub",
       "proxy": "Yalnızca GitHub proxy'si"
     },
     "proxy": {
       "label": "GitHub proxy'si",
       "fallback": "GitHub ve resmi yansı kullanılamıyorsa Argus önce bu proxy'yi, ardından diğer yerleşik proxy'leri dener.",
+      "fallback@mac": "GitHub kullanılamıyorsa Argus önce bu proxy'yi, ardından diğer yerleşik proxy'leri dener.",
       "only": "Tüm güncelleme istekleri bu proxy üzerinden geçer.",
       "custom": "Özel…"
     },

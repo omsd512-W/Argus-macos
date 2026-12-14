@@ -1,7 +1,7 @@
 //! Signed update transport: the manifest, the download and the check of its
 //! signatures. Application lifecycle and installation stay in updater.rs.
 use crate::update_signature::{Signatures, TrustedKeys, verify_update};
-use argus_update_signature::{Arch, Artifact};
+use argus_update_signature::Artifact;
 use futures_util::{Stream, StreamExt};
 use serde_json::Value;
 use std::{fmt, time::Duration};
@@ -205,7 +205,7 @@ impl Update {
             minisign: &self.signature,
             pq: self.pq_signature.as_deref(),
         };
-        let artifact = Artifact::Installer(Arch::current());
+        let artifact = Artifact::of_this_build();
         verify_update(&bytes, signatures, &self.keys, artifact, &self.version)
             .map_err(|_| Error::Minisign)?;
         finished();

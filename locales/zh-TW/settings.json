@@ -498,24 +498,28 @@
       "downloadingPercent": "正在下載 {version} · {percent}%",
       "ready": "Argus {version} 已準備就緒",
       "installing": "正在啟動 {version} 的安裝程式…",
+      "installing@mac": "正在安裝 {version}…",
       "error": "更新失敗"
     },
     "current": "目前版本 {version} · {build}",
     "detail": {
       "ready": "安裝需要系統管理員授權；安裝期間 Argus 將結束，完成後自動重新啟動。",
+      "ready@mac": "安裝時 Argus 將結束，完成後自動重新開啟。",
       "portable": "免安裝版不支援自動更新，請從發行頁下載新版本。",
       "downloaded": "已下載 {received}，來自 {source}。",
       "downloadedOf": "已下載 {received} / {total}，來自 {source}。",
       "checked": "上次檢查：{time}。",
       "checkedFrom": "上次檢查：{time}，來自 {source}。",
-      "source": "更新來自 GitHub Releases 或 Argus 官方鏡像，安裝前驗證安裝套件簽章。"
+      "source": "更新來自 GitHub Releases 或 Argus 官方鏡像，安裝前驗證安裝套件簽章。",
+      "source@mac": "更新來自 GitHub Releases，安裝前驗證簽章。"
     },
     "restart": "重新啟動並更新",
     "download": "前往下載",
     "check": "檢查更新",
     "auto": {
       "title": "自動檢查更新",
-      "desc": "每天檢查一次，新版本在背景下載，安裝前需手動確認。"
+      "desc": "每天檢查一次，新版本在背景下載，安裝前需手動確認。",
+      "desc@mac": "每天檢查一次正式版，在背景下載，安裝前需手動確認。預發布版須自行下載。"
     },
     "whatsNew": {
       "title": "更新後顯示更新內容",
@@ -531,13 +535,16 @@
     "route": {
       "label": "下載線路",
       "desc": "加速 Proxy 由第三方提供，可得知本機的 IP 位址及所下載的檔案；安裝套件須通過簽章與版本號驗證。",
+      "desc@mac": "加速 Proxy 由第三方提供，可得知本機的 IP 位址及所下載的檔案；更新須通過簽章與版本號驗證。",
       "auto": "自動（GitHub、官方鏡像、加速 Proxy）",
+      "auto@mac": "自動（GitHub、加速 Proxy）",
       "direct": "僅連線 GitHub",
       "proxy": "僅使用加速 Proxy"
     },
     "proxy": {
       "label": "加速 Proxy",
       "fallback": "GitHub 和官方鏡像均連線失敗時，依序嘗試此 Proxy 和其他內建 Proxy。",
+      "fallback@mac": "GitHub 連線失敗時，依序嘗試此 Proxy 和其他內建 Proxy。",
       "only": "所有更新請求均經由此 Proxy。",
       "custom": "自訂…"
     },

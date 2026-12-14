@@ -87,7 +87,7 @@ pub fn open_help(help: crate::help::Help) -> Result<(), String> {
 
 /// Opens the newest release on GitHub, with the installer among its files.
 pub fn open_latest_release() -> Result<(), String> {
-    app_commands::open_latest_release(&HostShellPort(None), updater::REPO)
+    app_commands::open_latest_release(&HostShellPort(None), updater::SOURCE_REPO)
 }
 
 /// Opens the group invitation in the default browser, which hands it to QQ.

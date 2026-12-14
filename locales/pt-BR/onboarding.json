@@ -71,6 +71,7 @@
     "routeDirect": "Somente GitHub",
     "routeProxy": "Somente proxy do GitHub",
     "proxyNotice": "Os proxies do GitHub são mantidos por terceiros, que podem ver o endereço IP deste computador e os arquivos baixados. Os instaladores precisam passar pelas verificações de assinatura e versão.",
+    "proxyNotice@mac": "Os proxies do GitHub são mantidos por terceiros e podem ver o endereço IP deste Mac e os arquivos baixados. As atualizações precisam passar pela verificação de assinatura e versão.",
     "unavailable": "Esta versão não suporta atualizações no aplicativo."
   },
   "privilege": {

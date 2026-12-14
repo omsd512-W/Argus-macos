@@ -12,7 +12,7 @@
 
 use crate::update_signature::{Signatures, TrustedKeys, verify_update};
 use crate::update_transport::PlatformEntry;
-use argus_update_signature::{Arch, Artifact};
+use argus_update_signature::Artifact;
 use serde_json::{Value, json};
 use std::path::Path;
 
@@ -80,7 +80,8 @@ fn check_manifest(
     }
     let mut checked = Vec::new();
     for (key, platform) in platforms {
-        let arch = Arch::of_platform(key).ok_or_else(|| format!("unknown platform {key}"))?;
+        let artifact =
+            Artifact::of_platform(key).ok_or_else(|| format!("unknown platform {key}"))?;
         let entry = PlatformEntry::read(platform)
             .map_err(|_| format!("{key}: no signature or no https address"))?;
         let name = entry
@@ -92,7 +93,6 @@ fn check_manifest(
                     .all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | '+' | '_'))
             })
             .ok_or_else(|| format!("{key}: no plain file name in its address"))?;
-        let artifact = Artifact::Installer(arch);
         if Artifact::of_file_name(name) != Some(artifact) {
             return Err(format!("{key}: {name} is not its installer"));
         }

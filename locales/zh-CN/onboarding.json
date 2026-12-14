@@ -71,6 +71,7 @@
     "routeDirect": "仅连接 GitHub",
     "routeProxy": "仅使用加速代理",
     "proxyNotice": "加速代理由第三方提供，可获知本机的 IP 地址及所下载的文件；安装包须通过签名与版本号校验。",
+    "proxyNotice@mac": "加速代理由第三方提供，可获知本机的 IP 地址及所下载的文件；更新须通过签名与版本号校验。",
     "unavailable": "此版本不支持应用内更新。"
   },
   "privilege": {

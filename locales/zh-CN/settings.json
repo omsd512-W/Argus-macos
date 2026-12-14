@@ -520,24 +520,28 @@
       "downloadingPercent": "正在下载 {version} · {percent}%",
       "ready": "Argus {version} 已准备就绪",
       "installing": "正在启动 {version} 的安装程序…",
+      "installing@mac": "正在安装 {version}…",
       "error": "更新失败"
     },
     "current": "当前版本 {version} · {build}",
     "detail": {
       "ready": "安装需要管理员授权；安装期间 Argus 将退出，完成后自动重新启动。",
+      "ready@mac": "安装时 Argus 将退出，完成后自动重新打开。",
       "portable": "免安装版不支持自动更新，请从发布页下载新版本。",
       "downloaded": "已下载 {received}，来自 {source}。",
       "downloadedOf": "已下载 {received} / {total}，来自 {source}。",
       "checked": "上次检查：{time}。",
       "checkedFrom": "上次检查：{time}，来自 {source}。",
-      "source": "更新来自 GitHub Releases 或 Argus 官方镜像，安装前校验安装包签名。"
+      "source": "更新来自 GitHub Releases 或 Argus 官方镜像，安装前校验安装包签名。",
+      "source@mac": "更新来自 GitHub Releases，安装前校验签名。"
     },
     "restart": "重启并更新",
     "download": "前往下载",
     "check": "检查更新",
     "auto": {
       "title": "自动检查更新",
-      "desc": "每天检查一次，新版本在后台下载，安装前需手动确认。"
+      "desc": "每天检查一次，新版本在后台下载，安装前需手动确认。",
+      "desc@mac": "每天检查一次正式版，在后台下载，安装前需手动确认。预发布版须自行下载。"
     },
     "whatsNew": {
       "title": "更新后显示更新内容",
@@ -553,13 +557,16 @@
     "route": {
       "label": "下载线路",
       "desc": "加速代理由第三方提供，可获知本机的 IP 地址及所下载的文件；安装包须通过签名与版本号校验。",
+      "desc@mac": "加速代理由第三方提供，可获知本机的 IP 地址及所下载的文件；更新须通过签名与版本号校验。",
       "auto": "自动（GitHub、官方镜像、加速代理）",
+      "auto@mac": "自动（GitHub、加速代理）",
       "direct": "仅连接 GitHub",
       "proxy": "仅使用加速代理"
     },
     "proxy": {
       "label": "加速代理",
       "fallback": "GitHub 和官方镜像均连接失败时，依次尝试此代理和其他内置代理。",
+      "fallback@mac": "GitHub 连接失败时，依次尝试此代理和其他内置代理。",
       "only": "所有更新请求均经由此代理。",
       "custom": "自定义…"
     },

@@ -520,24 +520,28 @@
       "downloadingPercent": "{version} 다운로드 중 · {percent}%",
       "ready": "Argus {version} 설치 준비 완료",
       "installing": "{version} 설치 프로그램 시작 중…",
+      "installing@mac": "{version} 설치 중…",
       "error": "업데이트 실패"
     },
     "current": "현재 버전 {version} · {build}",
     "detail": {
       "ready": "설치하려면 관리자 권한이 필요합니다. 설치 중에는 Argus가 종료되며, 설치가 끝나면 다시 시작합니다.",
+      "ready@mac": "설치하는 동안 Argus가 종료되며, 설치가 끝나면 다시 열립니다.",
       "portable": "포터블 버전은 자동 업데이트를 지원하지 않습니다. 릴리스 페이지에서 새 버전을 다운로드하세요.",
       "downloaded": "다운로드 완료: {received} · 출처: {source}",
       "downloadedOf": "다운로드: {received} / {total} · 출처: {source}",
       "checked": "마지막 확인: {time}",
       "checkedFrom": "마지막 확인: {time} · 출처: {source}",
-      "source": "업데이트는 GitHub 릴리스 또는 Argus 공식 미러에서 제공됩니다. 설치하기 전에 설치 프로그램의 서명을 확인합니다."
+      "source": "업데이트는 GitHub 릴리스 또는 Argus 공식 미러에서 제공됩니다. 설치하기 전에 설치 프로그램의 서명을 확인합니다.",
+      "source@mac": "업데이트는 GitHub 릴리스에서 제공됩니다. 설치하기 전에 서명을 확인합니다."
     },
     "restart": "다시 시작하고 업데이트",
     "download": "다운로드",
     "check": "업데이트 확인",
     "auto": {
       "title": "업데이트 자동 확인",
-      "desc": "하루에 한 번 확인합니다. 새 버전은 백그라운드에서 다운로드되며 확인을 거쳐야 설치됩니다."
+      "desc": "하루에 한 번 확인합니다. 새 버전은 백그라운드에서 다운로드되며 확인을 거쳐야 설치됩니다.",
+      "desc@mac": "하루에 한 번 안정 버전을 확인합니다. 백그라운드에서 다운로드되며 확인을 거쳐야 설치됩니다. 시험판은 직접 다운로드해야 합니다."
     },
     "whatsNew": {
       "title": "업데이트 후 변경 사항 표시",
@@ -553,13 +557,16 @@
     "route": {
       "label": "다운로드 경로",
       "desc": "GitHub 프록시는 제3자가 운영하며, 이 PC의 IP 주소와 다운로드한 파일을 확인할 수 있습니다. 설치 프로그램은 서명과 버전 검사를 통과해야 합니다.",
+      "desc@mac": "GitHub 프록시는 제3자가 운영하며, 이 Mac의 IP 주소와 다운로드한 파일을 확인할 수 있습니다. 업데이트는 서명과 버전 검사를 통과해야 합니다.",
       "auto": "자동(GitHub → 공식 미러 → 프록시)",
+      "auto@mac": "자동(GitHub → 프록시)",
       "direct": "GitHub만 사용",
       "proxy": "GitHub 프록시만 사용"
     },
     "proxy": {
       "label": "GitHub 프록시",
       "fallback": "GitHub와 공식 미러에 모두 연결할 수 없으면 이 프록시를 먼저 시도하고, 그다음 다른 기본 제공 프록시를 시도합니다.",
+      "fallback@mac": "GitHub에 연결할 수 없으면 이 프록시를 먼저 시도하고, 그다음 다른 기본 제공 프록시를 시도합니다.",
       "only": "모든 업데이트 요청은 이 프록시를 거칩니다.",
       "custom": "사용자 지정…"
     },

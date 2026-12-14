@@ -1,5 +1,6 @@
 //! The signatures an update must carry, checked against the keys this build
-//! trusts (`updater` in resources/app.json).
+//! trusts (`updater` in resources/app.json, `macosUpdater` for the macOS port,
+//! whose releases are signed with a key of their own).
 //!
 //! Every installer and the release notes carry a minisign (Ed25519) signature
 //! whose trusted comment names the version. A build that lists post-quantum
@@ -27,7 +28,13 @@ pub(crate) struct TrustedKeys {
 impl TrustedKeys {
     /// The keys built into this program.
     pub(crate) fn embedded() -> Self {
-        Self::from_config(&argus_app::config::manifest()["updater"])
+        Self::from_config(
+            &argus_app::config::manifest()[if cfg!(target_os = "macos") {
+                "macosUpdater"
+            } else {
+                "updater"
+            }],
+        )
     }
 
     /// From the `updater` section of resources/app.json.

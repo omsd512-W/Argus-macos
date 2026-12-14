@@ -94,12 +94,15 @@
     "downloadFailed": "Güncelleme indirilemedi: {error}",
     "nothingReady": "Yüklenmeye hazır güncelleme yok.",
     "installerFailed": "Yükleyici başlatılamadı: {error}",
+    "installerFailed@mac": "Güncelleme yüklenemedi: {error}",
     "invalidVersion": "Geçersiz sürüm numarası",
     "noDataFolder": "İndirilen güncellemelerin klasörü bulunamadı",
     "saveFailed": "İndirilen güncelleme kaydedilemedi: {error}",
     "keptChanged": "İndirilen güncelleme değiştirildi veya kaldırıldı; yeniden indirilecek.",
     "cancelled": "Yönetici izni reddedildi; güncelleme yüklenmedi.",
-    "unsupported": "macOS'ta güncelleme yükleme henüz desteklenmiyor."
+    "place": "Argus'un geçerli konumdaki uygulamayı değiştirme izni yok. Yeni sürümü GitHub'dan indirin, Uygulamalar klasörüne taşıyın ve oradan açın",
+    "needsSystem": "Yeni sürüm için macOS {version} veya daha yenisi gerekir",
+    "contents": "Güncellemenin içeriği hatalı"
   },
   "core": {
     "connections": {

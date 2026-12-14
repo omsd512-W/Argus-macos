@@ -41,8 +41,9 @@ pub(super) fn setting(id: &str) -> bool {
     match id {
         "windowMotion" => FEATURES.window_motion,
         "hardwareAcceleration" | "graphicsAdapter" => FEATURES.graphics_choice,
-        "updateCheck" | "updateNotify" | "updateChannel" | "updateRoute" | "updateProxy"
-        | "customProxy" => FEATURES.updates,
+        "updateCheck" | "updateRoute" | "updateProxy" | "customProxy" => FEATURES.updates,
+        "updateChannel" => FEATURES.update_channels,
+        "updateNotify" => FEATURES.update_notifications,
         "trayVisible" | "trayIcon" | "trayCard" | "trayMenu" => FEATURES.tray_styles,
         _ => true,
     }
@@ -140,16 +141,25 @@ mod tests {
             .filter(|step| onboarding_step(step))
             .collect();
         if MAC {
-            assert_eq!(shown, ["welcome", "display", "background", "tips"]);
+            assert_eq!(
+                shown,
+                ["welcome", "display", "background", "update", "tips"]
+            );
         } else {
             assert_eq!(shown, steps);
         }
         for kind in ["dump", "debug", "closeConnection", "deleteService"] {
             assert_eq!(dialog(kind), !MAC, "{kind}");
         }
-        for id in ["graphicsAdapter", "updateCheck", "trayIcon", "windowMotion"] {
+        for id in [
+            "graphicsAdapter",
+            "updateChannel",
+            "trayIcon",
+            "windowMotion",
+        ] {
             assert_eq!(setting(id), !MAC, "{id}");
         }
+        assert!(setting("updateCheck") && setting("updateRoute"));
         // Both have what no field of the table is for.
         assert!(dialog("end") && dialog("task") && setting("theme"));
     }
@@ -207,7 +217,6 @@ mod tests {
             },
             AppCommand::DeleteService { name: "x".into() },
             start_type(StartType::Manual),
-            AppCommand::InstallUpdate,
             AppCommand::OpenNativeTaskManager,
         ] {
             assert!(matches!(
