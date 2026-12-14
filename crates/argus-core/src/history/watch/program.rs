@@ -2,7 +2,7 @@
 use super::{
     SAMPLE_MS, WatchError, WatchPoint, WatchRun, WatchState, WatchView,
     chunks::CompactPoint,
-    identity::Instance,
+    identity::{Instance, program_version},
     series::RecentRun,
     store::{self, Metadata, Store},
 };
@@ -31,7 +31,8 @@ pub(super) struct ProgramWatch {
     handles: HashMap<Key, Instance>,
     recent: Arc<HashMap<Key, RecentRun>>,
     recent_generation: u64,
-    seen: HashSet<Key>,
+    /// The instances checked already, with the program each ran then.
+    seen: HashMap<Key, Option<i32>>,
     unconfirmed: HashMap<Key, Instant>,
     selected: Option<Key>,
     before: Option<u64>,
@@ -61,7 +62,7 @@ impl ProgramWatch {
             handles: HashMap::from([((pid, created), instance)]),
             recent: Arc::new(HashMap::new()),
             recent_generation: 0,
-            seen: HashSet::from([(pid, created)]),
+            seen: HashMap::from([((pid, created), program_version(pid))]),
             unconfirmed: HashMap::new(),
             selected: Some((pid, created)),
             before: None,
@@ -128,7 +129,7 @@ impl ProgramWatch {
             handles: HashMap::new(),
             recent: Arc::new(HashMap::new()),
             recent_generation: 0,
-            seen: HashSet::new(),
+            seen: HashMap::new(),
             unconfirmed: HashMap::new(),
             selected: None,
             before: None,
@@ -279,7 +280,7 @@ impl ProgramWatch {
                 .map(|row| (row.pid, row.create_time.raw()))
                 .collect();
             self.seen
-                .retain(|key| present.contains(key) || self.handles.contains_key(key));
+                .retain(|key, _| present.contains(key) || self.handles.contains_key(key));
             self.unconfirmed.retain(|key, attempted| {
                 if !present.contains(key) {
                     return false;
@@ -301,7 +302,11 @@ impl ProgramWatch {
                 let BirthTime::Verified(birth) = row.create_time.birth() else {
                     continue;
                 };
-                if !row.name.eq_ignore_ascii_case(basename) || !self.seen.insert(key) {
+                if !row.name.eq_ignore_ascii_case(basename) {
+                    continue;
+                }
+                let version = program_version(row.pid);
+                if self.seen.insert(key, version) == Some(version) {
                     continue;
                 }
                 let Ok(instance) = Instance::open(row.pid, birth) else {
@@ -568,6 +573,69 @@ mod mac_tests {
             timestamp,
             processes: processes.into(),
             ..Default::default()
+        }
+    }
+
+    #[test]
+    fn a_process_that_becomes_another_program_is_recorded_as_that_one() {
+        use std::{
+            io::Write,
+            process::{Command, Stdio},
+        };
+        // Of one name, which is not what tells programs apart.
+        let program = OwnProgram::start("sh");
+        let mut shell = Command::new("/bin/sh")
+            .args([
+                "-c",
+                "echo; read x; ARGUS_TEST_PROGRAM_WAITS=1 exec \"$1\" \
+                 --exact mac_proc::own_program::waits_to_be_ended",
+                "sh",
+            ])
+            .arg(program.path())
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .spawn()
+            .unwrap();
+        // It has read what to do by the time it says something.
+        std::io::Read::read_exact(shell.stdout.as_mut().unwrap(), &mut [0]).unwrap();
+        let pid = shell.id();
+        let birth = crate::mac_proc::process_identity(pid).unwrap().birth_ms;
+        let (dir, shells) = (folder("becomes"), folder("became"));
+        let mut watched = watch(&dir, &program).unwrap();
+        let started = UnixBirthMs::try_from(birth).unwrap();
+        let mut as_shell = ProgramWatch::start(&shells, pid, started, "Shell".into()).unwrap();
+        let rows = || {
+            let becomes = ProcessRow {
+                pid,
+                create_time: birth.into(),
+                ..row(&program, Coverage::MacOwn)
+            };
+            vec![row(&program, Coverage::MacOwn), becomes]
+        };
+        let start = super::super::now_ms();
+        watched.record(&snapshot(start, rows())).unwrap();
+        as_shell.record(&snapshot(start, rows())).unwrap();
+        assert_eq!(
+            (watched.view().live_runs, as_shell.view().live_runs),
+            (1, 1)
+        );
+
+        shell.stdin.as_mut().unwrap().write_all(b"\n").unwrap();
+        let until = Instant::now() + Duration::from_secs(10);
+        let now = || crate::mac_proc::process_path(pid);
+        while now().as_deref() != program.path().to_str() && Instant::now() < until {
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        watched.record(&snapshot(start + 1000, rows())).unwrap();
+        as_shell.record(&snapshot(start + 1000, rows())).unwrap();
+        let found = (watched.view().live_runs, as_shell.view().live_runs);
+        let ended = as_shell.view().runs[0].state;
+        shell.kill().unwrap();
+        shell.wait().unwrap();
+        assert_eq!((found, ended), ((2, 0), WatchState::Exited));
+        drop((watched, as_shell));
+        for dir in [dir, shells] {
+            std::fs::remove_dir_all(dir).unwrap();
         }
     }
 

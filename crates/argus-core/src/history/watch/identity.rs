@@ -47,15 +47,30 @@ pub(super) struct Instance {
 }
 
 /// Nothing holds a PID here: the instance is asked for by its start time
-/// each time.
+/// each time, and for the program it ran when it was opened. It can become
+/// another one (`exec`), which is then no longer watched under this.
 #[cfg(target_os = "macos")]
 pub(super) struct Instance {
     pid: u32,
     birth_ms: i64,
+    version: Option<i32>,
+    path: Option<String>,
 }
 
 #[cfg(not(any(windows, target_os = "macos")))]
 pub(super) struct Instance;
+
+/// Changes when the process becomes another program, as it can on macOS
+/// alone: what was found out about the one before does not hold for it.
+pub(super) fn program_version(pid: u32) -> Option<i32> {
+    #[cfg(target_os = "macos")]
+    return crate::mac_proc::process_version(pid);
+    #[cfg(not(target_os = "macos"))]
+    {
+        let _ = pid;
+        None
+    }
+}
 
 #[cfg(windows)]
 fn error(error: windows::core::Error) -> WatchError {
@@ -104,6 +119,8 @@ impl Instance {
         let instance = Self {
             pid,
             birth_ms: created.get(),
+            version: program_version(pid),
+            path: crate::mac_proc::process_path(pid),
         };
         if pid == 0 || !instance.runs() {
             return Err(WatchError::Identity);
@@ -111,10 +128,14 @@ impl Instance {
         Ok(instance)
     }
 
+    /// Still there, with the same program: started over in its place, or
+    /// moved away under it, that is the same one.
     #[cfg(target_os = "macos")]
     fn runs(&self) -> bool {
         crate::mac_proc::process_identity(self.pid)
             .is_some_and(|process| process.birth_ms == self.birth_ms)
+            && (program_version(self.pid) == self.version
+                || crate::mac_proc::process_path(self.pid) == self.path)
     }
 
     #[cfg(not(any(windows, target_os = "macos")))]
