@@ -9,13 +9,14 @@ use std::{
 
 use argus_core::{
     ProcessBirthMs, ProcessRow,
-    rules::{self, ProcessRule, RuleEngine, RuleStats},
+    rules::{self, Candidate, ProcessRule, RuleEngine, RuleStats},
 };
 
 struct Target {
     pid: u32,
     created: ProcessBirthMs,
     name: Arc<str>,
+    program: Option<i32>,
 }
 
 #[derive(Default)]
@@ -94,6 +95,7 @@ impl RuleRunner {
                 pid: process.pid,
                 created: process.create_time,
                 name: process.name.clone(),
+                program: process.sampled.program,
             })
             .collect();
         self.shared.control().targets = Some(targets);
@@ -138,9 +140,12 @@ fn run(shared: &Shared) {
             }
         }
         engine.apply_parts_with(
-            targets
-                .iter()
-                .map(|target| (target.pid, target.created, target.name.as_ref())),
+            targets.iter().map(|target| Candidate {
+                pid: target.pid,
+                created: target.created,
+                name: &target.name,
+                program: target.program,
+            }),
             rules::apply_parts,
         );
         let mut control = shared.control();
@@ -154,8 +159,14 @@ fn run(shared: &Shared) {
 #[cfg(test)]
 mod tests {
     use std::{
-        process::{Child, Command},
+        io::Write,
+        process::{Child, Command, Stdio},
         time::{Duration, Instant},
+    };
+
+    use argus_core::{
+        mac_proc::{process_identity, process_version},
+        process::Sampled,
     };
 
     use super::*;
@@ -207,6 +218,67 @@ mod tests {
         runner.observe(std::slice::from_ref(&row));
         std::thread::sleep(Duration::from_millis(50));
         assert_eq!(applied(&runner), 1, "each process is changed once");
+    }
+
+    /// The number of the program `pid` runs, once it is another than `before`
+    /// and stays: `/bin/sh` becomes the shell that stands for it as it starts.
+    fn next_program(pid: u32, before: Option<i32>) -> Option<i32> {
+        let until = Instant::now() + Duration::from_secs(10);
+        let (mut last, mut since) = (before, Instant::now());
+        while Instant::now() < until {
+            let now = process_version(pid);
+            if now != last {
+                (last, since) = (now, Instant::now());
+            } else if last != before && since.elapsed() > Duration::from_millis(200) {
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        last
+    }
+
+    #[test]
+    fn a_program_that_takes_over_under_the_same_name_has_the_rule_too() {
+        let mut child = Asleep(
+            Command::new("/bin/sh")
+                .args(["-c", "read x; exec /bin/sh -c 'read x'"])
+                .stdin(Stdio::piped())
+                .spawn()
+                .unwrap(),
+        );
+        let pid = child.0.id();
+        let mut input = child.0.stdin.take().unwrap();
+        let first = next_program(pid, None);
+        let row = |program| ProcessRow {
+            pid,
+            create_time: process_identity(pid).unwrap().birth_ms.into(),
+            name: "sleep".into(),
+            sampled: Sampled {
+                program,
+                ..Sampled::default()
+            },
+            ..ProcessRow::default()
+        };
+        let runner = RuleRunner::spawn(false);
+        runner.set_rules(vec![rule(Some(true))]);
+        let observe = |row: &ProcessRow| {
+            for _ in 0..2 {
+                runner.observe(std::slice::from_ref(row));
+                std::thread::sleep(Duration::from_millis(50));
+            }
+            applied(&runner)
+        };
+        let before = row(first);
+        assert_eq!(observe(&before), 1);
+        input.write_all(b"\n").unwrap();
+        let second = next_program(pid, first);
+        assert_ne!(first, second);
+        // Sampled before it took over: that program is there no more.
+        runner.set_rules(vec![rule(Some(true))]);
+        runner.observe(std::slice::from_ref(&before));
+        std::thread::sleep(Duration::from_millis(50));
+        assert!(runner.stats().get("test").is_none_or(|s| s.applied == 0));
+        assert_eq!(observe(&row(second)), 1);
     }
 
     #[test]

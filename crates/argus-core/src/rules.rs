@@ -51,14 +51,25 @@ pub enum RuleOutcome {
     PriorityOnly,
 }
 
-/// A process instance under the name it had when it was checked. On macOS a
-/// process can become another program, which other rules are for.
+/// A process to check the rules against.
+#[derive(Debug, Clone, Copy)]
+pub struct Candidate<'a> {
+    pub pid: u32,
+    pub created: ProcessBirthMs,
+    pub name: &'a str,
+    /// The number of the program it runs (`mac_proc::process_version`): on
+    /// macOS a process can become another program, be it one of the same name,
+    /// and stay the same instance.
+    pub program: Option<i32>,
+}
+
+/// A process instance and what it ran when it was checked.
 type Checked = (u32, ProcessBirthMs, u64);
 
-fn checked(pid: u32, created: ProcessBirthMs, name: &str) -> Checked {
+fn checked(process: &Candidate) -> Checked {
     let mut hasher = DefaultHasher::new();
-    name.hash(&mut hasher);
-    (pid, created, hasher.finish())
+    (process.name, process.program).hash(&mut hasher);
+    (process.pid, process.created, hasher.finish())
 }
 
 #[derive(Default)]
@@ -122,8 +133,14 @@ impl RuleEngine {
         processes: impl IntoIterator<Item = (u32, ProcessBirthMs, &'a str)>,
         mut execute: impl FnMut(&ProcessRule, u32, ProcessBirthMs) -> Result<(), ActionError>,
     ) {
-        self.apply_parts_with(processes, |rule, pid, created| {
-            RuleOutcome::Whole(execute(rule, pid, created))
+        let processes = processes.into_iter().map(|(pid, created, name)| Candidate {
+            pid,
+            created,
+            name,
+            program: None,
+        });
+        self.apply_parts_with(processes, |rule, process| {
+            RuleOutcome::Whole(execute(rule, process.pid, process.created))
         });
     }
 
@@ -131,8 +148,8 @@ impl RuleEngine {
     /// other is refused.
     pub fn apply_parts_with<'a>(
         &mut self,
-        processes: impl IntoIterator<Item = (u32, ProcessBirthMs, &'a str)>,
-        mut execute: impl FnMut(&ProcessRule, u32, ProcessBirthMs) -> RuleOutcome,
+        processes: impl IntoIterator<Item = Candidate<'a>>,
+        mut execute: impl FnMut(&ProcessRule, &Candidate<'a>) -> RuleOutcome,
     ) {
         if self.by_name.is_empty() {
             // Nothing to do; adding a rule rechecks everything anyway.
@@ -151,8 +168,9 @@ impl RuleEngine {
         self.scratch_seen.clear();
         self.scratch_seen.reserve(processes.size_hint().0);
         let mut name = String::new();
-        for (pid, created, process_name) in processes {
-            let key = checked(pid, created, process_name);
+        for process in processes {
+            let process_name = process.name;
+            let key = checked(&process);
             self.scratch_seen.insert(key);
             if !self.recheck && self.seen.contains(&key) {
                 continue;
@@ -170,7 +188,7 @@ impl RuleEngine {
                 continue;
             };
             let rule = &self.rules[i];
-            let result = execute(rule, pid, created);
+            let result = execute(rule, &process);
             let stats = self.stats.entry(rule.id.clone()).or_default();
             match result {
                 RuleOutcome::Whole(Ok(())) => stats.applied += 1,
@@ -225,7 +243,13 @@ pub fn apply_rule(
 /// Each change by itself, and what came of both: macOS refuses to raise a
 /// priority, but not the efficiency mode the same rule turns on.
 #[cfg(target_os = "macos")]
-pub fn apply_parts(rule: &ProcessRule, pid: u32, create_time: ProcessBirthMs) -> RuleOutcome {
+pub fn apply_parts(rule: &ProcessRule, process: &Candidate) -> RuleOutcome {
+    let (pid, create_time) = (process.pid, process.created);
+    // It became another program since it was sampled, which has the rules for
+    // that one to come.
+    if process.program.is_some() && crate::mac_proc::process_version(pid) != process.program {
+        return RuleOutcome::Whole(Err(ActionError::NotFound));
+    }
     let efficiency = rule
         .efficiency
         .map(|on| actions::set_efficiency_mode(pid, create_time, on));
@@ -254,7 +278,7 @@ fn joined(
 
 #[cfg(test)]
 mod tests {
-    use super::{ProcessRule, RuleEngine, RuleOutcome, RuleStats, joined};
+    use super::{Candidate, ProcessRule, RuleEngine, RuleOutcome, RuleStats, joined};
     use crate::ProcessBirthMs;
     use crate::actions::{ActionError, Priority};
 
@@ -293,8 +317,15 @@ mod tests {
             RuleOutcome::Whole(Ok(())),
             RuleOutcome::Whole(gone()),
         ];
-        let processes = (0..6).map(|pid| (pid, ProcessBirthMs::from_raw(1), "worker"));
-        engine.apply_parts_with(processes, |_, pid, _| outcomes[pid as usize].clone());
+        let processes = (0..6).map(|pid| Candidate {
+            pid,
+            created: ProcessBirthMs::from_raw(1),
+            name: "worker",
+            program: None,
+        });
+        engine.apply_parts_with(processes, |_, process| {
+            outcomes[process.pid as usize].clone()
+        });
         assert_eq!(
             engine.stats()["r"],
             RuleStats {
@@ -320,6 +351,35 @@ mod tests {
             });
         }
         assert_eq!(applied, [("worker".into(), 7), ("shell".into(), 7)]);
+    }
+
+    #[test]
+    fn a_program_of_the_same_name_is_checked_once_too() {
+        let mut engine = RuleEngine::default();
+        engine.set_rules(vec![rule("worker", "worker")]);
+        let mut applied = Vec::new();
+        // The third takes over from the second under the name that had.
+        for (name, program) in [
+            ("launcher", 4),
+            ("worker", 5),
+            ("worker", 5),
+            ("worker", 6),
+            ("worker", 6),
+            ("launcher", 7),
+            ("worker", 8),
+        ] {
+            let process = Candidate {
+                pid: 7,
+                created: ProcessBirthMs::from_raw(1),
+                name,
+                program: Some(program),
+            };
+            engine.apply_parts_with([process], |_, process| {
+                applied.push(process.program);
+                RuleOutcome::Whole(Ok(()))
+            });
+        }
+        assert_eq!(applied, [Some(5), Some(6), Some(8)]);
     }
 
     #[test]
