@@ -1376,6 +1376,9 @@ pub fn project_page(
     page: &str,
 ) -> Option<String> {
     Some(match page {
+        // The website has the Windows version alone. All releases, not the
+        // latest: that leaves out the prereleases.
+        "download" if cfg!(target_os = "macos") => format!("{repository}/releases"),
         "download" => website_page(homepage, locale, "/download/"),
         "changelog" => website_page(homepage, locale, "/changelog/"),
         // The guide is written in Simplified Chinese alone; the website's
@@ -1409,12 +1412,8 @@ pub fn open_repository(shell: &dyn ShellPort, repository: &str) -> Result<(), St
     shell.open_url(repository)
 }
 
-pub fn open_download_page(shell: &dyn ShellPort) -> Result<(), String> {
-    shell.open_url(&website_page(
-        homepage(),
-        argus_core::i18n::locale(),
-        "/download/",
-    ))
+pub fn open_download_page(shell: &dyn ShellPort, repository: &str) -> Result<(), String> {
+    open_project_page(shell, repository, "download".into())
 }
 
 pub fn open_project_page(
@@ -1964,9 +1963,14 @@ mod tests {
             page(Locale::EnUs, "changelog").as_deref(),
             Some("https://argustask.com/en/changelog/")
         );
+        // The website has no version for the Mac.
         assert_eq!(
             page(Locale::ZhCn, "download").as_deref(),
-            Some("https://argustask.com/download/")
+            Some(if cfg!(target_os = "macos") {
+                "https://github.com/example/argus/releases"
+            } else {
+                "https://argustask.com/download/"
+            })
         );
         // The guide has one language: every interface opens the same page.
         assert_eq!(page(Locale::JaJp, "guide"), page(Locale::ZhCn, "guide"));

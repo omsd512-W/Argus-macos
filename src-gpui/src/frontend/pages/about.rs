@@ -19,14 +19,20 @@ const MARK: f32 = 40.;
 
 /// The pages each link card leads to besides its own address, with their
 /// icons: what was there is reached in one step (`commands::project_page`).
-const WEBSITE_PAGES: [(&str, &str); 3] = [
-    ("download", "DownloadIcon"),
-    ("guide", "GuideIcon"),
-    ("changelog", "NotesIcon"),
-];
-/// The repository of the macOS port has neither discussions nor releases.
+const WEBSITE_PAGES: &[(&str, &str)] = if cfg!(target_os = "macos") {
+    // The website is upstream's: what it has to download is for Windows.
+    &[("guide", "GuideIcon"), ("changelog", "NotesIcon")]
+} else {
+    &[
+        ("download", "DownloadIcon"),
+        ("guide", "GuideIcon"),
+        ("changelog", "NotesIcon"),
+    ]
+};
+/// The repository of the macOS port has no discussions, and its releases
+/// are the one place to download it from.
 const REPOSITORY_PAGES: &[(&str, &str)] = if cfg!(target_os = "macos") {
-    &[("issues", "IssueIcon")]
+    &[("releases", "DownloadIcon"), ("issues", "IssueIcon")]
 } else {
     &[
         ("issues", "IssueIcon"),
@@ -493,7 +499,7 @@ impl Desktop {
                 address(website),
                 p.accent,
                 || crate::app_command::AppCommand::OpenHomepage,
-                &WEBSITE_PAGES,
+                WEBSITE_PAGES,
                 cx,
             ))
             .child(self.project_link(

@@ -645,6 +645,7 @@
     "links": {
       "website": {
         "title": "Sitio web de Argus",
+        "title@mac": "Sitio web original (Windows)",
         "download": "Descargar",
         "guide": "Guía de uso",
         "changelog": "Cambios"
@@ -653,7 +654,8 @@
         "title": "Repositorio de GitHub",
         "issues": "Incidencias",
         "discussions": "Discusiones",
-        "releases": "Versiones"
+        "releases": "Versiones",
+        "releases@mac": "Descargar"
       }
     },
     "onboarding": {

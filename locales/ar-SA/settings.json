@@ -678,6 +678,7 @@
     "links": {
       "website": {
         "title": "موقع Argus",
+        "title@mac": "موقع المشروع الأصلي (Windows)",
         "download": "التنزيل",
         "guide": "دليل المستخدم",
         "changelog": "سجل التغييرات"
@@ -686,7 +687,8 @@
         "title": "مستودع GitHub",
         "issues": "المشكلات",
         "discussions": "المناقشات",
-        "releases": "الإصدارات"
+        "releases": "الإصدارات",
+        "releases@mac": "التنزيل"
       }
     },
     "onboarding": {

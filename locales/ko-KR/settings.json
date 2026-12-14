@@ -601,6 +601,7 @@
     "links": {
       "website": {
         "title": "Argus 공식 웹 사이트",
+        "title@mac": "업스트림 웹 사이트(Windows용)",
         "download": "다운로드",
         "guide": "사용자 가이드",
         "changelog": "업데이트 기록"
@@ -609,7 +610,8 @@
         "title": "GitHub 저장소",
         "issues": "이슈",
         "discussions": "토론",
-        "releases": "릴리스"
+        "releases": "릴리스",
+        "releases@mac": "다운로드"
       }
     },
     "onboarding": {

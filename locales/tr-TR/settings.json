@@ -634,6 +634,7 @@
     "links": {
       "website": {
         "title": "Argus web sitesi",
+        "title@mac": "Kaynak proje sitesi (Windows)",
         "download": "İndir",
         "guide": "Kullanım kılavuzu",
         "changelog": "Değişiklik günlüğü"
@@ -642,7 +643,8 @@
         "title": "GitHub deposu",
         "issues": "Sorunlar",
         "discussions": "Tartışmalar",
-        "releases": "Sürümler"
+        "releases": "Sürümler",
+        "releases@mac": "İndir"
       }
     },
     "onboarding": {

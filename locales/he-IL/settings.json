@@ -645,6 +645,7 @@
     "links": {
       "website": {
         "title": "אתר Argus",
+        "title@mac": "אתר פרויקט המקור (Windows)",
         "download": "הורדה",
         "guide": "מדריך למשתמש",
         "changelog": "יומן שינויים"
@@ -653,7 +654,8 @@
         "title": "מאגר GitHub",
         "issues": "בעיות",
         "discussions": "דיונים",
-        "releases": "גרסאות"
+        "releases": "גרסאות",
+        "releases@mac": "הורדה"
       }
     },
     "onboarding": {

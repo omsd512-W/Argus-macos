@@ -615,6 +615,7 @@
     "links": {
       "website": {
         "title": "Argus ウェブサイト",
+        "title@mac": "本家ウェブサイト（Windows 版）",
         "download": "ダウンロード",
         "guide": "使い方",
         "changelog": "更新履歴"
@@ -623,7 +624,8 @@
         "title": "GitHub リポジトリ",
         "issues": "問題を報告",
         "discussions": "ディスカッション",
-        "releases": "リリース"
+        "releases": "リリース",
+        "releases@mac": "ダウンロード"
       }
     },
     "onboarding": {

@@ -70,7 +70,7 @@ pub fn open_repository() -> Result<(), String> {
 /// Opens the website's download page in the interface language: where a
 /// portable copy is sent for the installer.
 pub fn open_download_page() -> Result<(), String> {
-    app_commands::open_download_page(&HostShellPort(None))
+    app_commands::open_download_page(&HostShellPort(None), updater::SOURCE_REPO)
 }
 
 /// Opens one of the project's pages named by `argus_app::commands::project_page`.

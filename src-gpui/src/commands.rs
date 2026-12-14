@@ -800,9 +800,15 @@ mod tests {
             page(Locale::EnUs, "changelog").as_deref(),
             Some("https://argustask.com/en/changelog/")
         );
+        // The website has no version for the Mac.
+        let releases = format!("{}/releases", updater::REPO);
         assert_eq!(
             page(Locale::ZhCn, "download").as_deref(),
-            Some("https://argustask.com/download/")
+            Some(if cfg!(target_os = "macos") {
+                releases.as_str()
+            } else {
+                "https://argustask.com/download/"
+            })
         );
         // The guide has one language: every interface opens the same page.
         assert_eq!(page(Locale::JaJp, "guide"), page(Locale::ZhCn, "guide"));
