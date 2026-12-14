@@ -2,7 +2,7 @@
 
 本页说明 macOS 版与 Windows 版共用的部分、采集方式与口径，以及不可用的能力。
 
-macOS 版使用同一套界面、采样调度与历史记录，只支持 Apple 芯片，不提供经 Apple 公证的发布包。`argus-core` 的 `mac.rs` 经 Mach、sysctl 与 IOKit 采集系统与设备，`mac/processes.rs` 采集进程，`argus-app` 的采样调度、历史记录与设置不变。
+macOS 版使用同一套界面、采样调度与历史记录，只支持 Apple 芯片，发布包未经 Apple 公证。`argus-core` 的 `mac.rs` 经 Mach、sysctl 与 IOKit 采集系统与设备，`mac/processes.rs` 采集进程，`argus-app` 的采样调度、历史记录与设置不变。
 
 宿主使用 GPUI 的 macOS 后端，平台能力与前端仍然分离。`src-gpui/src` 下以 `_macos.rs` 结尾的同名模块对不可用的能力返回“不支持”，不模拟成功。
 
@@ -19,10 +19,9 @@ macOS 版使用同一套界面、采样调度与历史记录，只支持 Apple �
 | 注销用户 | 结束其他账户的会话需要 root；注销自己可用苹果菜单 |
 | 更改系统服务、删除服务 | 需要 root；Argus 不附带以 root 运行的组件 |
 | 任务栏监控、替换系统任务管理器 | macOS 没有任务栏，也没有可替换的任务管理器入口 |
-| 安装更新 | 尚未接入 macOS |
 | I/O 优先级、内存优先级 | 系统只允许进程更改自己的 |
 
-上游发布的安装包只适用于 Windows，macOS 构建不检查更新。
+上游发布的安装包只适用于 Windows，macOS 版从自己的仓库更新，见[应用内更新](#应用内更新)。
 
 一项功能在哪个系统上有，只在 `argus-core` 的 `features.rs` 中决定。表中两个系统各一列，两列在任何平台上都参与编译，新增一项时不会漏填另一个系统。界面按表处理，不逐处判断系统：
 
@@ -254,9 +253,32 @@ AI 访问与 Windows 共用 `automation.rs`，管道换成数据目录中的 Uni
 
 关于页的仓库与“问题反馈”指向 Mac 版自己的仓库（`updater::SOURCE_REPO`），反馈使用其中的 `01-macos.yml` 表单；其余表单来自上游，内容针对 Windows。
 
+## 应用内更新
+
+检查、下载、验签与界面同 Windows 版（`updater.rs`），来源换成 Mac 版自己的仓库，不经官方镜像。更新包是整个应用的 ZIP 压缩包，由 Mac 版自己的 Minisign 密钥签名，公钥为 `resources/app.json` 的 `macosUpdater.pubkey`。更换密钥后，已安装的版本收不到更新。
+
+只更新到正式版，没有更新通道可选。GitHub 的最新版本（`releases/latest`）不含预发布版，装了预发布版的用户等到下一个正式版才会更新。仓库还没有正式版时清单不存在，按“已是最新版本”处理。
+
+安装由 `update_install_macos.rs` 完成，只用当前用户的权限：
+
+1. 再次验签后，把压缩包解压到系统为替换文件提供的临时文件夹，它与应用在同一个卷上。
+2. 核对应用标识、版本号、所需的系统版本与代码签名是否完整。
+3. 用 `renamex_np` 的 `RENAME_SWAP` 让新旧应用一步互换位置，中途断电也总有一个完整的应用。
+4. 由 `open` 打开新版，新版等旧版退出后再接管；打不开时换回旧版并显示原因。
+
+新版必须由系统打开，不能由 Argus 直接启动：没有证书签名的程序由另一个这样的程序启动时，内核不向它提供隧道列表（见[网络](#网络)）。
+
+以下情况不能自行替换，界面提示到 GitHub 下载：应用所在的文件夹不可写；在磁盘映像中运行；从“下载”文件夹直接打开，系统把它放到只读的临时位置运行（App Translocation）。不在应用包中的程序不检查更新。
+
+内置的更新日志来自上游，没有 Mac 版自己的版本。更新后找不到对应条目时，只在右下角提示已更新，不打开更新内容对话框。
+
+下载由 Argus 完成，文件不带隔离标记，更新后不再经过“仍要打开”。临时签名没有固定的身份，更新后系统视其为另一个程序，“完全磁盘访问”需要重新授予。
+
 ## 构建与文案
 
-应用由 `node scripts/bundle-macos.mjs` 构建并打包为 `target/release/bundle/Argus.app`。`--skip-build` 只重新打包，`--identity` 指定签名证书。不指定证书时为临时签名（ad hoc），只适合在构建它的电脑上使用：经网络下载后会被 macOS 拦截。
+应用由 `node scripts/bundle-macos.mjs` 构建并打包为 `target/release/bundle/Argus.app`。`--skip-build` 只重新打包，`--identity` 指定签名证书。不指定证书时为临时签名（ad hoc）：在构建它的电脑上可直接打开，经网络下载后要在“系统设置”中点按“仍要打开”。
+
+构建时用 `--remap-path-prefix` 替换源码路径，程序中不含构建者的用户文件夹。
 
 应用图标在打包时由 `resources/logo.svg` 绘制，按 macOS 的图标网格留边。版本号取自 `resources/app.json`，构建号为提交数。
 
@@ -273,3 +295,17 @@ cargo test -p argus-core --test mac_readings --locked
 [`macos.yml`](../../.github/workflows/macos.yml) 在推送到 `main` 与拉取请求时，于 Apple 芯片的托管运行器上运行 Clippy 与前两条测试。
 
 语言文件中的 `<键>@mac` 在 macOS 上代替 `<键>`，在其他平台忽略。含义相同只是称呼不同的文案用它，不在代码中按平台选键。
+
+## 发布
+
+发布由 `scripts/release-macos.mjs` 在真机上完成，与上游的 `pnpm release` 和 `release.yml` 无关，后者在本仓库不运行。依次运行以下命令，第一条之后提交并推送：
+
+```sh
+node scripts/release-macos.mjs version 1.2.3
+node scripts/release-macos.mjs build 发布说明.md
+node scripts/release-macos.mjs publish 发布说明.md
+```
+
+带预发布标识的版本（如 `1.2.3-mac.1`）发布为预发布版，不附更新清单；其余发布为最新版本，附 `latest.json`。`build` 会让新程序按已安装版本的方式核对压缩包与清单，`publish` 才会上传。
+
+签名私钥取自 `ARGUS_SIGNING_PRIVATE_KEY`，没有时取自发布用 Mac 的钥匙串项目 `argus-macos-update-signing`。`argus-update-signer keygen` 可生成新的密钥对。

@@ -10,7 +10,7 @@
 [![上游版本](https://img.shields.io/badge/%E5%9F%BA%E4%BA%8E%E4%B8%8A%E6%B8%B8-0.8.0%20%E4%B9%8B%E5%90%8E%E7%9A%84%E5%BC%80%E5%8F%91%E7%89%88-2f80ed)](#与上游的关系)
 [![许可证](https://img.shields.io/badge/%E8%AE%B8%E5%8F%AF%E8%AF%81-AGPL--3.0--or--later-A42E2B?logo=gnu&logoColor=white)](../LICENSE)
 
-[功能](#功能) · [从源码构建](#从源码构建) · [与 Windows 版的差别](#与-windows-版的差别) · [与上游的关系](#与上游的关系) · [English](#english)
+[功能](#功能) · [下载与安装](#下载与安装) · [从源码构建](#从源码构建) · [与 Windows 版的差别](#与-windows-版的差别) · [与上游的关系](#与上游的关系) · [English](#english)
 
 </div>
 
@@ -26,7 +26,7 @@
 Argus 采用 Rust 编写，界面基于 GPUI Kit。Mac 版沿用原版的界面、历史记录与规则，采集部分改用 macOS 自身的接口，控件按 macOS 的样式绘制。
 
 > [!NOTE]
-> 本仓库由社区维护，不是 Argus 的官方版本，目前只提供源码。
+> 本仓库由社区维护，不是 Argus 的官方版本，目前提供预发布版。
 
 ## 功能
 
@@ -63,9 +63,19 @@ Argus 以当前用户的权限运行，不安装以 root 运行的组件，不�
 - macOS 13 或更高版本
 - Apple 芯片
 
+## 下载与安装
+
+1. 在[发布页](https://github.com/omsd512-W/Argus-macos/releases)下载 `Argus_<版本>_macos-arm64.zip` 并解压。
+2. 将 `Argus.app` 移到“应用程序”文件夹，再从那里打开。
+3. 安装包未经 Apple 公证，首次打开会被 macOS 拦截。打开**系统设置 → 隐私与安全性**，在“安全性”一栏点按**仍要打开**并确认，之后可直接打开。
+
+Argus 每天检查一次正式版，在后台下载并校验签名，确认后才会安装。预发布版之间不自动更新，正式版发布后会更新到正式版。检查更新可在**设置 → 更新**中关闭。
+
+目前只在 macOS 27 的 M5 Max 与 M4 上测试过，没有在 MacBook 上测试。
+
 ## 从源码构建
 
-目前没有经 Apple 公证的安装包，需自行构建。构建前需准备以下环境：
+构建前需准备以下环境：
 
 - Xcode 命令行工具，可用 `xcode-select --install` 安装，不需要完整的 Xcode
 - [Rust](https://rustup.rs/) 1.100.0 或更高版本
@@ -80,7 +90,7 @@ open target/release/bundle/Argus.app
 
 首次构建需下载依赖，耗时几分钟。完成后，可将 `target/release/bundle/Argus.app` 移到“应用程序”文件夹。
 
-构建结果为临时签名，只适合在构建它的电脑上使用，经网络传给其他电脑后会被 macOS 拦截。拥有开发者证书时，可用 `--identity` 指定签名身份。
+构建结果为临时签名，经网络传给其他电脑后，首次打开同样会被 macOS 拦截。拥有开发者证书时，可用 `--identity` 指定签名身份。
 
 ## 与 Windows 版的差别
 
@@ -93,7 +103,7 @@ open target/release/bundle/Argus.app
 | 创建内存转储 | 不提供，系统限制读取其他程序的内存 |
 | 断开连接、I/O 优先级、拾取窗口定位进程 | 系统没有对等的接口 |
 | 任务栏监控、托盘图标样式 | macOS 没有任务栏；菜单栏图标只显示 CPU 占用 |
-| 应用内更新 | 尚未实现，界面中不列出 |
+| 应用内更新 | 只更新到正式版，没有测试版通道，也不发送系统通知 |
 
 采集方式、统计口径与限制的依据见[架构文档的“macOS 移植”](../docs/architecture/macos.md)。
 
@@ -113,7 +123,7 @@ open target/release/bundle/Argus.app
 
 ## 与上游的关系
 
-本仓库是 [Ray-lea/Argus](https://github.com/Ray-lea/Argus) 的分支，自 2026 年 12 月起修改。分叉点为上游 2026 年 12 月 11 日的提交 [`acddf326`](https://github.com/Ray-lea/Argus/commit/acddf326)，包含 0.8.0 发布之后的 122 个提交，因此已有部分尚未随正式版发布的改动；程序显示的版本号仍为 0.8.0。上游发布正式版后，再将其合并到本仓库。
+本仓库是 [Ray-lea/Argus](https://github.com/Ray-lea/Argus) 的分支，自 2026 年 12 月起修改。分叉点为上游 2026 年 12 月 11 日的提交 [`acddf326`](https://github.com/Ray-lea/Argus/commit/acddf326)，包含 0.8.0 发布之后的 122 个提交，因此已有部分尚未随正式版发布的改动。Mac 版的版本号自行编排，预发布版写作 `0.8.8-mac.1`。上游发布正式版后，再将其合并到本仓库。
 
 - Windows 版请前往[上游仓库](https://github.com/Ray-lea/Argus)或[官网](https://argustask.com/)下载，其介绍见[上游的 README](../README.md)。
 - Mac 版的问题请提交到[本仓库的 Issues](https://github.com/omsd512-W/Argus-macos/issues/new?template=01-macos.yml)，不要提交到上游仓库。
@@ -137,4 +147,6 @@ open target/release/bundle/Argus.app
 
 Argus for Mac is a community port of [Argus](https://github.com/Ray-lea/Argus), a task manager written in Rust, to macOS 13 or later on Apple silicon. It is based on the development version after 0.8.0 (upstream commit `acddf326`). It lists the processes of every account grouped by application, with CPU, memory, disk, GPU, network and power in watts, and covers sensors, the neural engine, batteries, drive health, connections, files in use, launchd services and login items, with a history to look back on. A small desktop monitor, a global hotkey and read-only access for AI clients over MCP are included. It runs without root and has no telemetry. The interface comes in 14 languages, English included.
 
-There is no notarized download yet. With the Xcode command line tools, Rust 1.100 and Node.js 24 or 26 installed, run `node scripts/bundle-macos.mjs` and open `target/release/bundle/Argus.app`. This is not an official release: please report problems of the Mac version in [the issues of this repository](https://github.com/omsd512-W/Argus-macos/issues/new?template=01-macos.yml), not to the upstream project.
+Prereleases are on the [releases page](https://github.com/omsd512-W/Argus-macos/releases). Unzip the download, move `Argus.app` to the Applications folder and open it from there. The app is not notarized, so macOS blocks it the first time: choose **Open Anyway** in **System Settings → Privacy & Security**. Argus updates itself to stable releases only; a prerelease does not update to another prerelease. It has been tested on macOS 27 with M5 Max and M4 only.
+
+To build it yourself, install the Xcode command line tools, Rust 1.100 and Node.js 24 or 26, run `node scripts/bundle-macos.mjs` and open `target/release/bundle/Argus.app`. This is not an official release: please report problems of the Mac version in [the issues of this repository](https://github.com/omsd512-W/Argus-macos/issues/new?template=01-macos.yml), not to the upstream project.
