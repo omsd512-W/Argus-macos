@@ -262,9 +262,11 @@ fn frames_without_a_sample_have_what_the_next_one_reads_of_them() {
             let steady = of(frame, "steady");
             assert_eq!((steady.cpu, steady.disk_write), (50., Some(1_000.)));
             let bytes = steady.disk_read.unwrap() * frame.span as f64 / 1_000.;
-            // Not before the second sample's window, nor after the third's.
+            // In the frames of the time the third sample's reading covers,
+            // from the second sample on.
             let at = frame.ts - BASE;
-            assert_eq!(bytes > 0., (step..3 * step).contains(&at), "{at}");
+            let covered = (step..2 * step + FRAME_MS).contains(&at);
+            assert_eq!(bytes > 0., covered, "{step}: {at}");
             read += bytes;
         }
         assert!(whole(read.round() as u64, step), "{step}: {read}");
@@ -438,11 +440,14 @@ fn what_began_before_the_frame_ended_is_in_it_from_then_on() {
     assert_eq!(run.written("late", 0, 30_000), 36_000 + 28_000);
     assert_eq!(run.written("alpha", 0, 30_000), 0);
     assert_eq!(run.written("bravo", 0, 30_000), 10_000 + 7_000);
-    // The window from 0.2 s to 10 s, and the frames after it.
+    // The window from 0.2 s to 10 s, and the frames after it. Not started
+    // in the first of its frames, `late` has in the second all it used
+    // before 10 s.
     let frames = run.frames();
     let at = |name: &str, i: usize| of(&frames[i], name).disk_write.unwrap();
+    assert!(frames[0].processes.iter().all(|p| p.name != "late"));
     assert!(
-        (at("late", 1) - 4_000. * 4.8 / 9.8).abs() < 1.,
+        (at("late", 1) - 4_000. * 4.8 / 5.).abs() < 1.,
         "{}",
         at("late", 1)
     );
@@ -492,6 +497,63 @@ fn a_burst_across_a_sample_is_all_in_the_frame_it_was_in() {
         })
         .sum();
     assert!((used / 78_000. - 1.).abs() < 1e-6, "{used}");
+}
+
+/// The machine's one disk writes `bytes` a second.
+fn writing(mut s: Snapshot, bytes: u64) -> Snapshot {
+    s.hardware.disks = vec![crate::hardware::DiskStats {
+        info: Arc::new(crate::hardware::DiskInfo {
+            index: 0,
+            history_id: "test".into(),
+            model: "Test".into(),
+            size: 1 << 40,
+            bus: "nvme",
+            ssd: Some(true),
+            removable: false,
+            volumes: Vec::new(),
+        }),
+        active: Some(0.),
+        read: Some(0),
+        write: Some(bytes),
+        response_ms: None,
+        temperature: None,
+        temperature_warning: None,
+        performance_volumes: None,
+    }];
+    s
+}
+
+/// Every frame from `from` to `to`, those that begin within a 5 s slot too.
+fn every_frame(dir: &Path, from: i64, to: i64) -> Vec<HistoryFrame> {
+    let mut frames: Vec<HistoryFrame> = Vec::new();
+    for at in (from..to).step_by(100) {
+        if let Some(found) = frame(dir, at)
+            && frames.iter().all(|f| f.ts != found.ts)
+        {
+            frames.push(found);
+        }
+    }
+    frames.sort_by_key(|f| f.ts);
+    frames
+}
+
+/// What the machine wrote in the frames, as they tell it.
+fn system_written(frames: &[HistoryFrame]) -> f64 {
+    frames
+        .iter()
+        .map(|f| f.system["diskWrite"].unwrap_or(0.) * f.span as f64 / 1_000.)
+        .sum()
+}
+
+/// What the process wrote in the frames that have it.
+fn process_written(frames: &[HistoryFrame], pid: u32) -> f64 {
+    frames
+        .iter()
+        .filter_map(|f| {
+            let p = f.processes.iter().find(|p| p.pid == pid)?;
+            Some(p.disk_write.unwrap_or(0.) * f.span as f64 / 1_000.)
+        })
+        .sum()
 }
 
 /// A program started at `born`, which writes `bytes` a second, as read over
@@ -559,63 +621,6 @@ fn settings_given_before_the_first_sample_change_none_of_the_amounts() {
     }
 }
 
-/// The machine's one disk writes `bytes` a second.
-fn writing(mut s: Snapshot, bytes: u64) -> Snapshot {
-    s.hardware.disks = vec![crate::hardware::DiskStats {
-        info: Arc::new(crate::hardware::DiskInfo {
-            index: 0,
-            history_id: "test".into(),
-            model: "Test".into(),
-            size: 1 << 40,
-            bus: "nvme",
-            ssd: Some(true),
-            removable: false,
-            volumes: Vec::new(),
-        }),
-        active: Some(0.),
-        read: Some(0),
-        write: Some(bytes),
-        response_ms: None,
-        temperature: None,
-        temperature_warning: None,
-        performance_volumes: None,
-    }];
-    s
-}
-
-/// Every frame from `from` to `to`, those that begin within a 5 s slot too.
-fn every_frame(dir: &Path, from: i64, to: i64) -> Vec<HistoryFrame> {
-    let mut frames: Vec<HistoryFrame> = Vec::new();
-    for at in (from..to).step_by(100) {
-        if let Some(found) = frame(dir, at)
-            && frames.iter().all(|f| f.ts != found.ts)
-        {
-            frames.push(found);
-        }
-    }
-    frames.sort_by_key(|f| f.ts);
-    frames
-}
-
-/// What the machine wrote in the frames, as they tell it.
-fn system_written(frames: &[HistoryFrame]) -> f64 {
-    frames
-        .iter()
-        .map(|f| f.system["diskWrite"].unwrap_or(0.) * f.span as f64 / 1_000.)
-        .sum()
-}
-
-/// What the process wrote in the frames that have it.
-fn process_written(frames: &[HistoryFrame], pid: u32) -> f64 {
-    frames
-        .iter()
-        .filter_map(|f| {
-            let p = f.processes.iter().find(|p| p.pid == pid)?;
-            Some(p.disk_write.unwrap_or(0.) * f.span as f64 / 1_000.)
-        })
-        .sum()
-}
-
 #[test]
 fn a_setting_changed_on_the_way_leaves_no_gap() {
     // The sample at `burst` reads 16 MiB over the time since the one before.
@@ -657,5 +662,150 @@ fn a_setting_changed_on_the_way_leaves_no_gap() {
             (written / WRITTEN as f64 - 1.).abs() < 1e-3,
             "{what}: {written}"
         );
+    }
+}
+
+#[test]
+fn a_process_is_in_no_frame_from_before_it_started() {
+    for (step, processes) in [(10_000, 20), (10_000, 0), (30_000, 20), (30_000, 0)] {
+        let mut run = Recorded::new(&format!("unborn-{step}-{processes}"));
+        run.rec.awake_all_along = true;
+        run.rec.configure(Recording {
+            processes,
+            ..Recording::default()
+        });
+        // Started 1.25 s before the frame of the third sample, it writes
+        // 16 MiB at once and waits.
+        let third = BASE + 700 + 2 * step;
+        let born = align(third, 0, FRAME_MS) - 1_250;
+        for i in 0..5 {
+            let mut listed = vec![idle(1, "steady")];
+            if i >= 2 {
+                let bytes = if i == 2 {
+                    WRITTEN * 1_000 / step as u64
+                } else {
+                    0
+                };
+                listed.push(started(2, born, bytes, step as u64));
+            }
+            run.sample(700 + i * step, listed);
+        }
+        run.close();
+        let frames = every_frame(&run.dir, BASE, BASE + 5 * step);
+        for f in frames.iter() {
+            let Some(p) = f.processes.iter().find(|p| p.pid == 2) else {
+                continue;
+            };
+            let at = f.ts - BASE;
+            assert!(f.ts + f.span > born, "{step} {processes}: at {at}");
+            // Read by the third sample, it wrote nothing after.
+            if f.ts >= align(third, 0, FRAME_MS) + FRAME_MS {
+                assert_eq!(p.disk_write, Some(0.), "{step} {processes}: at {at}");
+            }
+        }
+        let written = process_written(&frames, 2);
+        assert!(
+            whole(written.round() as u64, step),
+            "{step} {processes}: {written}"
+        );
+    }
+}
+
+#[test]
+fn the_machine_is_not_taken_to_have_gone_on_after_the_last_sample() {
+    // The third sample reads 16 MiB and 80 % over the time since the one
+    // before; Argus ends `after` the last.
+    for (step, samples, after) in [
+        (2_000, 3, 1_602),
+        (2_000, 7, 0),
+        (2_000, 7, 1_000),
+        (10_000, 3, 8_000),
+        (30_000, 3, 25_000),
+        (30_000, 4, 2_000),
+    ] {
+        let what = format!("{step} {samples} {after}");
+        let mut run = Recorded::new(&format!("ends-{step}-{samples}-{after}"));
+        (run.rec.clock_is_live, run.rec.awake_all_along) = (true, true);
+        let last = 1_200 + (samples - 1) * step;
+        run.rec.ends_at = Some(BASE + last + after);
+        for i in 0..samples {
+            let (rate, cpu) = match i {
+                2 => (WRITTEN * 1_000 / step as u64, 80.),
+                _ => (0, 0.),
+            };
+            let s = snapshot(BASE + 1_200 + i * step, cpu, vec![busy(1, "writer", rate)]);
+            run.rec.record(&writing(s, rate));
+        }
+        run.close();
+        let frames = every_frame(&run.dir, BASE, BASE + last + after + FRAME_MS);
+        let ends = frames.last().map(|f| f.ts + f.span - BASE);
+        assert_eq!(ends, Some(last + after.max(1)), "{what}");
+        let system = system_written(&frames);
+        assert!(
+            (system / WRITTEN as f64 - 1.).abs() < 1e-3,
+            "{what}: {system}"
+        );
+        let written = process_written(&frames, 1);
+        assert!(
+            (written / WRITTEN as f64 - 1.).abs() < 1e-3,
+            "{what}: {written}"
+        );
+        for f in &frames {
+            let (cpu, peak) = (f.system["cpu"].unwrap(), f.system["cpuPeak"].unwrap());
+            assert!(
+                (0. ..=peak).contains(&cpu) && peak <= 100.,
+                "{what}: {cpu} {peak}"
+            );
+        }
+    }
+}
+
+#[test]
+fn a_process_gone_before_the_next_sample_is_in_no_frame_after_it_was_listed() {
+    let mut run = Recorded::new("gone");
+    run.rec.awake_all_along = true;
+    for i in 0..4 {
+        let mut listed = vec![idle(1, "steady")];
+        if i < 2 {
+            listed.push(busy(2, "brief", 1_000));
+        }
+        run.sample(700 + i * 30_000, listed);
+    }
+    run.close();
+    for f in every_frame(&run.dir, BASE, BASE + 95_000) {
+        let at = f.ts - BASE;
+        let listed = f.processes.iter().any(|p| p.pid == 2);
+        // Listed at 0.7 s and at 30.7 s, it is not known to have run after.
+        assert_eq!(listed, at < 35_000, "{at}");
+    }
+}
+
+#[test]
+fn no_frame_has_a_mean_above_its_peak() {
+    for (first, step) in [
+        (1_200, 2_000),
+        (700, 10_000),
+        (700, 30_000),
+        (4_900, 10_000),
+    ] {
+        for burst in 1..6 {
+            let mut run = Recorded::new(&format!("peak-{first}-{step}-{burst}"));
+            run.rec.awake_all_along = true;
+            for i in 0..8 {
+                let cpu = if i == burst { 90. } else { 5. };
+                run.rec
+                    .record(&snapshot(BASE + first + i * step, cpu, vec![]));
+                run.last = first + i * step;
+            }
+            run.close();
+            for f in every_frame(&run.dir, BASE, BASE + first + 8 * step) {
+                let (cpu, peak) = (f.system["cpu"].unwrap(), f.system["cpuPeak"].unwrap());
+                let at = f.ts - BASE;
+                assert!(
+                    cpu <= peak + 1e-9 && peak <= 100.,
+                    "{first} {step} {burst} at {at}: {cpu} {peak}"
+                );
+            }
+        }
     }
 }

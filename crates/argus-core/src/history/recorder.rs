@@ -108,6 +108,16 @@ impl ProcAcc {
     pub(super) fn bytes_divisor(&self, samples: u32) -> f64 {
         self.bytes_over.unwrap_or_else(|| self.divisor(samples))
     }
+
+    /// It is in the frame being written: on macOS, one of several of a window
+    /// may be from before it started (`spent`).
+    fn in_frame(&self) -> bool {
+        #[cfg(target_os = "macos")]
+        let absent = self.spent.absent;
+        #[cfg(not(target_os = "macos"))]
+        let absent = false;
+        !absent
+    }
 }
 
 #[derive(Default)]
@@ -154,6 +164,24 @@ impl Window {
         }
         self.start = next;
         true
+    }
+
+    /// What the frame being written has of channel `i` of the machine.
+    pub(super) fn value(&self, i: usize) -> Option<f64> {
+        #[cfg(target_os = "macos")]
+        if let Some((values, _)) = self.written() {
+            return values.get(i).copied().flatten();
+        }
+        self.values[i].get()
+    }
+
+    /// The highest the processor was in the frame being written.
+    pub(super) fn peak(&self) -> f32 {
+        #[cfg(target_os = "macos")]
+        if let Some(&(_, peak)) = self.written() {
+            return peak;
+        }
+        self.cpu_peak
     }
 
     fn reset(&mut self) {
@@ -212,6 +240,9 @@ pub struct HistoryRecorder {
     /// Tests hand over samples faster than their times say.
     #[cfg(all(test, target_os = "macos"))]
     pub(super) awake_all_along: bool,
+    /// And say when the recording ends.
+    #[cfg(all(test, target_os = "macos"))]
+    pub(super) ends_at: Option<i64>,
 }
 
 /// Adds a sample's GPU use of one process to its sums by adapter: the
@@ -297,6 +328,8 @@ impl HistoryRecorder {
             pace: Pace::default(),
             #[cfg(all(test, target_os = "macos"))]
             awake_all_along: false,
+            #[cfg(all(test, target_os = "macos"))]
+            ends_at: None,
             dir,
             file: None,
             window: Window::default(),
@@ -455,6 +488,8 @@ impl HistoryRecorder {
         w.samples = w.samples.saturating_add(1);
         #[cfg(target_os = "macos")]
         let weight = w.cover(step);
+        #[cfg(target_os = "macos")]
+        w.moved(&values);
         #[cfg(not(target_os = "macos"))]
         let weight = 1;
         w.values.resize(values.len(), Mean::default());
@@ -565,9 +600,7 @@ impl HistoryRecorder {
             && let Some(reach) = self.window.reach(s, step)
         {
             let values = readings(&mut self.catalog, s, groups);
-            for (mean, v) in self.window.values.iter_mut().zip(values) {
-                mean.add_over(v, reach.before as u32);
-            }
+            self.window.reached(values, s.system.cpu, reach);
         }
         self.window
             .settle(Some((s, step)), groups, &self.gpu_adapters);
@@ -663,6 +696,13 @@ impl HistoryRecorder {
             return;
         }
         loop {
+            #[cfg(target_os = "macos")]
+            w.frame(|i| {
+                self.catalog
+                    .rows
+                    .get(i)
+                    .is_some_and(|c| c.unit == "bytesPerSecond")
+            });
             match self.write(&w) {
                 Ok(false) => (),
                 Ok(true) => {
@@ -704,6 +744,8 @@ impl HistoryRecorder {
         } else {
             self.window.last
         };
+        #[cfg(all(test, target_os = "macos"))]
+        let ts = self.ends_at.unwrap_or(ts);
         if self.clock_is_live && self.window.samples > 0 {
             let since_last = ts.saturating_sub(self.window.last);
             #[cfg(target_os = "macos")]
@@ -756,7 +798,10 @@ impl HistoryRecorder {
             return Ok(false);
         }
         let picked = select(
-            w.procs.values().filter(|p| p.measured).collect(),
+            w.procs
+                .values()
+                .filter(|p| p.measured && p.in_frame())
+                .collect(),
             self.recording.processes,
             |p, metric| {
                 let n = p.divisor(w.samples);
