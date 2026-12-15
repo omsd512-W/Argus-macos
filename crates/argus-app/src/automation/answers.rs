@@ -12,6 +12,7 @@
 //! Quantities carry their unit in their name (`memoryMiB`, `readKiBps`);
 //! what is not known is null, never 0.
 
+use std::collections::BTreeMap;
 use std::ops::Range;
 use std::path::Path;
 use std::sync::Arc;
@@ -407,6 +408,24 @@ fn process_row(p: &ProcessRow, network: bool, time: &Times<'_>) -> Value {
     row
 }
 
+/// Group and order by the same spelling as the rules and the history
+/// recorder. The displayed name is stable even if the roster is reordered.
+fn programs_by_name<'a>(
+    rows: impl IntoIterator<Item = &'a ProcessRow>,
+) -> Vec<(&'a str, Vec<&'a ProcessRow>)> {
+    let mut groups: BTreeMap<String, Vec<&ProcessRow>> = BTreeMap::new();
+    for p in rows {
+        groups.entry(p.name.to_lowercase()).or_default().push(p);
+    }
+    groups
+        .into_values()
+        .map(|members| {
+            let name = members.iter().map(|p| p.name.as_ref()).min().unwrap();
+            (name, members)
+        })
+        .collect()
+}
+
 fn processes(
     sources: &dyn Sources,
     sort: ProcessSort,
@@ -429,15 +448,7 @@ fn processes(
         "matched": matched,
     });
     if by_name {
-        // name (lower case) → (shown name, processes, sums)
-        let mut groups: Vec<(String, Vec<&ProcessRow>)> = Vec::new();
-        rows.sort_by_key(|p| p.name.to_lowercase());
-        for p in rows {
-            match groups.last_mut() {
-                Some((key, members)) if key.eq_ignore_ascii_case(&p.name) => members.push(p),
-                _ => groups.push((p.name.to_string(), vec![p])),
-            }
-        }
+        let mut groups = programs_by_name(rows);
         let total = |members: &[&ProcessRow], f: &dyn Fn(&ProcessRow) -> f64| {
             members.iter().map(|p| f(p)).sum::<f64>()
         };
@@ -511,10 +522,11 @@ fn process(sources: &dyn Sources, pid: u32) -> Result<Value, Refused> {
         .iter()
         .filter(|q| q.ppid == p.pid && q.create_time.0 >= p.create_time.0 && q.pid != p.pid)
         .collect();
-    let mut child_names: Vec<&str> = children.iter().map(|q| &*q.name).collect();
-    child_names.sort_unstable_by_key(|n| n.to_lowercase());
-    child_names.dedup_by(|a, b| a.eq_ignore_ascii_case(b));
-    child_names.truncate(10);
+    let child_names: Vec<_> = programs_by_name(children.iter().copied())
+        .into_iter()
+        .take(10)
+        .map(|(name, _)| name)
+        .collect();
     let windows: Vec<&str> = snapshot
         .windows
         .iter()

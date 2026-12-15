@@ -366,6 +366,43 @@ fn processes_are_sorted_limited_and_grouped_by_name() {
 }
 
 #[test]
+fn grouping_and_child_names_use_the_same_unicode_case_mapping() {
+    let mut fake = machine();
+    let rows = [
+        row(400, 1, "Éditeur", 15., 10),
+        row(401, 1, "éditeur", 20., 20),
+        row(402, 1, "Éditeur", 25., 30),
+    ];
+    for order in [[0, 1, 2], [0, 2, 1], [1, 2, 0]] {
+        let mut processes = vec![row(1, 0, "parent", 0., 0)];
+        processes.extend(order.map(|i| rows[i].clone()));
+        fake.snapshot = Some(Arc::new(Snapshot {
+            timestamp: NOW,
+            processes,
+            ..Default::default()
+        }));
+        let result = ask(
+            &fake,
+            Query::Processes {
+                sort: ProcessSort::Cpu,
+                limit: 10,
+                name: Some("éditeur".into()),
+                by_name: true,
+            },
+        )
+        .unwrap();
+        assert_eq!(result["groups"], 1);
+        let group = &result["programs"][0];
+        assert_eq!(group["processes"], 3);
+        assert_eq!(group["cpuPercent"], 60.);
+        assert_eq!(group["memoryMiB"], 60.);
+        let parent = ask(&fake, Query::Process { pid: 1 }).unwrap();
+        assert_eq!(parent["children"]["names"], json!([group["name"]]));
+        assert_eq!(parent["children"]["count"], 3);
+    }
+}
+
+#[test]
 fn a_process_names_its_parent_and_children() {
     let fake = machine();
     let browser = ask(&fake, Query::Process { pid: 100 }).unwrap();
