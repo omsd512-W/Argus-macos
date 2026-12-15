@@ -1259,3 +1259,116 @@ fn a_new_program_cannot_pay_the_old_programs_missing_interval() {
     let before = frame(&run.dir, BASE + 5_000).unwrap();
     assert_eq!(of(&before, "same").io, 0.);
 }
+
+#[test]
+fn a_change_in_quota_does_not_cut_a_delayed_cpu_gpu_or_traffic_reading() {
+    for (schedule, late) in [
+        ([0, 5000, 10000, 15000, 20000, 25000], 2),
+        ([0, 2000, 6000, 8000, 10000, 15000], 3),
+        ([0, 1500, 6700, 10700, 11700, 24000], 3),
+    ] {
+        for mask in 0..8u8 {
+            let mut run = Recorded::new("quota-and-clocks");
+            let end = *schedule.last().unwrap();
+            run.rec.clock_is_live = true;
+            run.rec.ends_at = Some(BASE + end);
+            run.rec.awake_all_along = true;
+            for (i, &at) in schedule.iter().enumerate() {
+                if i == late {
+                    run.rec.configure(Recording {
+                        processes: 40,
+                        ..Default::default()
+                    });
+                }
+                if i == late + 1 {
+                    run.rec.configure(Recording::default());
+                }
+                let elapsed = |bit| {
+                    let ms = match i {
+                        0 => 1000,
+                        _ if i == late && mask & bit != 0 => 0,
+                        _ if i == late + 1 && mask & bit != 0 => at - schedule[i - 2],
+                        _ => at - schedule[i - 1],
+                    };
+                    Some(Duration::from_millis(ms as u64))
+                };
+                let mut p = busy(727, "worker", 2_000);
+                p.gpu = 30.;
+                p.net_received = 1_000;
+                p.sampled.counters_over = elapsed(1);
+                p.sampled.gpu_over = elapsed(2);
+                p.sampled.traffic_over = elapsed(4);
+                run.sample(at, vec![p]);
+            }
+            run.close();
+            let t = table(&run.dir, BASE, BASE + end + 1, "cpu", 0);
+            let p = &t.processes[0];
+            assert_eq!(
+                (t.recorded, p.cpu, p.gpu, p.io, p.net, p.disk_write),
+                (
+                    end + 1,
+                    50.,
+                    30.,
+                    2 * end as u64,
+                    Some(end as u64),
+                    Some(2 * end as u64)
+                ),
+                "{schedule:?} {mask}"
+            );
+        }
+    }
+}
+
+#[test]
+fn delayed_boundaries_use_the_settings_that_were_current_when_sampled() {
+    let quota = |disk| Recording {
+        groups: RecordGroups {
+            process_disk: disk,
+            ..RecordGroups::default()
+        },
+        ..Recording::default()
+    };
+    let sample = |at: i64, dt: u64| {
+        let mut p = busy(700, "writer", 2_000);
+        p.sampled.counters_over = Some(Duration::from_secs(dt));
+        snapshot(BASE + at * 1_000, 0., vec![p])
+    };
+    for disk in [false, true] {
+        for finish in ["resume", "stop", "clear"] {
+            let mut run = Recorded::new("delayed-settings");
+            run.rec.awake_all_along = true;
+            run.rec.configure(quota(disk));
+            run.rec.record(&sample(0, 1));
+            run.rec.record(&sample(3, 3));
+            run.rec.configure(quota(!disk));
+            run.rec.record(&sample(6, 0));
+            run.rec.configure(quota(disk));
+            if finish == "clear" {
+                run.rec.clear().unwrap();
+            }
+            if finish != "stop" {
+                run.rec.record(&sample(12, 9));
+                run.rec.record(&sample(15, 3));
+            }
+            run.close();
+            let data = every_frame(&run.dir, BASE, BASE + 20_000);
+            let intervals: Vec<_> = data
+                .iter()
+                .filter(|f| f.ts < BASE + 15_000)
+                .map(|f| ((f.ts - BASE) / 1_000, of(f, "writer").disk_write.is_some()))
+                .collect();
+            let expected = match finish {
+                "resume" => vec![(0, disk), (5, !disk), (10, disk)],
+                "stop" => vec![(0, disk), (5, !disk)],
+                _ => vec![(12, disk)],
+            };
+            assert_eq!(intervals, expected, "{finish} {disk}");
+            if finish == "resume" {
+                assert_eq!(
+                    process_written(&data[..3], 700),
+                    if disk { 20_000. } else { 10_000. }
+                );
+            }
+        }
+    }
+}

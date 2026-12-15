@@ -181,11 +181,13 @@ impl Reading {
     }
     /// A delayed reading can span already sealed frames. Only use its
     /// overlap with the still open window; do not relocate earlier use.
-    fn trim(&mut self, prior: &Spent, open: f64) {
-        for (dt, fresh) in self.over.iter_mut().zip(prior.fresh) {
-            if fresh == Some(false) {
-                *dt = dt.min(open);
-            }
+    fn trim(&mut self, prior: &Spent, open: f64, step: f64) {
+        for (dt, clock) in self.over.iter_mut().zip(prior.clocks) {
+            *dt = match clock {
+                Clock::Repeated => dt.min(open),
+                Clock::Split => dt.min(step),
+                _ => *dt,
+            };
         }
     }
 
@@ -208,6 +210,16 @@ impl Reading {
     }
 }
 
+#[derive(Default, Clone, Copy, PartialEq)]
+enum Clock {
+    #[default]
+    Snapshot,
+    Fresh,
+    Repeated,
+    // Part of the next observation already completed this window.
+    Split,
+}
+
 /// A window has its own samples (all in its first frame) and, at most,
 /// one reading extending into it from the following window. Only that
 /// latter amount needs dividing among the frames as they are written.
@@ -223,8 +235,7 @@ pub(super) struct Spent {
     sample: u32,
     now: Levels,
     before: Levels,
-    // None for a source on the sampler clock, false for a repeated reading.
-    fresh: [Option<bool>; 3],
+    clocks: [Clock; 3],
     available: bool,
     gpu: f64,
     shares: GpuShares,
@@ -259,7 +270,7 @@ impl ProcAcc {
     ) {
         let mut read = Reading::new(p, step.ms, groups);
         if step.unbroken {
-            read.trim(&self.spent, coverage.ms);
+            read.trim(&self.spent, coverage.ms, step.ms.unwrap_or_default());
         }
         if !(p.stale || p.sample_reused || p.counters_pending)
             || p.gpu > 0.
@@ -271,7 +282,11 @@ impl ProcAcc {
         }
         let spent = &mut self.spent;
         spent.sample = sample;
-        spent.fresh = timers(p).map(|t| t.map(|dt| !dt.is_zero()));
+        spent.clocks = timers(p).map(|t| match t {
+            None => Clock::Snapshot,
+            Some(Duration::ZERO) => Clock::Repeated,
+            Some(_) => Clock::Fresh,
+        });
         let over = spent.carry.take().unwrap_or(read.over);
         // Only actual readings can establish the level at an unsampled
         // stop. A repeated sample must not displace the last good one.
@@ -311,7 +326,7 @@ impl ProcAcc {
             }
         }
         for (i, axis) in [0, 1, 0].into_iter().enumerate() {
-            if spent.fresh[axis] != Some(false) {
+            if spent.clocks[axis] != Clock::Repeated {
                 fill.levels[i] += left * spent.now[i].min(other[i]);
             }
         }
@@ -579,7 +594,11 @@ impl Window {
         let prior = self.procs.get(&*key);
         let same = prior.is_some_and(|process| process.name == p.name);
         if let Some(process) = prior.filter(|_| same) {
-            reading.trim(&process.spent, (reach.at - self.start) as f64);
+            reading.trim(
+                &process.spent,
+                (reach.at - self.start) as f64,
+                reach.before + reach.after,
+            );
         }
         let mut shared = reading.over.map(|ms| (ms - reach.after).max(0.));
         if !same {
@@ -664,11 +683,11 @@ fn instance(p: &crate::ProcessRow) -> std::borrow::Cow<'_, str> {
 impl Window {
     /// A boundary with a repeated counter can still be completed by the
     /// next sample. A permanently unavailable source never holds up a frame.
-    pub(super) fn awaits(&self, next: &Snapshot) -> bool {
+    pub(super) fn awaits(&self, next: &Snapshot, changed: bool) -> bool {
         self.samples > 0
             && next.processes.len() <= MAX_INSTANCES
             && next.timestamp - self.last <= LONGEST_STEP_MS
-            && align(next.timestamp, 0, FRAME_MS) > align(self.start, 0, FRAME_MS)
+            && (changed || align(next.timestamp, 0, FRAME_MS) > align(self.start, 0, FRAME_MS))
             && next.processes.iter().any(|p| {
                 let clocks = timers(p);
                 clocks.contains(&Some(Duration::ZERO))
@@ -676,10 +695,12 @@ impl Window {
                         prior.name == p.name
                             && prior
                                 .spent
-                                .fresh
+                                .clocks
                                 .into_iter()
                                 .zip(clocks)
-                                .any(|(seen, dt)| seen == Some(true) && dt == Some(Duration::ZERO))
+                                .any(|(seen, dt)| {
+                                    seen == Clock::Fresh && dt == Some(Duration::ZERO)
+                                })
                     })
             })
     }
@@ -690,27 +711,26 @@ impl Window {
 /// Nothing else changes, in particular the GPU has its own clock.
 pub(super) fn recover(
     old: &mut Snapshot,
-    next: &mut std::borrow::Cow<'_, Snapshot>,
+    next: &Snapshot,
     ran: i64,
     start: i64,
-) {
+) -> Vec<(usize, [bool; 3])> {
+    let mut split_rows = Vec::new();
     let gap = next.timestamp - old.timestamp;
     if !(1..=LONGEST_STEP_MS).contains(&gap) || gap.abs_diff(ran) > CLOCKS_APART_MS {
-        return;
+        return split_rows;
     }
     let split = Duration::from_millis(gap as u64);
     let bound = Duration::from_millis((old.timestamp - start).max(0) as u64);
     let mut rows: HashMap<_, _> = old
         .processes
         .iter_mut()
-        .filter(|p| timers(p).contains(&Some(Duration::ZERO)))
-        .map(|p| (p.pid, p))
+        .enumerate()
+        .filter(|(_, p)| timers(p).contains(&Some(Duration::ZERO)))
+        .map(|(i, p)| (p.pid, (i, p)))
         .collect();
-    if rows.is_empty() {
-        return;
-    }
-    for p in &mut next.to_mut().processes {
-        let Some(prior) = rows.remove(&p.pid) else {
+    for p in &next.processes {
+        let Some((i, prior)) = rows.remove(&p.pid) else {
             continue;
         };
         if prior.instance_key != p.instance_key
@@ -720,22 +740,23 @@ pub(super) fn recover(
         {
             continue;
         }
-        let divide = |first: &mut Option<Duration>, last: &mut Option<Duration>| {
+        let divide = |first: &mut Option<Duration>, last: Option<Duration>| {
             if *first != Some(Duration::ZERO) {
                 return false;
             }
-            let Some(whole) = *last else { return false };
-            if whole <= split {
+            let Some(whole) = last.filter(|&t| t > split) else {
                 return false;
-            }
+            };
             *first = Some((whole - split).min(bound));
-            *last = Some(split);
             true
         };
-        if divide(
-            &mut prior.sampled.counters_over,
-            &mut p.sampled.counters_over,
-        ) {
+        let cpu = divide(&mut prior.sampled.counters_over, p.sampled.counters_over);
+        let gpu = divide(&mut prior.sampled.gpu_over, p.sampled.gpu_over);
+        let net = divide(&mut prior.sampled.traffic_over, p.sampled.traffic_over);
+        if cpu || gpu || net {
+            split_rows.push((i, [cpu, gpu, net]));
+        }
+        if cpu {
             prior.cpu = p.cpu;
             prior.power = p.power;
             prior.io_read = p.io_read;
@@ -744,13 +765,28 @@ pub(super) fn recover(
             prior.disk_read = p.disk_read;
             prior.disk_write = p.disk_write;
         }
-        if divide(&mut prior.sampled.gpu_over, &mut p.sampled.gpu_over) {
+        if gpu {
             prior.gpu = p.gpu;
             prior.gpu_engines.clone_from(&p.gpu_engines);
         }
-        if divide(&mut prior.sampled.traffic_over, &mut p.sampled.traffic_over) {
+        if net {
             prior.net_received = p.net_received;
             prior.net_sent = p.net_sent;
+        }
+    }
+    split_rows
+}
+
+impl Window {
+    pub(super) fn carry_splits(&mut self, s: &Snapshot, rows: Vec<(usize, [bool; 3])>) {
+        for (i, mask) in rows {
+            if let Some(proc) = self.procs.get_mut(&*instance(&s.processes[i])) {
+                for (clock, split) in proc.spent.clocks.iter_mut().zip(mask) {
+                    if split {
+                        *clock = Clock::Split;
+                    }
+                }
+            }
         }
     }
 }

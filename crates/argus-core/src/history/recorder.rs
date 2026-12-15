@@ -220,7 +220,7 @@ pub struct HistoryRecorder {
     baseline: Option<(Box<Snapshot>, i64)>,
     /// A boundary whose repeated counters get one more sample to arrive.
     #[cfg(target_os = "macos")]
-    delayed: Option<(Box<Snapshot>, i64)>,
+    delayed: Option<(Box<Snapshot>, i64, Option<Recording>)>,
     /// Tests hand over samples faster than their times say.
     #[cfg(all(test, target_os = "macos"))]
     pub(super) awake_all_along: bool,
@@ -363,31 +363,32 @@ impl HistoryRecorder {
         let awake = unbiased_ms();
         #[cfg(target_os = "macos")]
         {
-            let mut next = std::borrow::Cow::Borrowed(s);
-            if let Some((mut late, then)) = self.delayed.take() {
+            if let Some((mut late, then, settings)) = self.delayed.take() {
                 if s.timestamp < late.timestamp {
-                    self.delayed = Some((late, then));
+                    self.delayed = Some((late, then, settings));
                     return;
                 }
-                let options = self.pending_recording.take();
+                // Apply this sample's settings at its own boundary, even if
+                // the user has changed them again while it was pending.
+                let latest = self.pending_recording.unwrap_or(self.recording);
+                self.pending_recording = settings;
                 let now = self.awake_at(s.timestamp, awake);
                 let before = self.awake_at(late.timestamp, then);
-                if let Some((now, before)) = now.zip(before) {
-                    recover(&mut late, &mut next, now - before, self.window.start);
-                }
+                let splits = now
+                    .zip(before)
+                    .map(|(now, before)| recover(&mut late, s, now - before, self.window.start))
+                    .unwrap_or_default();
                 self.record_sample(&late, then);
-                self.pending_recording = options;
+                self.window.carry_splits(&late, splits);
+                self.configure(latest);
             }
-            if self.pending_recording.is_none()
-                && self.awake_at(s.timestamp, awake).is_some()
-                && self.window.awaits(&next)
+            if self.awake_at(s.timestamp, awake).is_some()
+                && self.window.awaits(s, self.pending_recording.is_some())
             {
-                self.delayed = Some((Box::new(next.into_owned()), awake));
-            } else {
-                self.record_sample(&next, awake);
+                self.delayed = Some((Box::new(s.clone()), awake, self.pending_recording));
+                return;
             }
         }
-        #[cfg(not(target_os = "macos"))]
         self.record_sample(s, awake);
     }
 
@@ -780,8 +781,8 @@ impl HistoryRecorder {
             return;
         }
         #[cfg(target_os = "macos")]
-        if let Some((late, awake)) = self.delayed.take() {
-            self.pending_recording = None;
+        if let Some((late, awake, settings)) = self.delayed.take() {
+            self.pending_recording = settings;
             self.record_sample(&late, awake);
         }
         self.stopped = true;
