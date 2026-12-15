@@ -5,6 +5,10 @@
 //! in mWh. Both are converted with the cells' nominal voltage, the one a
 //! battery's rated energy is given by: the voltage of the moment would make
 //! the designed capacity rise while charging.
+//!
+//! macOS 27 moved the charges and the temperature out of the entry itself,
+//! into its `BatteryData` and that of the pack below it. Each is looked for
+//! in all of these (`Readings::counted`).
 
 use std::{
     sync::Arc,
@@ -12,8 +16,9 @@ use std::{
 };
 
 use super::{
-    CFArrayGetCount, CFArrayGetTypeID, CFGetTypeID, IoObject, dictionary, dictionary_of, number,
-    property_boolean, property_number, property_string, release, release_object, services, string,
+    CFArrayGetCount, CFArrayGetTypeID, CFGetTypeID, CFTypeRef, IoObject, dictionary, dictionary_of,
+    number, property_boolean, property_number, property_string, release, release_object, services,
+    string,
 };
 use crate::hardware::{BatteryInfo, BatteryStats};
 
@@ -59,6 +64,22 @@ struct Readings {
     serial: String,
 }
 
+/// A number by its name in one of the places the controller keeps them.
+type Numbers<'a> = dyn Fn(&str) -> Option<i64> + 'a;
+
+/// The data of the pack, which macOS 27 lists below the battery: to be
+/// released when done. No Mac has more than one.
+fn pack_data() -> Option<CFTypeRef> {
+    let mut found = None;
+    for pack in services("AppleSmartBatteryPack") {
+        if found.is_none() {
+            found = dictionary_of(pack, "BatteryData");
+        }
+        release_object(pack);
+    }
+    found
+}
+
 impl Batteries {
     pub(super) fn sample(&mut self, now: Instant) -> Vec<BatteryStats> {
         if self.absent_until.is_some_and(|until| now < until) {
@@ -94,22 +115,12 @@ impl Readings {
         if property_boolean(entry, "BatteryInstalled") != Some(true) {
             return None;
         }
-        let number_of = |name| property_number(entry, name);
         let flag = |name| property_boolean(entry, name) == Some(true);
         let text = |name| property_string(entry, name).unwrap_or_default();
+        let data = dictionary_of(entry, "BatteryData");
+        let pack = pack_data();
+        let within = |data: Option<CFTypeRef>, name: &str| dictionary(data?, name).and_then(number);
         let mut readings = Self {
-            level: number_of("CurrentCapacity"),
-            full_level: number_of("MaxCapacity"),
-            charge: number_of("AppleRawCurrentCapacity"),
-            full_charge: number_of("NominalChargeCapacity")
-                .or_else(|| number_of("AppleRawMaxCapacity")),
-            designed_charge: number_of("DesignCapacity"),
-            cells: None,
-            cycles: number_of("CycleCount"),
-            millivolts: number_of("Voltage"),
-            milliamperes: number_of("Amperage"),
-            centidegrees: number_of("Temperature"),
-            minutes_left: number_of("TimeRemaining"),
             charging: flag("IsCharging"),
             charged: flag("FullyCharged"),
             plugged_in: flag("ExternalConnected"),
@@ -117,23 +128,52 @@ impl Readings {
             model: text("DeviceName"),
             manufacturer: text("Manufacturer"),
             serial: text("Serial"),
+            ..Self::counted(
+                &|name| property_number(entry, name),
+                &|name| within(data, name),
+                &|name| within(pack, name),
+            )
         };
-        // Some models keep part of it only among the gauge's own data.
-        if let Some(data) = dictionary_of(entry, "BatteryData") {
+        if let Some(data) = data {
             readings.cells = dictionary(data, "CellVoltage").and_then(|cells| unsafe {
                 (CFGetTypeID(cells) == CFArrayGetTypeID()).then(|| CFArrayGetCount(cells) as i64)
             });
-            let gauge = |name| dictionary(data, name).and_then(number);
-            readings.designed_charge = readings.designed_charge.or_else(|| gauge("DesignCapacity"));
-            readings.cycles = readings.cycles.or_else(|| gauge("CycleCount"));
             if readings.serial.is_empty() {
                 readings.serial = dictionary(data, "Serial")
                     .and_then(string)
                     .unwrap_or_default();
             }
-            release(data);
         }
+        data.into_iter().chain(pack).for_each(release);
         Some(readings)
+    }
+
+    /// The numbers alone, from those of the entry itself, of its
+    /// `BatteryData` and of its pack's, by name. The same name means the same
+    /// in each, but for the levels: `BatteryData` has a `CurrentCapacity` of
+    /// its own, and no charge is ever told by that name.
+    fn counted(entry: &Numbers, data: &Numbers, pack: &Numbers) -> Self {
+        // A charge that is not kept where it is asked for may be there as 0.
+        let charge = |name: &str| {
+            [entry, data, pack]
+                .iter()
+                .find_map(|numbers| numbers(name).filter(|value| *value > 0))
+        };
+        Self {
+            level: entry("CurrentCapacity"),
+            full_level: entry("MaxCapacity"),
+            charge: charge("AppleRawCurrentCapacity").or_else(|| charge("RemainingCapacity")),
+            full_charge: charge("NominalChargeCapacity")
+                .or_else(|| charge("AppleRawMaxCapacity"))
+                .or_else(|| charge("FullChargeCapacity")),
+            designed_charge: charge("DesignCapacity"),
+            cycles: entry("CycleCount").or_else(|| data("CycleCount")),
+            millivolts: entry("Voltage"),
+            milliamperes: entry("Amperage"),
+            centidegrees: entry("Temperature").or_else(|| pack("Temperature")),
+            minutes_left: entry("TimeRemaining"),
+            ..Self::default()
+        }
     }
 
     fn cells(&self) -> Option<i64> {
@@ -292,6 +332,78 @@ mod tests {
             };
             assert_eq!(readings.cells(), Some(cells), "{millivolts}");
         }
+    }
+
+    fn counted(
+        entry: &[(&str, i64)],
+        data: &[(&str, i64)],
+        pack: &[(&str, i64)],
+    ) -> Option<BatteryStats> {
+        fn of<'a>(known: &'a [(&str, i64)]) -> impl Fn(&str) -> Option<i64> + 'a {
+            move |name| Some(known.iter().find(|(key, _)| *key == name)?.1)
+        }
+        Readings::counted(&of(entry), &of(data), &of(pack)).stats()
+    }
+
+    /// The same battery, by where each system keeps its numbers.
+    #[test]
+    fn charges_are_found_wherever_the_system_keeps_them() {
+        const LEVEL: [(&str, i64); 4] = [
+            ("CurrentCapacity", 81),
+            ("MaxCapacity", 100),
+            ("CycleCount", 0),
+            ("Voltage", 11_900),
+        ];
+        let with = |more: &[(&'static str, i64)]| [&LEVEL, more].concat();
+        // Until macOS 26, all on the entry; `BatteryData` repeats some.
+        let before = counted(
+            &with(&[
+                ("AppleRawCurrentCapacity", 4_918),
+                ("AppleRawMaxCapacity", 5_100),
+                ("NominalChargeCapacity", 5_118),
+                ("DesignCapacity", 6_075),
+                ("Temperature", 3_092),
+            ]),
+            &[("CurrentCapacity", 81), ("DesignCapacity", 6_075)],
+            &[],
+        )
+        .unwrap();
+        assert_eq!(before.capacity, Some(56_360));
+        assert_eq!(before.info.full_capacity, Some(58_652));
+        assert_eq!(before.info.designed_capacity, Some(69_619));
+        assert_eq!(before.info.cycle_count, Some(0));
+        assert_eq!(before.temperature, Some(30.92));
+
+        // macOS 27: the charges in `BatteryData`, the temperature in the pack.
+        let data = [
+            ("CurrentCapacity", 81),
+            ("RemainingCapacity", 4_918),
+            ("NominalChargeCapacity", 5_118),
+            ("FullChargeCapacity", 5_100),
+            ("DesignCapacity", 6_075),
+        ];
+        let pack = [
+            ("AppleRawCurrentCapacity", 4_918),
+            ("AppleRawMaxCapacity", 5_100),
+            ("DesignCapacity", 6_075),
+            ("Temperature", 3_092),
+        ];
+        let after = counted(&LEVEL, &data, &pack).unwrap();
+        assert_eq!(after.info, before.info);
+        assert_eq!(
+            (after.percent, after.capacity, after.temperature),
+            (before.percent, before.capacity, before.temperature)
+        );
+
+        // In the pack alone, and with places kept empty before it.
+        let empty = data.map(|(name, _)| (name, 0));
+        let pack_only = counted(&LEVEL, &empty, &pack).unwrap();
+        assert_eq!(pack_only.capacity, before.capacity);
+        assert_eq!(pack_only.info.full_capacity, Some(58_446));
+        // A percentage is not taken for a charge.
+        let none = counted(&LEVEL, &data[..1], &[]).unwrap();
+        assert_eq!((none.capacity, none.info.full_capacity), (None, None));
+        assert_eq!((none.percent, none.temperature), (81., None));
     }
 
     #[test]

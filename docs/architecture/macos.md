@@ -228,6 +228,8 @@ IOReport 没有公开文档，在运行时按名称查找，系统不再提供�
 
 电池取自 IOKit 的 `AppleSmartBattery`（`mac/battery.rs`），不需要更高权限。系统以毫安时计量容量，Argus 按每节 3.82 V 的额定电压换算为瓦时，与 Apple 标注的额定容量相差不超过 1%。没有电池的机型每分钟重新查询一次。
 
+macOS 27 把容量移到该条目的 `BatteryData` 中，温度移到下一级的 `AppleSmartBatteryPack`。读取时依次查找这三处，较早的系统仍以条目自身的读数为准。满充容量优先取 `NominalChargeCapacity`，与系统设置中的“最大容量”口径一致。
+
 ## 服务与启动项
 
 服务即 launchd 的任务（`mac_launchd.rs`、`services/launchd.rs`），经 `launchctl print` 列出系统域与当前用户的两个域，名称为完整目标，如 `system/com.openssh.sshd`。
