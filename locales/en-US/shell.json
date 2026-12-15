@@ -34,6 +34,7 @@
     "confirm": {
       "minimized": {
         "title": "Refresh more often while minimized?",
+        "title@mac": "Refresh more often while minimized to the Dock?",
         "body": "While its window is minimized, Argus will sample every process and sensor every {seconds} s. Intervals under 5 seconds noticeably increase CPU use and power draw, especially on battery. History and rules work fine at the default 5 seconds."
       },
       "tray": {

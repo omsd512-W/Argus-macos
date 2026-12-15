@@ -329,6 +329,7 @@
     "intervalDesc": "Kürzere Intervalle ergeben feinere Diagramme, führen aber dazu, dass Argus selbst mehr Ressourcen verbraucht.",
     "minimized": {
       "title": "Intervall bei minimiertem Fenster",
+      "title@mac": "Intervall bei ins Dock minimiertem Fenster",
       "desc": "Längere Intervalle verringern den Hintergrundaufwand, verzögern die Anwendung von Regeln auf neue Programme aber um bis zu ein Intervall. Über 5 Sekunden wird auch der Verlauf seltener aufgezeichnet. Solange die Desktop- oder Taskleistenanzeige zu sehen ist, gilt das Aktualisierungsintervall.",
       "desc@mac": "Längere Intervalle verringern den Hintergrundaufwand, verzögern die Anwendung von Regeln auf neue Programme aber um bis zu ein Intervall. Über 5 Sekunden wird auch der Verlauf seltener aufgezeichnet. Solange die Desktopanzeige zu sehen ist, gilt das Aktualisierungsintervall."
     },
@@ -481,7 +482,9 @@
     "monitorPace": {
       "desktop": "Die Desktopanzeige ist eingeschaltet: Dieses Intervall gilt derzeit nicht, Daten werden alle {seconds} s erfasst.",
       "taskbar": "Die Taskleistenanzeige ist eingeschaltet: Dieses Intervall gilt derzeit nicht, Daten werden alle {seconds} s erfasst.",
-      "both": "Desktop- und Taskleistenanzeige sind eingeschaltet: Dieses Intervall gilt derzeit nicht, Daten werden alle {seconds} s erfasst."
+      "taskbar@mac": "Die Menüleistenanzeige ist eingeschaltet: Dieses Intervall gilt derzeit nicht, Daten werden alle {seconds} s erfasst.",
+      "both": "Desktop- und Taskleistenanzeige sind eingeschaltet: Dieses Intervall gilt derzeit nicht, Daten werden alle {seconds} s erfasst.",
+      "both@mac": "Desktop- und Menüleistenanzeige sind eingeschaltet: Dieses Intervall gilt derzeit nicht, Daten werden alle {seconds} s erfasst."
     }
   },
   "rules": {

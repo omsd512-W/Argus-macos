@@ -4,12 +4,14 @@
     "tray@mac": "Barra de menus",
     "desktop": "Monitor da área de trabalho",
     "taskbar": "Monitor da barra de tarefas",
+    "taskbar@mac": "Monitor da barra de menus",
     "thresholds": "Limites",
     "planned": "Mais componentes"
   },
   "tray": {
     "icon": {
       "title": "Ícone da bandeja",
+      "title@mac": "Ícone da barra de menus",
       "desc": "Tendência exibe as amostras mais recentes da CPU em colunas, Distribuição acende uma grade de pontos para o uso atual e Número exibe a porcentagem; todos os três ficam âmbar ou vermelhos conforme os limites de uso da CPU, âmbar a partir de 80% por padrão. Corrida ajusta a velocidade do gato conforme o uso da CPU e a cor conforme o uso de memória: âmbar a partir de 70%, vermelho a partir de 90%.",
       "logo": "Ícone do aplicativo",
       "load": "Tendência",
@@ -45,6 +47,7 @@
       "lost": "Indisponível enquanto oculto",
       "icon": {
         "title": "Ícone da bandeja",
+        "title@mac": "Ícone da barra de menus",
         "desc": "O Argus deixa de aparecer na área de notificação, e não é mais possível mostrar ou ocultar a janela clicando no ícone."
       },
       "card": {
@@ -256,6 +259,7 @@
   },
   "taskbar": {
     "title": "Monitor da barra de tarefas",
+    "title@mac": "Monitor da barra de menus",
     "desc": "Exibe as leituras escolhidas na barra de tarefas. Clique para exibir ou ocultar a janela; clique com o botão direito para abrir um painel e ajustar o estilo e as leituras exibidas.",
     "place": {
       "title": "Posição",

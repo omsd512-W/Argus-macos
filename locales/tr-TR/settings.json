@@ -329,6 +329,7 @@
     "intervalDesc": "Kısa aralıklar daha ayrıntılı grafikler verir ancak Argus'un kendisinin daha fazla kaynak kullanmasına neden olur.",
     "minimized": {
       "title": "Simge durumundayken yenileme hızı",
+      "title@mac": "Dock’a küçültüldüğünde yenileme aralığı",
       "desc": "Uzun aralıklar arka planda daha az maliyetlidir; ancak kuralların yeni başlatılan programlara uygulanması bir aralık kadar sürebilir ve 5 saniyenin üzerinde geçmiş daha seyrek kaydedilir. Masaüstü veya görev çubuğu izleyicisi gösterilirken örnekleme yenileme hızını izler.",
       "desc@mac": "Uzun aralıklar arka planda daha az maliyetlidir; ancak kuralların yeni başlatılan programlara uygulanması bir aralık kadar sürebilir ve 5 saniyenin üzerinde geçmiş daha seyrek kaydedilir. Masaüstü izleyicisi gösterilirken örnekleme yenileme hızını izler."
     },
@@ -481,7 +482,9 @@
     "monitorPace": {
       "desktop": "Masaüstü izleyicisi açık: bu aralık uygulanmaz ve örnekleme her {seconds} sn'de bir yapılır.",
       "taskbar": "Görev çubuğu izleyicisi açık: bu aralık uygulanmaz ve örnekleme her {seconds} sn'de bir yapılır.",
-      "both": "Masaüstü ve görev çubuğu izleyicileri açık: bu aralık uygulanmaz ve örnekleme her {seconds} sn'de bir yapılır."
+      "taskbar@mac": "Menü çubuğu izleyicisi açık: bu aralık uygulanmaz ve örnekleme her {seconds} sn'de bir yapılır.",
+      "both": "Masaüstü ve görev çubuğu izleyicileri açık: bu aralık uygulanmaz ve örnekleme her {seconds} sn'de bir yapılır.",
+      "both@mac": "Masaüstü ve menü çubuğu izleyicileri açık: bu aralık uygulanmaz ve örnekleme her {seconds} sn'de bir yapılır."
     }
   },
   "rules": {

@@ -4,12 +4,14 @@
     "tray@mac": "Menüleiste",
     "desktop": "Desktopanzeige",
     "taskbar": "Taskleistenanzeige",
+    "taskbar@mac": "Menüleistenanzeige",
     "thresholds": "Schwellenwerte",
     "planned": "Weitere Komponenten"
   },
   "tray": {
     "icon": {
       "title": "Symbol im Infobereich",
+      "title@mac": "Menüleistensymbol",
       "desc": "Verlauf zeigt die letzten CPU-Messwerte als Spalten, Anteil zeigt die aktuelle Auslastung als Punkteraster und Zahl als Prozentwert; alle drei werden nach den Schwellenwerten der CPU-Auslastung bernsteinfarben oder rot, standardmäßig ab 80 % bernsteinfarben. Läufer bewegt die Katze im Tempo der CPU-Auslastung und färbt sie nach der Speicherauslastung: ab 70 % bernsteinfarben, ab 90 % rot.",
       "logo": "App-Symbol",
       "load": "Verlauf",
@@ -45,6 +47,7 @@
       "lost": "Im ausgeblendeten Zustand nicht verfügbar",
       "icon": {
         "title": "Symbol im Infobereich",
+        "title@mac": "Menüleistensymbol",
         "desc": "Argus erscheint nicht mehr im Infobereich; das Fenster lässt sich nicht mehr per Klick auf das Symbol ein- oder ausblenden."
       },
       "card": {
@@ -256,6 +259,7 @@
   },
   "taskbar": {
     "title": "Taskleistenanzeige",
+    "title@mac": "Menüleistenanzeige",
     "desc": "Zeigt die ausgewählten Werte in der Taskleiste. Ein Klick zeigt oder verbirgt das Fenster, ein Rechtsklick öffnet einen Bereich, in dem sich Stil und angezeigte Werte ändern lassen.",
     "place": {
       "title": "Position",

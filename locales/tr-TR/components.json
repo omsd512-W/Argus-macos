@@ -4,12 +4,14 @@
     "tray@mac": "Menü çubuğu",
     "desktop": "Masaüstü izleyicisi",
     "taskbar": "Görev çubuğu izleyicisi",
+    "taskbar@mac": "Menü çubuğu izleyicisi",
     "thresholds": "Eşikler",
     "planned": "Diğer bileşenler"
   },
   "tray": {
     "icon": {
       "title": "Sistem tepsisi simgesi",
+      "title@mac": "Menü çubuğu simgesi",
       "desc": "Eğilim, son CPU örneklerini sütunlar olarak gösterir; Pay, geçerli kullanım için bir nokta ızgarasını yakar; Sayı ise yüzdeyi gösterir. Üçü de CPU kullanımı eşiklerinde (varsayılan olarak 80% ve üzerinde) kehribar veya kırmızıya döner. Koşucu, kediyi CPU kullanımına göre belirlenen bir hızda koşturur ve bellek kullanımına göre renklendirir: 70% ve üzerinde kehribar, 90% ve üzerinde kırmızı.",
       "logo": "Uygulama simgesi",
       "load": "Eğilim",
@@ -45,6 +47,7 @@
       "lost": "Gizliyken kullanılamaz",
       "icon": {
         "title": "Sistem tepsisi simgesi",
+        "title@mac": "Menü çubuğu simgesi",
         "desc": "Argus bildirim alanında artık görünmez; simgeye tıklayarak pencereyi gösterme veya gizleme de kullanılamaz."
       },
       "card": {
@@ -256,6 +259,7 @@
   },
   "taskbar": {
     "title": "Görev çubuğu izleyicisi",
+    "title@mac": "Menü çubuğu izleyicisi",
     "desc": "Seçilen değerleri görev çubuğunda gösterir. Tıklama pencereyi gösterir veya gizler; sağ tıklama, stili ve gösterilen değerleri değiştirmek için bir panel açar.",
     "place": {
       "title": "Konum",

@@ -34,6 +34,7 @@
     "confirm": {
       "minimized": {
         "title": "Im minimierten Zustand häufiger aktualisieren?",
+        "title@mac": "Bei ins Dock minimiertem Fenster häufiger aktualisieren?",
         "body": "Bei minimiertem Fenster erfasst Argus alle Prozesse und Sensoren alle {seconds} s. Intervalle unter 5 Sekunden erhöhen CPU-Auslastung und Energieverbrauch spürbar, besonders im Akkubetrieb. Verlauf und Regeln funktionieren mit dem Standardintervall von 5 Sekunden."
       },
       "tray": {

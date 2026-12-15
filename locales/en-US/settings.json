@@ -329,6 +329,7 @@
     "intervalDesc": "Shorter intervals give finer charts but make Argus itself use more resources.",
     "minimized": {
       "title": "Refresh rate while minimized",
+      "title@mac": "Refresh rate while minimized to the Dock",
       "desc": "Longer intervals cost less in the background, but rules can take up to one interval to apply to newly started programs, and above 5 seconds history is recorded more sparsely. While the desktop or taskbar monitor is shown, sampling follows the refresh rate.",
       "desc@mac": "Longer intervals cost less in the background, but rules can take up to one interval to apply to newly started programs, and above 5 seconds history is recorded more sparsely. While the desktop monitor is shown, sampling follows the refresh rate."
     },
@@ -481,7 +482,9 @@
     "monitorPace": {
       "desktop": "The desktop monitor is on: this interval does not apply, and sampling runs every {seconds} s.",
       "taskbar": "The taskbar monitor is on: this interval does not apply, and sampling runs every {seconds} s.",
-      "both": "The desktop and taskbar monitors are on: this interval does not apply, and sampling runs every {seconds} s."
+      "taskbar@mac": "The menu bar monitor is on: this interval does not apply, and sampling runs every {seconds} s.",
+      "both": "The desktop and taskbar monitors are on: this interval does not apply, and sampling runs every {seconds} s.",
+      "both@mac": "The desktop and menu bar monitors are on: this interval does not apply, and sampling runs every {seconds} s."
     }
   },
   "rules": {

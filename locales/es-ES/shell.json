@@ -34,6 +34,7 @@
     "confirm": {
       "minimized": {
         "title": "¿Actualizar más a menudo mientras está minimizado?",
+        "title@mac": "¿Actualizar con más frecuencia al minimizar en el Dock?",
         "body": "Mientras su ventana esté minimizada, Argus muestreará cada proceso y sensor cada {seconds} s. Los intervalos inferiores a 5 segundos aumentan notablemente el uso y el consumo de energía del CPU, especialmente con la batería. El historial y las reglas funcionan bien en los 5 segundos predeterminados."
       },
       "tray": {

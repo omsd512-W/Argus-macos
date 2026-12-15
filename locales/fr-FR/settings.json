@@ -329,6 +329,7 @@
     "intervalDesc": "Des intervalles plus courts donnent des graphiques plus fins mais font que Argus lui-même utilise plus de ressources.",
     "minimized": {
       "title": "Actualisation lorsque la fenêtre est réduite",
+      "title@mac": "Actualisation lorsque la fenêtre est réduite dans le Dock",
       "desc": "Un intervalle plus long réduit la consommation en arrière-plan, mais peut retarder l’application des règles aux nouveaux programmes d’un intervalle au maximum. Au-delà de 5 secondes, l’historique est aussi enregistré moins souvent. Tant que le moniteur de bureau ou de barre des tâches est affiché, l’échantillonnage suit la fréquence d’actualisation.",
       "desc@mac": "Un intervalle plus long réduit la consommation en arrière-plan, mais peut retarder l’application des règles aux nouveaux programmes d’un intervalle au maximum. Au-delà de 5 secondes, l’historique est aussi enregistré moins souvent. Tant que le moniteur de bureau est affiché, l’échantillonnage suit la fréquence d’actualisation."
     },
@@ -485,7 +486,9 @@
     "monitorPace": {
       "desktop": "Le moniteur de bureau est activé : cet intervalle ne s’applique pas, l’échantillonnage a lieu toutes les {seconds} s.",
       "taskbar": "Le moniteur de barre des tâches est activé : cet intervalle ne s’applique pas, l’échantillonnage a lieu toutes les {seconds} s.",
-      "both": "Les moniteurs de bureau et de barre des tâches sont activés : cet intervalle ne s’applique pas, l’échantillonnage a lieu toutes les {seconds} s."
+      "taskbar@mac": "Le moniteur de la barre des menus est activé : cet intervalle ne s’applique pas, l’échantillonnage a lieu toutes les {seconds} s.",
+      "both": "Les moniteurs de bureau et de barre des tâches sont activés : cet intervalle ne s’applique pas, l’échantillonnage a lieu toutes les {seconds} s.",
+      "both@mac": "Les moniteurs de bureau et de la barre des menus sont activés : cet intervalle ne s’applique pas, l’échantillonnage a lieu toutes les {seconds} s."
     }
   },
   "rules": {

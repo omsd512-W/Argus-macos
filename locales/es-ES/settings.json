@@ -329,6 +329,7 @@
     "intervalDesc": "Los intervalos más cortos proporcionan gráficos más finos pero hacen que el propio Argus utilice más recursos.",
     "minimized": {
       "title": "Actualización al minimizar",
+      "title@mac": "Actualización al minimizar en el Dock",
       "desc": "Un intervalo mayor reduce el consumo en segundo plano, pero puede retrasar hasta un intervalo la aplicación de reglas a programas nuevos. Si supera los 5 segundos, los registros del historial quedan más espaciados. Mientras se muestra el monitor de escritorio o el de la barra de tareas, el muestreo sigue la frecuencia de actualización.",
       "desc@mac": "Un intervalo mayor reduce el consumo en segundo plano, pero puede retrasar hasta un intervalo la aplicación de reglas a programas nuevos. Si supera los 5 segundos, los registros del historial quedan más espaciados. Mientras se muestra el monitor de escritorio, el muestreo sigue la frecuencia de actualización."
     },
@@ -485,7 +486,9 @@
     "monitorPace": {
       "desktop": "El monitor de escritorio está activado: este intervalo no se aplica y el muestreo se realiza cada {seconds} s.",
       "taskbar": "El monitor en la barra de tareas está activado: este intervalo no se aplica y el muestreo se realiza cada {seconds} s.",
-      "both": "El monitor de escritorio y el de la barra de tareas están activados: este intervalo no se aplica y el muestreo se realiza cada {seconds} s."
+      "taskbar@mac": "El monitor en la barra de menús está activado: este intervalo no se aplica y el muestreo se realiza cada {seconds} s.",
+      "both": "El monitor de escritorio y el de la barra de tareas están activados: este intervalo no se aplica y el muestreo se realiza cada {seconds} s.",
+      "both@mac": "El monitor de escritorio y el de la barra de menús están activados: este intervalo no se aplica y el muestreo se realiza cada {seconds} s."
     }
   },
   "rules": {

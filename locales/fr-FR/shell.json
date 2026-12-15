@@ -34,6 +34,7 @@
     "confirm": {
       "minimized": {
         "title": "Actualiser plus souvent en mode réduit ?",
+        "title@mac": "Actualiser plus souvent lorsque la fenêtre est réduite dans le Dock ?",
         "body": "Tandis que sa fenêtre est réduite, Argus échantillonnera chaque processus et capteur toutes les {seconds} s. Les intervalles inférieurs à 5 secondes augmentent sensiblement l’utilisation et la consommation d’énergie du CPU, en particulier sur batterie. L’historique et les règles fonctionnent correctement avec la durée par défaut de 5 secondes."
       },
       "tray": {

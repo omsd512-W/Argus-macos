@@ -329,6 +329,7 @@
     "intervalDesc": "Intervalos mais curtos produzem gráficos mais detalhados, mas fazem o próprio Argus consumir mais recursos.",
     "minimized": {
       "title": "Taxa de atualização quando minimizado",
+      "title@mac": "Taxa de atualização ao minimizar no Dock",
       "desc": "Intervalos mais longos reduzem o consumo em segundo plano, mas as regras podem levar até um intervalo para entrar em vigor em programas recém-iniciados; acima de 5 segundos, o histórico também fica mais esparso. Enquanto o monitor da área de trabalho ou o monitor da barra de tarefas estiver visível, a amostragem segue a taxa de atualização.",
       "desc@mac": "Intervalos mais longos reduzem o consumo em segundo plano, mas as regras podem levar até um intervalo para entrar em vigor em programas recém-iniciados; acima de 5 segundos, o histórico também fica mais esparso. Enquanto o monitor da área de trabalho estiver visível, a amostragem segue a taxa de atualização."
     },
@@ -485,7 +486,9 @@
     "monitorPace": {
       "desktop": "O monitor da área de trabalho está ativado: este intervalo não se aplica e a amostragem ocorre a cada {seconds} s.",
       "taskbar": "O monitor da barra de tarefas está ativado: este intervalo não se aplica e a amostragem ocorre a cada {seconds} s.",
-      "both": "Os monitores da área de trabalho e da barra de tarefas estão ativados: este intervalo não se aplica e a amostragem ocorre a cada {seconds} s."
+      "taskbar@mac": "O monitor da barra de menus está ativado: este intervalo não se aplica e a amostragem ocorre a cada {seconds} s.",
+      "both": "Os monitores da área de trabalho e da barra de tarefas estão ativados: este intervalo não se aplica e a amostragem ocorre a cada {seconds} s.",
+      "both@mac": "Os monitores da área de trabalho e da barra de menus estão ativados: este intervalo não se aplica e a amostragem ocorre a cada {seconds} s."
     }
   },
   "rules": {

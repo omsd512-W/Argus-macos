@@ -34,6 +34,7 @@
     "confirm": {
       "minimized": {
         "title": "Simge durumundayken daha sık yenilensin mi?",
+        "title@mac": "Dock’a küçültüldüğünde daha sık yenilensin mi?",
         "body": "Penceresi simge durumundayken Argus, tüm işlemlerden ve sensörlerden her {seconds} saniyede bir örnek alacak. 5 saniyenin altındaki aralıklar, özellikle pille çalışırken CPU kullanımını ve güç tüketimini belirgin şekilde artırır. Geçmiş ve kurallar varsayılan 5 saniyede sorunsuz çalışır."
       },
       "tray": {
