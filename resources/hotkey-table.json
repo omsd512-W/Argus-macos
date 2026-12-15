@@ -88,6 +88,7 @@
     { "code": "ArrowUp", "vk": 38, "group": "navigation", "label": "↑" },
     { "code": "ArrowRight", "vk": 39, "group": "navigation", "label": "→" },
     { "code": "ArrowDown", "vk": 40, "group": "navigation", "label": "↓" },
+    { "code": "NumpadEnter", "group": "numpadOperator", "label": "Num Enter" },
     { "code": "Numpad0", "vk": 96, "group": "numpad", "label": "Num 0" },
     { "code": "Numpad1", "vk": 97, "group": "numpad", "label": "Num 1" },
     { "code": "Numpad2", "vk": 98, "group": "numpad", "label": "Num 2" },

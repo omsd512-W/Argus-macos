@@ -4,123 +4,12 @@
 //! keys and modifiers; synthetic input uses the layout-aware character fallback.
 //! Modifiers precede the main key; release commits the chord so auto-repeat
 //! cannot trigger a newly registered hotkey while the key is still held.
-use crate::hotkey::HotkeyError;
+pub(crate) use crate::hotkey::Mods;
+use crate::hotkey::{HotkeyError, Key, check, key_by_code, parse};
+
 use serde::Deserialize;
-use std::sync::LazyLock;
-
-#[derive(Deserialize)]
-struct Table {
-    keys: Vec<Key>,
-    #[serde(flatten)]
-    refused: Refused,
-    /// What is refused on macOS instead.
-    mac: Refused,
-}
-
-#[derive(Deserialize)]
-struct Refused {
-    reserved: Vec<String>,
-    #[serde(rename = "taskManager")]
-    task_manager: Vec<String>,
-    editing: Vec<String>,
-}
 
 const MAC: bool = cfg!(target_os = "macos");
-
-#[derive(Deserialize)]
-struct Key {
-    code: String,
-    group: String,
-    #[serde(default)]
-    label: Option<String>,
-}
-
-static TABLE: LazyLock<Table> = LazyLock::new(|| {
-    serde_json::from_str(include_str!("../../../resources/hotkey-table.json"))
-        .expect("hotkey-table.json")
-});
-
-fn key_by_code(code: &str) -> Option<&'static Key> {
-    TABLE
-        .keys
-        .iter()
-        .find(|k| k.code.eq_ignore_ascii_case(code))
-}
-
-#[derive(Clone, Copy, Default, Debug, PartialEq, Eq)]
-pub struct Mods {
-    pub ctrl: bool,
-    pub alt: bool,
-    pub shift: bool,
-    pub win: bool,
-}
-impl Mods {
-    fn any(&self) -> bool {
-        self.ctrl || self.alt || self.shift || self.win
-    }
-}
-
-struct Accelerator {
-    mods: Mods,
-    key: &'static Key,
-}
-
-fn modifier(token: &str) -> Option<fn(&mut Mods)> {
-    Some(match token.to_ascii_lowercase().as_str() {
-        "ctrl" | "control" | "commandorcontrol" | "commandorctrl" | "cmdorctrl"
-        | "cmdorcontrol" => |m| m.ctrl = true,
-        "alt" | "option" => |m| m.alt = true,
-        "shift" => |m| m.shift = true,
-        "super" | "win" | "meta" | "cmd" | "command" => |m| m.win = true,
-        _ => return None,
-    })
-}
-
-fn key_from_token(token: &str) -> Option<&'static Key> {
-    let lower = token.to_ascii_lowercase();
-    let name = match lower.as_str() {
-        "esc" => "Escape".to_string(),
-        "numpadenter" => "Enter".to_string(),
-        "up" | "down" | "left" | "right" => format!("Arrow{lower}"),
-        s if s.len() == 1 && s.as_bytes()[0].is_ascii_lowercase() => format!("Key{s}"),
-        s if s.len() == 1 && s.as_bytes()[0].is_ascii_digit() => format!("Digit{s}"),
-        _ => lower,
-    };
-    key_by_code(&name)
-}
-
-fn parse(text: &str) -> Result<Accelerator, &'static str> {
-    let tokens: Vec<&str> = text.split('+').map(str::trim).collect();
-    if tokens.iter().any(|t| t.is_empty()) {
-        return Err("invalid");
-    }
-    let (last, rest) = tokens.split_last().ok_or("invalid")?;
-    let mut mods = Mods::default();
-    for token in rest {
-        modifier(token).ok_or("invalid")?(&mut mods);
-    }
-    if modifier(last).is_some() {
-        return Err("noKey");
-    }
-    let key = key_from_token(last).ok_or("unsupported")?;
-    Ok(Accelerator { mods, key })
-}
-
-fn canonical(mods: Mods, code: &str) -> String {
-    let mut parts = Vec::new();
-    for (on, name) in [
-        (mods.ctrl, "Ctrl"),
-        (mods.alt, "Alt"),
-        (mods.shift, "Shift"),
-        (mods.win, "Super"),
-    ] {
-        if on {
-            parts.push(name);
-        }
-    }
-    parts.push(code);
-    parts.join("+")
-}
 
 /// What the rules say about a combination.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -136,36 +25,16 @@ pub enum Verdict {
 pub fn judge(text: &str) -> Verdict {
     let a = match parse(text) {
         Ok(a) => a,
-        Err(issue) => return Verdict::Block(issue),
+        Err(issue) => return Verdict::Block(issue.as_str()),
     };
-    let key = a.key;
-    match key.group.as_str() {
-        "media" => return Verdict::Block("unsupported"),
-        "lock" => return Verdict::Block("lockKey"),
-        _ if !crate::hotkey::registrable(&key.code) => return Verdict::Block("unsupported"),
-        _ => {}
+    if let Err(issue) = check(&a) {
+        return Verdict::Block(issue.as_str());
     }
-    let refused = if MAC { &TABLE.mac } else { &TABLE.refused };
-    let name = canonical(a.mods, &key.code);
-    if refused.reserved.contains(&name) {
-        return Verdict::Block("reserved");
-    }
-    if refused.task_manager.contains(&name) {
-        return Verdict::Block("taskManager");
-    }
-    if refused.editing.contains(&name) {
-        return Verdict::Block("editing");
-    }
-    // With Ctrl down the keyboard sends Break, which Windows reports as
-    // VK_CANCEL: a hotkey on Ctrl+…+Pause would never fire.
-    if key.code == "Pause" && a.mods.ctrl {
-        return Verdict::Block("unsupported");
-    }
-    let m = a.mods;
+    // The recorder adds advisory warnings to the registration rules.
+    let key = a.key();
+    let name = a.canonical();
+    let m = a.held();
     let shift_function = m.shift && !m.ctrl && !m.alt && !m.win && key.group == "function";
-    if !m.ctrl && !m.alt && !m.win && key.group != "extra" && !shift_function {
-        return Verdict::Block("needsModifier");
-    }
     let in_app = if MAC {
         (1..=9).any(|n| name == format!("Super+Digit{n}"))
             || matches!(name.as_str(), "Super+KeyF" | "Super+KeyN")
@@ -239,12 +108,7 @@ pub fn key_label(part: &str) -> String {
         "super" | "win" | "meta" => return modifier_label("Win").into(),
         _ => {}
     }
-    let code = if part.eq_ignore_ascii_case("numpadenter") {
-        "Enter"
-    } else {
-        part
-    };
-    match key_by_code(code) {
+    match key_by_code(part) {
         Some(key) if key.code == "Space" => super::theme::label("common.keys.space"),
         Some(key) => key_name(key),
         None => part.to_owned(),
@@ -463,7 +327,7 @@ impl Recording {
             shift: mods.shift || shifted,
             ..mods
         };
-        self.pending = Some((code.clone(), canonical(held, &code), held));
+        self.pending = Some((code.clone(), held.canonical(&code), held));
         self.order = false;
         self.hint = None;
         Effect::None
@@ -563,6 +427,32 @@ pub(in crate::frontend) fn hotkey_failure_text(error: &serde_json::Value) -> Opt
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn recording_keypad_enter_preserves_the_physical_key() {
+        use crate::hotkey::mac::{key_code, recording_code};
+        let mut ids = std::collections::HashSet::new();
+        for (physical, key) in [(0x24, "Enter"), (0x4c, "NumpadEnter")] {
+            let mut recording = Recording::default();
+            let held = Mods {
+                ctrl: true,
+                alt: true,
+                ..Default::default()
+            };
+            let routed = recording_code(physical).unwrap_or("enter");
+            recording.key_down(routed, held, false);
+            let Effect::Commit(stored) = recording.key_up(routed) else {
+                panic!("no chord")
+            };
+            assert_eq!(stored, format!("Ctrl+Alt+{key}"));
+            assert_eq!(judge(&stored), Verdict::Ok);
+            let a = parse(&stored).unwrap();
+            assert!(ids.insert(a.id()));
+            assert_eq!(key_code(&a.key().code), Some(physical));
+        }
+        assert_ne!(key_label("NumpadEnter"), key_label("Enter"));
+    }
 
     /// The cases the host tests too, including the warnings it does not give.
     #[cfg(not(target_os = "macos"))]

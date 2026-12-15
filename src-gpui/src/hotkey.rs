@@ -73,17 +73,40 @@ impl Table {
 }
 
 #[derive(Deserialize)]
-struct Key {
-    /// Stable settings identifier, paired with a Windows virtual key.
-    code: String,
+pub(crate) struct Key {
+    pub(crate) code: String,
+    /// Windows virtual key. A key that exists only on macOS has none.
+    #[serde(default)]
     vk: u16,
-    group: String,
+    pub(crate) group: String,
+    pub(crate) label: Option<String>,
 }
 
 static TABLE: LazyLock<Table> = LazyLock::new(|| {
-    serde_json::from_str(include_str!("../../resources/hotkey-table.json"))
-        .expect("hotkey-table.json")
+    let mut table: Table = serde_json::from_str(include_str!("../../resources/hotkey-table.json"))
+        .expect("hotkey-table.json");
+    if !cfg!(target_os = "macos") {
+        table.keys.retain(|key| key.vk != 0);
+    }
+    table
 });
+
+fn code_index(code: &str) -> Option<usize> {
+    // RegisterHotKey cannot distinguish Return from keypad Enter.
+    let code = if !cfg!(target_os = "macos") && code.eq_ignore_ascii_case("NumpadEnter") {
+        "Enter"
+    } else {
+        code
+    };
+    TABLE
+        .keys
+        .iter()
+        .position(|key| key.code.eq_ignore_ascii_case(code))
+}
+
+pub(crate) fn key_by_code(code: &str) -> Option<&'static Key> {
+    code_index(code).map(|i| &TABLE.keys[i])
+}
 
 /// Maps the active keyboard layout's character back to RegisterHotKey's VK.
 /// The UI receives characters, so US punctuation tables would misrecord AZERTY
@@ -181,6 +204,34 @@ fn mapped_label(mapped: u32) -> Option<String> {
         .map(|c| c.to_string())
 }
 
+#[derive(Clone, Copy, Default, Debug, PartialEq, Eq)]
+pub(crate) struct Mods {
+    pub ctrl: bool,
+    pub alt: bool,
+    pub shift: bool,
+    pub win: bool,
+}
+impl Mods {
+    pub(crate) fn any(&self) -> bool {
+        self.ctrl || self.alt || self.shift || self.win
+    }
+    pub(crate) fn canonical(self, code: &str) -> String {
+        let mut parts = Vec::new();
+        for (on, name) in [
+            (self.ctrl, "Ctrl"),
+            (self.alt, "Alt"),
+            (self.shift, "Shift"),
+            (self.win, "Super"),
+        ] {
+            if on {
+                parts.push(name);
+            }
+        }
+        parts.push(code);
+        parts.join("+")
+    }
+}
+
 /// A parsed combination: modifier bits and an index into the key table.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Accelerator {
@@ -189,30 +240,33 @@ pub struct Accelerator {
 }
 
 impl Accelerator {
-    fn key(&self) -> &'static Key {
+    pub(crate) fn key(&self) -> &'static Key {
         &TABLE.keys[self.key]
     }
 
-    /// The stored form: `Ctrl+Alt+Shift+Super+<code>`, modifiers in that order.
-    pub fn canonical(&self) -> String {
-        let mut parts = Vec::new();
-        for (bit, name) in [
-            (CTRL, "Ctrl"),
-            (ALT, "Alt"),
-            (SHIFT, "Shift"),
-            (WIN, "Super"),
-        ] {
-            if self.mods & bit != 0 {
-                parts.push(name);
-            }
+    pub(crate) fn held(&self) -> Mods {
+        Mods {
+            ctrl: self.mods & CTRL != 0,
+            alt: self.mods & ALT != 0,
+            shift: self.mods & SHIFT != 0,
+            win: self.mods & WIN != 0,
         }
-        parts.push(&self.key().code);
-        parts.join("+")
     }
 
+    /// The stored form, also used while recording a new combination.
+    pub fn canonical(&self) -> String {
+        self.held().canonical(&self.key().code)
+    }
+
+    /// The table index distinguishes even keys that have no Windows VK.
     /// Within the 0x0000–0xBFFF that RegisterHotKey leaves to applications.
     pub(crate) fn id(&self) -> i32 {
-        1 + ((self.mods << 8) | u32::from(self.key().vk)) as i32
+        let key = if cfg!(target_os = "macos") {
+            self.key as u32
+        } else {
+            u32::from(self.key().vk)
+        };
+        1 + ((self.mods << 8) | key) as i32
     }
 
     /// RegisterHotKey's modifier bits.
@@ -265,7 +319,7 @@ impl Issue {
 }
 
 /// Reads a stored or hand-written combination: any case, a few aliases, and
-/// `NumpadEnter` as `Enter` (the same key to Windows).
+/// on Windows only, `NumpadEnter` as `Enter`.
 pub fn parse(text: &str) -> Result<Accelerator, Issue> {
     let tokens: Vec<&str> = text.split('+').map(str::trim).collect();
     if tokens.iter().any(|t| t.is_empty()) {
@@ -298,16 +352,12 @@ fn key_index(token: &str) -> Option<usize> {
     let lower = token.to_ascii_lowercase();
     let name = match lower.as_str() {
         "esc" => "Escape".to_string(),
-        "numpadenter" => "Enter".to_string(),
         "up" | "down" | "left" | "right" => format!("Arrow{lower}"),
         s if s.len() == 1 && s.as_bytes()[0].is_ascii_lowercase() => format!("Key{s}"),
         s if s.len() == 1 && s.as_bytes()[0].is_ascii_digit() => format!("Digit{s}"),
         _ => lower,
     };
-    TABLE
-        .keys
-        .iter()
-        .position(|k| k.code.eq_ignore_ascii_case(&name))
+    code_index(&name)
 }
 
 /// The rules for a new combination. Saved ones are registered as they are,
@@ -675,7 +725,11 @@ mod tests {
         assert_eq!(canonical(" Control + Esc ").as_deref(), Ok("Ctrl+Escape"));
         assert_eq!(
             canonical("Ctrl+Alt+NumpadEnter").as_deref(),
-            Ok("Ctrl+Alt+Enter")
+            Ok(if cfg!(target_os = "macos") {
+                "Ctrl+Alt+NumpadEnter"
+            } else {
+                "Ctrl+Alt+Enter"
+            })
         );
         assert_eq!(canonical("Win+Up").as_deref(), Ok("Super+ArrowUp"));
         assert_eq!(canonical("Ctrl+7").as_deref(), Ok("Ctrl+Digit7"));
@@ -699,7 +753,9 @@ mod tests {
         let mut vks = std::collections::HashSet::new();
         for key in &TABLE.keys {
             assert!(codes.insert(key.code.as_str()), "{} twice", key.code);
-            assert!(vks.insert(key.vk), "{:#x} twice", key.vk);
+            if key.vk != 0 {
+                assert!(vks.insert(key.vk), "{:#x} twice", key.vk);
+            }
         }
         let refused = [&TABLE.refused, &TABLE.mac]
             .into_iter()
@@ -709,6 +765,7 @@ mod tests {
             let a = parse(name).unwrap_or_else(|_| panic!("{name}"));
             assert_eq!(&a.canonical(), name, "not in stored form");
         }
+        assert!(TABLE.keys.len() <= 256);
         let largest = (0..TABLE.keys.len())
             .map(|key| {
                 let mods = CTRL | ALT | SHIFT | WIN;

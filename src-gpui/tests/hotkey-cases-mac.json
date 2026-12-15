@@ -6,6 +6,7 @@
   { "hotkey": "Super+F5", "level": "ok" },
   { "hotkey": "F13", "level": "ok" },
   { "hotkey": "F20", "level": "ok" },
+  { "hotkey": "Ctrl+Alt+NumpadEnter", "level": "ok" },
   { "hotkey": "Ctrl+Alt+Numpad1", "level": "ok" },
   { "hotkey": "Ctrl+Alt+Backspace", "level": "ok" },
   { "hotkey": "Super+KeyK", "level": "warn", "warnings": ["common"] },

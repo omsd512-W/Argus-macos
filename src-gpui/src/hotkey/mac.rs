@@ -23,7 +23,7 @@ use super::{ALT, Accelerator, CTRL, RegisterError, SHIFT, WIN};
 
 /// The keys of `hotkey-table.json` that Mac keyboards have, with their
 /// virtual key codes (`kVK_*` in HIToolbox's `Events.h`).
-const KEYS: [(&str, u16); 97] = [
+const KEYS: [(&str, u16); 98] = [
     ("KeyA", 0x00),
     ("KeyB", 0x0B),
     ("KeyC", 0x08),
@@ -96,6 +96,7 @@ const KEYS: [(&str, u16); 97] = [
     ("Tab", 0x30),
     ("Space", 0x31),
     ("Enter", 0x24),
+    ("NumpadEnter", 0x4C),
     ("Backspace", 0x33),
     ("Delete", 0x75),
     ("Home", 0x73),
@@ -229,10 +230,17 @@ static ON_PRESS: OnceLock<Box<dyn Fn() + Send + Sync>> = OnceLock::new();
 static DOWN: AtomicBool = AtomicBool::new(false);
 
 /// The virtual key code of a key named as in `hotkey-table.json`.
-pub(super) fn key_code(code: &str) -> Option<u16> {
+pub(crate) fn key_code(code: &str) -> Option<u16> {
     KEYS.iter()
         .find(|(name, _)| *name == code)
         .map(|(_, key)| *key)
+}
+
+/// Read the physical key before GPUI folds both Enter keys into "enter".
+pub(crate) fn recording_code(key: u16) -> Option<&'static str> {
+    KEYS.iter()
+        .find(|(_, code)| *code == key)
+        .map(|&(name, _)| name)
 }
 
 /// The key and the modifiers (Ctrl, Alt, Shift, Command) of the event the
@@ -253,7 +261,7 @@ pub(super) fn current(down: bool) -> Option<(&'static str, [bool; 4])> {
         }
         (msg_send![event, keyCode], msg_send![event, modifierFlags])
     };
-    let (name, _) = KEYS.iter().find(|(_, code)| *code == key)?;
+    let name = recording_code(key)?;
     let held = |bit: u32| flags & (1 << bit) != 0;
     Some((name, [held(18), held(19), held(17), held(20)]))
 }
