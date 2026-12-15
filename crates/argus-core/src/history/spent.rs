@@ -13,9 +13,11 @@
 //!   sample. What goes on evenly is recorded evenly, whatever the cadence.
 //! - Bytes are recorded whole and once: what a frame has is divided by its own
 //!   length, which the readers multiply by again.
-//! - Of the processor, the graphics and the power a frame has the mean, never
-//!   above the highest reading. A process that was not listed did nothing; the
-//!   time one was listed without being read is left out.
+//! - Of the processor, the graphics and the power a frame has the mean. A
+//!   process that was not listed did nothing; the time one was listed without
+//!   being read is left out. The mean can be above every reading: each of them
+//!   is over all the time since the one before, and a burst may be all within
+//!   the frame.
 use super::*;
 use std::time::Duration;
 
@@ -113,6 +115,9 @@ pub(super) struct Covered {
     first: bool,
     /// The part of the last one.
     pub(super) last: f64,
+    /// The window before has its part of the first sample of this one, which
+    /// counts here for no more than the rest. Else it is all here.
+    split: bool,
     settled: bool,
 }
 
@@ -134,7 +139,6 @@ pub(super) struct Spent {
     total: Amount,
     /// The last of the window's samples that listed it.
     sample: u32,
-    highest: Levels,
     /// The last two readings.
     now: Levels,
     before: Levels,
@@ -244,7 +248,6 @@ impl Spent {
         if reading.read {
             self.before = self.now;
             self.now = reading.levels;
-            self.rise(&reading);
         }
         let there = self.here.take().unwrap_or_default();
         let part = Part {
@@ -259,12 +262,6 @@ impl Spent {
             self.first = Some(Box::new((reading.amount(part, 1.), over)));
         } else {
             self.total.add(&reading.amount(part, inside));
-        }
-    }
-
-    fn rise(&mut self, reading: &Reading) {
-        for (highest, level) in self.highest.iter_mut().zip(reading.levels) {
-            *highest = highest.max(level);
         }
     }
 }
@@ -306,9 +303,10 @@ impl ProcAcc {
             if was_read < 1. {
                 return spent.now[i];
             }
-            (total.levels[i] / was_read).min(spent.highest[i])
+            total.levels[i] / was_read
         };
-        let (cpu, gpu, power) = (level(0), level(1), level(2));
+        // Of the whole machine and of the graphics, which nothing is above.
+        let (cpu, gpu, power) = (level(0).min(100.), level(1).min(100.), level(2));
         if self.gpu > 0. {
             self.gpu_shares.scale(gpu / self.gpu);
         } else {
@@ -371,7 +369,12 @@ impl Window {
     /// that counts for among its readings of the system.
     pub(super) fn cover(&mut self, step: Step) -> u32 {
         let since_start = (self.last - self.start) as f64;
-        self.covered.last = step.ms.unwrap_or(0.).min(since_start);
+        let ms = step.ms.unwrap_or(0.);
+        self.covered.last = if self.covered.split {
+            ms.min(since_start)
+        } else {
+            ms
+        };
         self.covered.ms += self.covered.last;
         self.covered.first |= step.ms.is_none();
         // As much as any other, where the clock does not tell.
@@ -393,11 +396,12 @@ impl Window {
     }
 
     /// None where the next window does not go on from this one's end. Without
-    /// the clock, nothing tells that it does where each frame has one sample.
+    /// the clock, nothing tells that it does where each frame has one sample,
+    /// taken as it begins.
     pub(super) fn reach(&self, next: &Snapshot, step: Step) -> Option<Reach> {
         let (at, end) = (next.timestamp, self.start + self.length());
         let ms = step.ms?;
-        let goes_on = step.unbroken || (!step.live && ms < FRAME_MS as f64);
+        let goes_on = step.unbroken || (!step.live && (ms < FRAME_MS as f64 || at > end));
         if !goes_on || (end != align(at, 0, FRAME_MS) && end != at) {
             return None;
         }
@@ -424,11 +428,14 @@ impl Window {
             process.spent.here = None;
         }
         let mut following = HashMap::new();
+        // From here on, for the next window.
+        self.covered.split = false;
         if let Some((next, step)) = next {
             if let Some(reach) = self.reach(next, step) {
                 for p in &next.processes {
                     self.give(p, step, reach, groups, adapters);
                 }
+                self.covered.split = true;
             } else {
                 following.extend(next.processes.iter().map(|p| (instance(p), p)));
             }
@@ -497,7 +504,6 @@ impl Window {
         });
         if reading.read && part.counters > 0. {
             process.tell(p, groups, adapters);
-            process.spent.rise(&reading);
         } else if !process.measured {
             // Nothing is written of it here that could tell.
             part = Part::default();
@@ -509,7 +515,10 @@ impl Window {
     /// Starts the next window with what goes on from this one.
     pub(super) fn carry_on(&mut self) {
         self.procs.retain(|_, process| process.start_over());
-        self.covered = Covered::default();
+        self.covered = Covered {
+            split: self.covered.split,
+            ..Covered::default()
+        };
     }
 
     /// A process that becomes another program (`exec`) stays the same
@@ -1007,5 +1016,38 @@ mod tests {
         run.close();
         assert!(run.frames()[0].processes.is_empty());
         assert_eq!(run.written("late", 5_000, 10_000), 8_000);
+    }
+
+    #[test]
+    fn a_burst_across_a_sample_is_all_in_the_frame_it_was_in() {
+        // A program started 0.3 s before a sample at 10 s, and used 0.78 s of
+        // the processor; each reading is over the ten seconds before it.
+        let mut run = Recorded::new("across");
+        run.rec.awake_all_along = true;
+        let late = |cpu: f32| ProcessRow {
+            create_time: (BASE + 16_200).into(),
+            ..ProcessRow {
+                cpu,
+                ..idle(2, "late")
+            }
+        };
+        for (at, processes) in [
+            (6_500, vec![]),
+            (16_500, vec![late(3.)]),
+            (26_500, vec![late(4.8)]),
+            (36_500, vec![]),
+        ] {
+            run.sample(at, processes);
+        }
+        run.close();
+        let used: f64 = run
+            .frames()
+            .iter()
+            .filter_map(|f| {
+                let late = f.processes.iter().find(|p| p.pid == 2)?;
+                Some(f64::from(late.cpu) * f.span as f64)
+            })
+            .sum();
+        assert!((used / 78_000. - 1.).abs() < 1e-6, "{used}");
     }
 }
