@@ -6,7 +6,7 @@
 //! start types than that, at load, and off.
 
 use std::{
-    collections::{HashMap, HashSet},
+    collections::HashMap,
     path::{Path, PathBuf},
     sync::{Arc, Mutex},
     time::{Duration, Instant, SystemTime},
@@ -15,7 +15,9 @@ use std::{
 use super::{ServiceAction, ServiceInfo, StartType};
 use crate::{
     actions::ActionError,
-    mac_launchd::{Domain, Job, Loaded, Standing, folders, jobs, launchctl, load, unload},
+    mac_launchd::{
+        AgentSession, Domain, Job, Loaded, Standing, folders, jobs, launchctl, load, unload,
+    },
 };
 
 /// Some nine hundred property lists define the jobs. They are read again when
@@ -28,9 +30,20 @@ struct Folder {
     jobs: Arc<[Job]>,
 }
 
-#[derive(Default)]
 pub struct ServiceCatalog {
+    agents: Vec<PathBuf>,
+    daemons: Vec<PathBuf>,
     folders: Mutex<HashMap<PathBuf, Folder>>,
+}
+
+impl Default for ServiceCatalog {
+    fn default() -> Self {
+        Self {
+            agents: folders(Domain::gui()),
+            daemons: folders(Domain::System),
+            folders: Mutex::default(),
+        }
+    }
 }
 
 impl ServiceCatalog {
@@ -41,6 +54,13 @@ impl ServiceCatalog {
     /// What launchd has loaded is asked every time; only the definitions are
     /// kept, and no change made here edits them.
     pub fn invalidate(&self, _name: &str) {}
+
+    fn locations(&self, domain: Domain) -> &[PathBuf] {
+        match domain {
+            Domain::System => &self.daemons,
+            Domain::Gui(_) | Domain::User(_) => &self.agents,
+        }
+    }
 
     fn jobs(&self, folder: &Path) -> Arc<[Job]> {
         let modified = std::fs::metadata(folder)
@@ -67,7 +87,7 @@ impl ServiceCatalog {
 
     pub fn list(&self) -> Result<Vec<ServiceInfo>, ActionError> {
         let mut services = Vec::new();
-        let mut agents = HashSet::new();
+        let mut user_agents = Loaded::default();
         // The domain without a desktop first: an agent it has loaded is not
         // missing from the one with.
         let [system, gui, user] = Domain::all();
@@ -78,7 +98,8 @@ impl ServiceCatalog {
                 Err(_) if domain != Domain::System => Loaded::default(),
                 Err(error) => return Err(error),
             };
-            let folders: Vec<_> = folders(domain)
+            let folders: Vec<_> = self
+                .locations(domain)
                 .iter()
                 .map(|folder| self.jobs(folder))
                 .collect();
@@ -93,14 +114,27 @@ impl ServiceCatalog {
                 }
             }
             if domain == user {
-                agents.extend(loaded.jobs.into_keys());
+                user_agents = loaded;
                 continue;
             }
             for (label, job) in defined {
-                let elsewhere = domain == gui && (job.elsewhere || agents.contains(label));
-                if !elsewhere && !loaded.jobs.contains_key(label) {
-                    services.push(service(domain, label, None, Some(job), &loaded));
+                if loaded.jobs.contains_key(label) {
+                    continue;
                 }
+                // Stopping unloads a job. The next Start uses this row's
+                // domain, even after Argus itself has been restarted.
+                let (scope, choices) = if domain == system {
+                    (system, &loaded)
+                } else if user_agents.jobs.contains_key(label) {
+                    continue;
+                } else {
+                    match job.session {
+                        AgentSession::Aqua => (gui, &loaded),
+                        AgentSession::Background => (user, &user_agents),
+                        AgentSession::Other => continue,
+                    }
+                };
+                services.push(service(scope, label, None, Some(job), choices));
             }
         }
         services.sort_by_cached_key(|service| service.display_name.to_lowercase());
@@ -108,10 +142,23 @@ impl ServiceCatalog {
     }
 
     fn definition(&self, domain: Domain, label: &str) -> Option<Job> {
-        folders(domain)
-            .iter()
-            .flat_map(|folder| self.jobs(folder).to_vec())
-            .find(|job| job.label == label)
+        for folder in self.locations(domain) {
+            let jobs = self.jobs(folder);
+            let Some(known) = jobs.iter().find(|job| job.label == label) else {
+                continue;
+            };
+            // An in-place edit leaves the directory timestamp unchanged.
+            // Recheck the selected file before acting on its label or Disabled.
+            let current = Job::read(&known.file);
+            if current.as_ref() != Some(known) {
+                self.folders
+                    .lock()
+                    .unwrap_or_else(|e| e.into_inner())
+                    .remove(folder);
+            }
+            return current.filter(|job| job.label == label);
+        }
+        None
     }
 
     pub fn control(&self, name: &str, action: ServiceAction) -> Result<(), ActionError> {
@@ -216,6 +263,7 @@ fn service(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::collections::HashSet;
 
     #[test]
     fn applications_and_instances_are_no_services() {
@@ -274,6 +322,142 @@ mod tests {
                 Err(ActionError::NotFound)
             ));
         }
+    }
+
+    /// A private LaunchAgents folder. The catalog still reads the actual
+    /// launchd domains, but never needs to write in the user's Library.
+    struct Agent {
+        folder: PathBuf,
+        label: String,
+    }
+
+    impl Agent {
+        fn new(name: &str) -> Self {
+            let label = format!("dev.argus.taskmanager.test.{name}.{}", std::process::id());
+            let folder = std::env::temp_dir().join(&label);
+            std::fs::create_dir(&folder).unwrap();
+            Self { folder, label }
+        }
+
+        fn write(&self, label: &str, session: &str, disabled: bool) {
+            let text = format!(
+                r#"<plist version="1.0"><dict>
+<key>Label</key><string>{label}</string>
+<key>ProgramArguments</key><array><string>/bin/sleep</string><string>60</string></array>
+<key>LimitLoadToSessionType</key><string>{session}</string>
+<key>RunAtLoad</key><true/>
+<key>Disabled</key><{disabled}/>
+</dict></plist>"#
+            );
+            std::fs::write(self.folder.join("agent.plist"), text).unwrap();
+        }
+
+        fn catalog(&self) -> ServiceCatalog {
+            ServiceCatalog {
+                agents: vec![self.folder.clone()],
+                daemons: Vec::new(),
+                folders: Mutex::default(),
+            }
+        }
+
+        fn row(&self, catalog: &ServiceCatalog) -> ServiceInfo {
+            let mut rows = catalog
+                .list()
+                .unwrap()
+                .into_iter()
+                .filter(|row| row.display_name == self.label);
+            let row = rows.next().unwrap();
+            assert!(rows.next().is_none());
+            row
+        }
+    }
+
+    impl Drop for Agent {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_file(self.folder.join("agent.plist"));
+            let _ = std::fs::remove_dir(&self.folder);
+        }
+    }
+
+    #[test]
+    fn an_unloaded_agent_is_listed_in_its_session() {
+        let [_, gui, user] = Domain::all();
+        let agent = Agent::new("sessions");
+        for (session, domain) in [("Background", user), ("Aqua", gui)] {
+            agent.write(&agent.label, session, false);
+            let row = agent.row(&agent.catalog());
+            assert_eq!(row.name, domain.target(&agent.label));
+            assert_eq!(row.state, "stopped");
+        }
+    }
+
+    #[test]
+    fn controls_recheck_a_definition_edited_in_place() {
+        let agent = Agent::new("edited");
+        let catalog = agent.catalog();
+        agent.write(&agent.label, "Aqua", true);
+        let cached = catalog.jobs(&agent.folder);
+        assert!(cached[0].disabled);
+        let definition = || catalog.definition(Domain::gui(), &agent.label);
+        agent.write(&agent.label, "Aqua", false);
+        assert!(Arc::ptr_eq(&cached, &catalog.jobs(&agent.folder)));
+        assert!(!definition().unwrap().disabled);
+        assert!(!catalog.jobs(&agent.folder)[0].disabled);
+        agent.write(&agent.label, "Aqua", true);
+        assert!(definition().unwrap().disabled);
+        agent.write("dev.argus.taskmanager.test.different", "Aqua", false);
+        assert!(definition().is_none());
+    }
+
+    #[test]
+    #[ignore = "loads a private background agent into this user's launchd"]
+    fn a_background_agent_starts_again_from_its_refreshed_row() {
+        struct Unload<'a>(Domain, &'a str);
+        impl Drop for Unload<'_> {
+            fn drop(&mut self) {
+                let _ = unload(self.0, self.1);
+            }
+        }
+        let [_, _, user] = Domain::all();
+        let agent = Agent::new("background");
+        let _cleanup = Unload(user, &agent.label);
+        let catalog = agent.catalog();
+        agent.write(&agent.label, "Background", true);
+        let target = agent.row(&catalog).name;
+        assert_eq!(target, user.target(&agent.label));
+        assert_eq!(
+            catalog.control(&target, ServiceAction::Start),
+            Err(ActionError::ServiceDisabled)
+        );
+        agent.write(&agent.label, "Background", false);
+        let start_from_list = |catalog: &ServiceCatalog| {
+            let stopped = agent.row(catalog);
+            assert_eq!(stopped.name, target);
+            catalog
+                .control(&stopped.name, ServiceAction::Start)
+                .unwrap();
+            let until = Instant::now() + Duration::from_secs(5);
+            loop {
+                let row = agent.row(catalog);
+                assert_eq!(row.name, target);
+                if row.pid > 0 {
+                    return row.pid;
+                }
+                assert!(Instant::now() < until, "agent did not start");
+                std::thread::sleep(Duration::from_millis(50));
+            }
+        };
+        let first = start_from_list(&catalog);
+        catalog.control(&target, ServiceAction::Stop).unwrap();
+        assert_eq!(agent.row(&catalog).state, "stopped");
+        let second = start_from_list(&agent.catalog());
+        assert_ne!(first, second);
+        catalog.control(&target, ServiceAction::Stop).unwrap();
+        agent.write(&agent.label, "Background", true);
+        assert_eq!(
+            catalog.control(&target, ServiceAction::Start),
+            Err(ActionError::ServiceDisabled)
+        );
     }
 
     /// A job of its own loaded into this session, and gone when this is.

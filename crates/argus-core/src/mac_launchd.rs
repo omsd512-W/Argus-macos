@@ -74,6 +74,16 @@ pub(crate) fn valid_label(label: &str) -> bool {
             .any(|c| c == '/' || c.is_whitespace() || c.is_control())
 }
 
+/// Where to load an agent that neither user domain has loaded. Aqua is
+/// launchd's default and remains the choice when both sessions are allowed.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub(crate) enum AgentSession {
+    #[default]
+    Aqua,
+    Background,
+    Other,
+}
+
 /// A job as its property list defines it.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub(crate) struct Job {
@@ -87,8 +97,7 @@ pub(crate) struct Job {
     pub(crate) automatic: bool,
     /// Off unless turned on (`Loaded::enabled`).
     pub(crate) disabled: bool,
-    /// Meant for another kind of session, such as the logon window.
-    pub(crate) elsewhere: bool,
+    pub(crate) session: AgentSession,
 }
 
 impl Job {
@@ -138,10 +147,13 @@ impl Job {
             user: text("UserName"),
             automatic: kept || flag("RunAtLoad"),
             disabled: flag("Disabled"),
-            elsewhere: !sessions.is_empty()
-                && !sessions
-                    .iter()
-                    .any(|session| matches!(*session, "Aqua" | "Background")),
+            session: if sessions.is_empty() || sessions.contains(&"Aqua") {
+                AgentSession::Aqua
+            } else if sessions.contains(&"Background") {
+                AgentSession::Background
+            } else {
+                AgentSession::Other
+            },
         })
     }
 
@@ -476,7 +488,8 @@ mod tests {
             sshd.command_line(),
             "/usr/libexec/sshd-keygen-wrapper \"a b\""
         );
-        assert!(sshd.disabled && !sshd.automatic && !sshd.elsewhere);
+        assert!(sshd.disabled && !sshd.automatic);
+        assert_eq!(sshd.session, AgentSession::Aqua);
 
         let label = "<key>Label</key><string>a</string>";
         for (xml, automatic) in [
@@ -499,13 +512,20 @@ mod tests {
             );
         }
         let session = |kind| format!("{label}<key>LimitLoadToSessionType</key>{kind}");
-        assert!(
-            job(&session("<string>LoginWindow</string>"))
-                .unwrap()
-                .elsewhere
-        );
-        let both = "<array><string>LoginWindow</string><string>Aqua</string></array>";
-        assert!(!job(&session(both)).unwrap().elsewhere);
+        for (xml, expected) in [
+            ("<string>LoginWindow</string>", AgentSession::Other),
+            ("<string>Background</string>", AgentSession::Background),
+            (
+                "<array><string>LoginWindow</string><string>Background</string></array>",
+                AgentSession::Background,
+            ),
+            (
+                "<array><string>Background</string><string>Aqua</string></array>",
+                AgentSession::Aqua,
+            ),
+        ] {
+            assert_eq!(job(&session(xml)).unwrap().session, expected, "{xml}");
+        }
         // No job at all, and a label that would name another target.
         assert_eq!(job("<key>Version4</key><true/>"), None);
         assert_eq!(job("<key>Label</key><string>a/b</string>"), None);
