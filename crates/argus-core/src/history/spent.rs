@@ -53,9 +53,30 @@ pub(super) struct Step {
 pub(super) struct Pace {
     /// The time awake at the last sample, for a recorder that is `live`.
     awake: Option<i64>,
+    // Only the first missing reading in a run can be recovered next tick.
+    missing: Vec<(String, usize)>,
 }
 
 impl Pace {
+    // The machine total is formed only when all disks reported in that
+    // direction. Backfill the missing drive before the catalog takes the sum.
+    fn disk_gap(&mut self, s: &Snapshot) -> bool {
+        let mut missing = Vec::new();
+        let mut wait = false;
+        for disk in &s.hardware.disks {
+            let id = &disk.info.history_id;
+            for (direction, over) in [disk.read_over, disk.write_over].into_iter().enumerate() {
+                if over == Some(Duration::ZERO) && !id.is_empty() {
+                    let key = (id.clone(), direction);
+                    wait |= !self.missing.contains(&key);
+                    missing.push(key);
+                }
+            }
+        }
+        self.missing = missing;
+        wait
+    }
+
     /// `awake` is the time awake now, where `ts` is now.
     pub(super) fn step(&mut self, ts: i64, before: Option<i64>, awake: Option<i64>) -> Step {
         let ran = awake.zip(self.awake).map(|(now, then)| now - then);
@@ -683,26 +704,69 @@ fn instance(p: &crate::ProcessRow) -> std::borrow::Cow<'_, str> {
 impl Window {
     /// A boundary with a repeated counter can still be completed by the
     /// next sample. A permanently unavailable source never holds up a frame.
-    pub(super) fn awaits(&self, next: &Snapshot, changed: bool) -> bool {
-        self.samples > 0
-            && next.processes.len() <= MAX_INSTANCES
-            && next.timestamp - self.last <= LONGEST_STEP_MS
-            && (changed || align(next.timestamp, 0, FRAME_MS) > align(self.start, 0, FRAME_MS))
-            && next.processes.iter().any(|p| {
-                let clocks = timers(p);
-                clocks.contains(&Some(Duration::ZERO))
-                    && self.procs.get(&*instance(p)).is_some_and(|prior| {
-                        prior.name == p.name
-                            && prior
-                                .spent
-                                .clocks
-                                .into_iter()
-                                .zip(clocks)
-                                .any(|(seen, dt)| {
-                                    seen == Clock::Fresh && dt == Some(Duration::ZERO)
-                                })
-                    })
-            })
+    pub(super) fn awaits(&self, next: &Snapshot, changed: bool, pace: &mut Pace) -> bool {
+        let drive = pace.disk_gap(next);
+        if self.samples == 0
+            || next.processes.len() > MAX_INSTANCES
+            || !(1..=LONGEST_STEP_MS).contains(&(next.timestamp - self.last))
+        {
+            return false;
+        }
+        // Disk totals need every drive, even between frame boundaries.
+        // Per-process readings can catch up in their own open accumulator.
+        if drive {
+            return true;
+        }
+        if !changed && align(next.timestamp, 0, FRAME_MS) == align(self.start, 0, FRAME_MS) {
+            return false;
+        }
+        next.processes.iter().any(|p| {
+            let clocks = timers(p);
+            clocks.contains(&Some(Duration::ZERO))
+                && self.procs.get(&*instance(p)).is_some_and(|prior| {
+                    prior.name == p.name
+                        && prior
+                            .spent
+                            .clocks
+                            .into_iter()
+                            .zip(clocks)
+                            .any(|(seen, dt)| seen == Clock::Fresh && dt == Some(Duration::ZERO))
+                })
+        })
+    }
+}
+
+/// Fill only a known hole on the same disk. The portion up to the
+/// delayed sample is distributed over its interval, the rest is already
+/// represented by the next sample. A new baseline contributes nothing.
+fn recover_disks(old: &mut Snapshot, next: &Snapshot, last: i64, split: Duration) {
+    let previous = (old.timestamp - last) as f64;
+    for disk in &mut old.hardware.disks {
+        let id = &disk.info.history_id;
+        let missed = |dt| dt == Some(Duration::ZERO);
+        if id.is_empty() || (!missed(disk.read_over) && !missed(disk.write_over)) {
+            continue;
+        }
+        let Some(current) = next
+            .hardware
+            .disks
+            .iter()
+            .find(|d| d.info.history_id == *id)
+        else {
+            continue;
+        };
+        let restore = |dt: Option<Duration>, rate: Option<u64>| {
+            let extra = ms(dt?.checked_sub(split))?;
+            let rate = rate?;
+            (extra > 0. && previous > 0.)
+                .then(|| (rate as f64 * extra.min(previous) / previous).round() as u64)
+        };
+        if missed(disk.read_over) {
+            disk.read = restore(current.read_over, current.read);
+        }
+        if missed(disk.write_over) {
+            disk.write = restore(current.write_over, current.write);
+        }
     }
 }
 
@@ -713,7 +777,7 @@ pub(super) fn recover(
     old: &mut Snapshot,
     next: &Snapshot,
     ran: i64,
-    start: i64,
+    window: &Window,
 ) -> Vec<(usize, [bool; 3])> {
     let mut split_rows = Vec::new();
     let gap = next.timestamp - old.timestamp;
@@ -721,7 +785,8 @@ pub(super) fn recover(
         return split_rows;
     }
     let split = Duration::from_millis(gap as u64);
-    let bound = Duration::from_millis((old.timestamp - start).max(0) as u64);
+    recover_disks(old, next, window.last, split);
+    let bound = Duration::from_millis((old.timestamp - window.start).max(0) as u64);
     let mut rows: HashMap<_, _> = old
         .processes
         .iter_mut()

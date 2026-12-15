@@ -1369,3 +1369,103 @@ fn delayed_boundaries_use_the_settings_that_were_current_when_sampled() {
         }
     }
 }
+
+#[test]
+fn missing_disk_directions_are_recovered_before_summing_the_machine() {
+    for gap in [None, Some(1), Some(2), Some(5)] {
+        for count in [1, 2] {
+            let mut run = Recorded::new("drive-clocks");
+            run.rec.awake_all_along = true;
+            run.rec.clock_is_live = true;
+            run.rec.ends_at = Some(BASE + 10_000);
+            for second in 0..=10 {
+                let mut s = writing(snapshot(BASE + second * 1_000, 0., vec![]), 1_000);
+                let drive = &mut s.hardware.disks[0];
+                let tick = Some(Duration::from_secs(1));
+                let missed = gap == Some(second);
+                drive.read = (second != 0).then_some(2_000);
+                drive.read_over = (second != 0).then_some(Duration::from_secs(1));
+                drive.write = (second != 0 && !missed).then_some(1_000);
+                drive.write_over = if second == 0 {
+                    None
+                } else if missed {
+                    Some(Duration::ZERO)
+                } else if gap == Some(second - 1) {
+                    Some(Duration::from_secs(2))
+                } else {
+                    tick
+                };
+                if count == 2 {
+                    let mut another = drive.clone();
+                    let mut info = (*another.info).clone();
+                    info.history_id = "second".into();
+                    info.index = 1;
+                    another.info = Arc::new(info);
+                    another.write = Some(3_000);
+                    another.write_over = tick;
+                    another.read = Some(1_000);
+                    another.read_over = tick;
+                    s.hardware.disks.push(another);
+                    if second % 2 == 0 {
+                        s.hardware.disks.reverse();
+                    }
+                }
+                run.rec.record(&s);
+            }
+            let dir = run.dir.clone();
+            let query = || {
+                curve(&dir, 0, 10_000, FRAME_MS).series["diskWrite"]
+                    .mean
+                    .clone()
+            };
+            let live = query();
+            run.close();
+            assert_eq!(live, query(), "{gap:?} {count}");
+            let frames = every_frame(&run.dir, BASE, BASE + 10_000);
+            let written = if count == 1 { 10_000. } else { 40_000. };
+            assert_eq!(system_written(&frames), written, "{gap:?} {count}");
+            for f in frames.iter().filter(|f| f.ts < BASE + 10_000) {
+                assert_eq!(
+                    f.system["diskRead"],
+                    Some(if count == 1 { 2_000. } else { 3_000. })
+                );
+                let mut bytes: Vec<_> = f
+                    .system
+                    .iter()
+                    .filter(|(k, _)| k.ends_with(".write"))
+                    .map(|(_, v)| v.unwrap() as u64)
+                    .collect();
+                bytes.sort();
+                assert_eq!(bytes, &[1000, 3000][..count]);
+            }
+        }
+    }
+}
+
+#[test]
+fn missing_disk_counters_are_not_inferred_from_another_drive_or_a_new_baseline() {
+    for changed in [false, true] {
+        let mut run = Recorded::new("drive-reset");
+        run.rec.awake_all_along = true;
+        for second in 0..=2 {
+            let mut s = writing(snapshot(BASE + second * 1_000, 0., vec![]), 1_000);
+            let d = &mut s.hardware.disks[0];
+            match second {
+                0 => d.write = None,
+                1 => {
+                    d.write = None;
+                    d.write_over = Some(Duration::ZERO);
+                }
+                _ if changed => {
+                    Arc::make_mut(&mut d.info).history_id = "other".into();
+                    d.write_over = Some(Duration::from_secs(2));
+                }
+                _ => d.write_over = Some(Duration::from_secs(1)),
+            }
+            run.rec.record(&s);
+        }
+        run.close();
+        let frames = every_frame(&run.dir, BASE, BASE + 3_000);
+        assert!((system_written(&frames) - 1_000.).abs() < 0.01);
+    }
+}

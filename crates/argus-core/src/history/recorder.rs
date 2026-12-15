@@ -376,14 +376,16 @@ impl HistoryRecorder {
                 let before = self.awake_at(late.timestamp, then);
                 let splits = now
                     .zip(before)
-                    .map(|(now, before)| recover(&mut late, s, now - before, self.window.start))
+                    .map(|(now, before)| recover(&mut late, s, now - before, &self.window))
                     .unwrap_or_default();
                 self.record_sample(&late, then);
                 self.window.carry_splits(&late, splits);
                 self.configure(latest);
             }
             if self.awake_at(s.timestamp, awake).is_some()
-                && self.window.awaits(s, self.pending_recording.is_some())
+                && self
+                    .window
+                    .awaits(s, self.pending_recording.is_some(), &mut self.pace)
             {
                 self.delayed = Some((Box::new(s.clone()), awake, self.pending_recording));
                 return;
