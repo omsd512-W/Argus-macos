@@ -329,9 +329,13 @@ impl Desktop {
                     cx,
                 );
             }
-            "complete_onboarding" | "apply_administrator_mode" => {
+            "complete_onboarding" => {
                 self.overlay.busy.remove("onboarding");
                 self.notify_toast(ToastKind::Error, wrapped("onboarding.saveFailed"));
+            }
+            // Asked once the onboarding is saved: not a failure to save it.
+            "apply_administrator_mode" => {
+                self.notify_toast(ToastKind::Error, message.to_owned());
             }
             "clear_history" => {
                 self.overlay.busy.remove("clearHistory");

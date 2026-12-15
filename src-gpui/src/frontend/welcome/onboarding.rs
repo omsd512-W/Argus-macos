@@ -72,7 +72,8 @@ impl Desktop {
     }
 
     /// The onboarding was saved as done: it closes, then a deferred
-    /// administrator choice restarts Argus with those permissions.
+    /// administrator choice restarts Argus with those permissions, where
+    /// there is such a choice.
     pub(in crate::frontend) fn onboarding_saved(
         &mut self,
         window: &mut Window,
@@ -90,13 +91,16 @@ impl Desktop {
         {
             self.act(FrontendAction::CloseOverlay, window, cx);
         }
-        self.request(
-            crate::app_command::AppCommand::ApplyAdministratorMode,
-            None,
-            crate::app_command::RequestMeta::default(),
-            window,
-            cx,
-        );
+        let apply = crate::app_command::AppCommand::ApplyAdministratorMode;
+        if apply.supported() {
+            self.request(
+                apply,
+                None,
+                crate::app_command::RequestMeta::default(),
+                window,
+                cx,
+            );
+        }
     }
 
     /// Once the window shows after a start whose administrator relaunch fell
