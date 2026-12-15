@@ -812,7 +812,8 @@ impl Desktop {
                             // The privilege badge follows the service: it may start after Argus.
                             // An administrator needs no service, but reads its state once:
                             // a damaged registration is reported whoever runs Argus.
-                            if this.last_privilege.elapsed() >= Duration::from_secs(30)
+                            if Answer::Privilege.available()
+                                && this.last_privilege.elapsed() >= Duration::from_secs(30)
                                 && (!this.held.info.elevated || !this.held.privilege.came())
                             {
                                 this.last_privilege = Instant::now();

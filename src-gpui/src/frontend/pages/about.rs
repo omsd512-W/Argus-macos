@@ -84,7 +84,7 @@ impl Desktop {
     /// connected (the overview says so).
     pub(in crate::frontend) fn poll_about(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let epoch = self.nav.page_epoch;
-        if self.nav.about_epoch != Some(epoch) {
+        if Answer::Privilege.available() && self.nav.about_epoch != Some(epoch) {
             self.nav.about_epoch = Some(epoch);
             self.request(
                 crate::app_command::AppCommand::PrivilegedServiceStatus,

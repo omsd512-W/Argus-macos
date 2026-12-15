@@ -511,27 +511,7 @@ impl Desktop {
             cx,
         );
         if kind == "onboarding" {
-            self.request(
-                crate::app_command::AppCommand::PrivilegedServiceStatus,
-                Some(Answer::Privilege),
-                crate::app_command::RequestMeta::default(),
-                window,
-                cx,
-            );
-            self.request(
-                crate::app_command::AppCommand::TaskManagerStatus,
-                Some(Answer::Taskmgr),
-                crate::app_command::RequestMeta::default(),
-                window,
-                cx,
-            );
-            self.request(
-                crate::app_command::AppCommand::AdministratorStatus,
-                Some(Answer::Administrator),
-                crate::app_command::RequestMeta::default(),
-                window,
-                cx,
-            );
+            self.request_permissions(window, cx);
         }
         if kind == "filelock" && !paths.is_empty() {
             self.search_lockers(paths, window, cx);

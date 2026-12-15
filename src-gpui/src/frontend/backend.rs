@@ -83,6 +83,22 @@ impl Desktop {
             .any(|pending| pending.cache.as_ref() == Some(answer))
     }
 
+    /// Settings and onboarding use the same reads. Admission drops any
+    /// platform-specific ones before they reach the backend.
+    pub(in crate::frontend) fn request_permissions(
+        &mut self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        for (command, answer) in [
+            (AppCommand::PrivilegedServiceStatus, Answer::Privilege),
+            (AppCommand::TaskManagerStatus, Answer::Taskmgr),
+            (AppCommand::AdministratorStatus, Answer::Administrator),
+        ] {
+            self.request(command, Some(answer), RequestMeta::default(), window, cx);
+        }
+    }
+
     pub(in crate::frontend) fn request(
         &mut self,
         command: AppCommand,

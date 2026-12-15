@@ -40,6 +40,14 @@ pub(in crate::frontend) enum Heard<T> {
 }
 
 impl<T> Heard<T> {
+    fn pending(answer: &Answer) -> Self {
+        if answer.available() {
+            Self::NotYet
+        } else {
+            Self::Nothing
+        }
+    }
+
     /// What was told, if anything was.
     pub(in crate::frontend) fn get(&self) -> Option<&T> {
         match self {
@@ -143,15 +151,15 @@ impl Held {
             inspector: None,
             settings,
             info,
-            privilege: Heard::NotYet,
+            privilege: Heard::pending(&Answer::Privilege),
             updates: Heard::NotYet,
-            taskmgr: Heard::NotYet,
-            administrator: Heard::NotYet,
+            taskmgr: Heard::pending(&Answer::Taskmgr),
+            administrator: Heard::pending(&Answer::Administrator),
             ai_access: Heard::NotYet,
             process_watch: Heard::NotYet,
             lockers: Heard::NotYet,
             desktop_shell: Heard::NotYet,
-            debugger: Heard::NotYet,
+            debugger: Heard::pending(&Answer::Debugger),
             rule_stats: Heard::NotYet,
             history_usage: Heard::NotYet,
             history_days: Heard::NotYet,
@@ -247,15 +255,15 @@ impl Held {
     /// settings and what the application is are never dropped.
     pub(in crate::frontend) fn forget(&mut self, answer: &Answer) {
         match answer {
-            Answer::Privilege => self.privilege = Heard::NotYet,
+            Answer::Privilege => self.privilege = Heard::pending(answer),
             Answer::Updates => self.updates = Heard::NotYet,
-            Answer::Taskmgr => self.taskmgr = Heard::NotYet,
-            Answer::Administrator => self.administrator = Heard::NotYet,
+            Answer::Taskmgr => self.taskmgr = Heard::pending(answer),
+            Answer::Administrator => self.administrator = Heard::pending(answer),
             Answer::AiAccess => self.ai_access = Heard::NotYet,
             Answer::ProcessWatch => self.process_watch = Heard::NotYet,
             Answer::Lockers => self.lockers = Heard::NotYet,
             Answer::DesktopShell => self.desktop_shell = Heard::NotYet,
-            Answer::Debugger => self.debugger = Heard::NotYet,
+            Answer::Debugger => self.debugger = Heard::pending(answer),
             Answer::RuleStats => self.rule_stats = Heard::NotYet,
             Answer::HistoryUsage => self.history_usage = Heard::NotYet,
             Answer::HistoryDays => self.history_days = Heard::NotYet,
@@ -339,7 +347,8 @@ mod tests {
     #[test]
     fn an_answer_is_awaited_until_it_comes_and_again_once_forgotten() {
         let mut held = Held::fresh();
-        assert!(!held.has(&Answer::Debugger));
+        let absent = !Answer::Debugger.available();
+        assert_eq!(held.has(&Answer::Debugger), absent);
         // That no debugger is registered is an answer too.
         assert!(held.keep(&Answer::Debugger, &debugger(None)));
         assert!(held.has(&Answer::Debugger));
@@ -348,15 +357,22 @@ mod tests {
         assert!(held.keep(&Answer::Debugger, &debugger(Some("windbg.exe"))));
         assert_eq!(held.debugger.get().map(String::as_str), Some("windbg.exe"));
         held.forget(&Answer::Debugger);
-        assert!(!held.has(&Answer::Debugger));
-        assert_eq!(held.debugger, Heard::NotYet);
+        assert_eq!(held.has(&Answer::Debugger), absent);
+        assert_eq!(
+            held.debugger,
+            if absent {
+                Heard::Nothing
+            } else {
+                Heard::NotYet
+            }
+        );
     }
 
     #[test]
     fn a_reply_of_another_kind_changes_nothing() {
         let mut held = Held::fresh();
         assert!(!held.keep(&Answer::Privilege, &debugger(None)));
-        assert!(!held.has(&Answer::Privilege));
+        assert_eq!(held.has(&Answer::Privilege), !Answer::Privilege.available());
         assert!(!held.keep(&Answer::HistoryDays, &debugger(None)));
         assert!(!held.has(&Answer::HistoryDays));
         // The lists are kept elsewhere, and so is what the history page
@@ -430,8 +446,11 @@ mod tests {
     fn a_repeated_read_says_the_same_only_once_the_answer_came() {
         let mut held = Held::fresh();
         let (none, some) = (debugger(None), debugger(Some("windbg.exe")));
-        // The first answer is news, even when it says nothing.
-        assert!(!held.says_the_same(&Answer::Debugger, &none));
+        // An unavailable answer is already known to be empty.
+        assert_eq!(
+            held.says_the_same(&Answer::Debugger, &none),
+            !Answer::Debugger.available()
+        );
         held.keep(&Answer::Debugger, &none);
         assert!(held.says_the_same(&Answer::Debugger, &none));
         assert!(!held.says_the_same(&Answer::Debugger, &some));

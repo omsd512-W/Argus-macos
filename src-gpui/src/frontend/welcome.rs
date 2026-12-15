@@ -231,14 +231,16 @@ impl Desktop {
                 window,
                 cx,
             );
-            self.overlay.offer_service = true;
-            self.request(
-                crate::app_command::AppCommand::PrivilegedServiceStatus,
-                Some(Answer::Privilege),
-                crate::app_command::RequestMeta::default(),
-                window,
-                cx,
-            );
+            if Answer::Privilege.available() {
+                self.overlay.offer_service = true;
+                self.request(
+                    crate::app_command::AppCommand::PrivilegedServiceStatus,
+                    Some(Answer::Privilege),
+                    crate::app_command::RequestMeta::default(),
+                    window,
+                    cx,
+                );
+            }
         }
     }
 

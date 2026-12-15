@@ -97,27 +97,7 @@ impl Desktop {
                 window,
                 cx,
             );
-            self.request(
-                AppCommand::TaskManagerStatus,
-                Some(Answer::Taskmgr),
-                RequestMeta::default(),
-                window,
-                cx,
-            );
-            self.request(
-                AppCommand::PrivilegedServiceStatus,
-                Some(Answer::Privilege),
-                RequestMeta::default(),
-                window,
-                cx,
-            );
-            self.request(
-                AppCommand::AdministratorStatus,
-                Some(Answer::Administrator),
-                RequestMeta::default(),
-                window,
-                cx,
-            );
+            self.request_permissions(window, cx);
             self.request(
                 AppCommand::UpdateStatus,
                 Some(Answer::Updates),
@@ -125,7 +105,9 @@ impl Desktop {
                 window,
                 cx,
             );
-            self.read_graphics_adapters(cx);
+            if FEATURES.graphics_choice {
+                self.read_graphics_adapters(cx);
+            }
         }
         self.request(
             crate::app_command::AppCommand::RuleStats,

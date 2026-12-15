@@ -97,6 +97,19 @@ const HISTORY_AHEAD: &str = "historyAhead.";
 const HISTORY_CURVE: &str = "historyCurve.";
 
 impl Answer {
+    /// Unsupported status reads have no producer. Both the scheduler and
+    /// the initial answer use this to avoid requesting or awaiting them.
+    pub(in crate::frontend) fn available(&self) -> bool {
+        use argus_core::features::FEATURES;
+        match self {
+            Self::Privilege => FEATURES.privileged_service,
+            Self::Taskmgr => FEATURES.replace_task_manager,
+            Self::Administrator => FEATURES.administrator_mode,
+            Self::Debugger => FEATURES.debugger,
+            _ => true,
+        }
+    }
+
     /// The answer a fixture or a test control names: one of `NAMED`, or a
     /// prefix followed by what the answer is about.
     pub(in crate::frontend) fn named(name: &str) -> Option<Answer> {

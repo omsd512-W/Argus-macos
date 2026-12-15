@@ -24,7 +24,7 @@ pub(in crate::frontend) enum Admission {
     Send,
     /// Sent once no settings command is in flight (`Desktop::settings_queue`).
     Queue,
-    /// Dropped: the answer in flight is the one it asks for.
+    /// This platform has no such answer, or the read is already in flight.
     Skip,
 }
 
@@ -38,6 +38,7 @@ pub(in crate::frontend) fn admit(
 ) -> Admission {
     match cache {
         None => Admission::Send,
+        Some(answer) if !answer.available() => Admission::Skip,
         Some(_) if !awaited => Admission::Send,
         Some(Answer::Settings) if on_main => Admission::Send,
         Some(Answer::Settings) => Admission::Queue,
@@ -58,9 +59,36 @@ mod tests {
                 Admission::Send
             );
             assert_eq!(
-                admit(Some(&Answer::Privilege), false, on_main),
+                admit(Some(&Answer::HistoryUsage), false, on_main),
                 Admission::Send
             );
+        }
+    }
+
+    #[test]
+    fn platform_status_is_neither_requested_nor_awaited_where_unavailable() {
+        use crate::frontend::held::Held;
+        let mut held = Held::fresh();
+        for answer in [
+            Answer::Privilege,
+            Answer::Taskmgr,
+            Answer::Administrator,
+            Answer::Debugger,
+        ] {
+            let absent = cfg!(target_os = "macos");
+            for on_main in [true, false] {
+                assert_eq!(
+                    admit(Some(&answer), false, on_main),
+                    if absent {
+                        Admission::Skip
+                    } else {
+                        Admission::Send
+                    }
+                );
+            }
+            assert_eq!(held.has(&answer), absent);
+            held.forget(&answer);
+            assert_eq!(held.has(&answer), absent);
         }
     }
 
