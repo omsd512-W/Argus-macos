@@ -172,7 +172,18 @@ pub fn process_metric(process: &ProcessRow, col: ProcessColumn) -> Option<f64> {
     col.process_metric(process)
 }
 
+/// The connection list groups owners by their executable paths. On macOS
+/// backslashes are ordinary filename characters and a volume can distinguish
+/// case. Use the path the collector already has, without another file lookup.
 pub fn normalized_image_path(path: &str) -> String {
+    if cfg!(target_os = "macos") {
+        path.to_owned()
+    } else {
+        windows_image_path(path)
+    }
+}
+
+fn windows_image_path(path: &str) -> String {
     let bytes = path.as_bytes();
     let is_sep = |b: u8| b == b'\\' || b == b'/';
     let has_extended = bytes.len() >= 4
@@ -2790,8 +2801,7 @@ mod tests {
     }
 
     #[test]
-    fn folded_search_pid_prefix_and_path_normalization_avoid_allocations_without_changing_matches()
-    {
+    fn folded_search_and_pid_prefix_avoid_allocations_without_changing_matches() {
         assert!(contains_folded("System Idle Process", "idle"));
         assert!(contains_folded("SVCHOST.EXE", "svchost.exe"));
         assert!(!contains_folded("abc", "abcd"));
@@ -2801,13 +2811,23 @@ mod tests {
         assert!(pid_starts_with(0, "0"));
         assert!(pid_starts_with(42108, "421"));
         assert!(!pid_starts_with(42108, "422"));
+    }
 
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn mac_image_paths_keep_case_and_literal_backslashes() {
+        let keys = ["/tmp/Demo/Reader", r"/tmp/Demo\Reader", "/tmp/demo/Reader"];
+        assert_eq!(keys.map(normalized_image_path), keys);
+    }
+
+    #[test]
+    fn windows_image_paths_still_resolve_the_same_unc_and_extended_names() {
         assert_eq!(
-            normalized_image_path(r"\\?\C:/Program Files/Contoso\App.EXE"),
+            windows_image_path(r"\\?\C:/Program Files/Contoso\App.EXE"),
             r"c:\program files\contoso\app.exe"
         );
         assert_eq!(
-            normalized_image_path(r"//?/UNC/Server/Share/Tool.EXE"),
+            windows_image_path(r"//?/UNC/Server/Share/Tool.EXE"),
             r"\\server\share\tool.exe"
         );
     }

@@ -1105,10 +1105,25 @@ mod tests {
                 .map(|pid| json!({"pid":pid,"localPort":pid}))
                 .collect::<Vec<_>>(),
         );
+        let (path, same, other, key) = if cfg!(target_os = "macos") {
+            (
+                "/Demo/Reader",
+                "/Demo/Reader",
+                r"/Demo\Reader",
+                "c:/Demo/Reader",
+            )
+        } else {
+            (
+                r"C:\Apps\App.exe",
+                r"\\?\C:\APPS\app.exe",
+                r"D:\Apps\app.exe",
+                r"c:c:\apps\app.exe",
+            )
+        };
         let processes = procs_from(vec![
-            json!({"pid":1,"name":"App.exe","path":r"C:\Apps\App.exe"}),
-            json!({"pid":2,"name":"app.exe","path":r"\\?\C:\APPS\app.exe"}),
-            json!({"pid":3,"name":"app.exe","path":r"D:\Apps\app.exe"}),
+            json!({"pid":1,"name":"App.exe","path":path}),
+            json!({"pid":2,"name":"app.exe","path":same}),
+            json!({"pid":3,"name":"app.exe","path":other}),
             json!({"pid":4,"name":"APP.exe"}),
             json!({"pid":5,"name":"app.exe","path":""}),
         ]);
@@ -1117,7 +1132,7 @@ mod tests {
         let owners = owners(&processes, &source);
         let rows = list_rows(&spec, ListSource::Connections(&source), &owners);
         assert_eq!(rows.len(), 3);
-        assert_eq!(rows[0].key, r"c:c:\apps\app.exe");
+        assert_eq!(rows[0].key, key);
         assert_eq!(rows[0].entry_count(), Some(2));
         assert_eq!(rows[1].connection_info().unwrap().pid, 3);
         assert!(!rows[1].expandable);
