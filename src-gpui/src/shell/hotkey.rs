@@ -1,73 +1,135 @@
-//! The show/hide hotkey on the main window: its registration with Windows
-//! and the WM_HOTKEY that toggles the window. Which combinations are
-//! accepted, and what is registered when, are in `crate::hotkey`.
-//!
-//! Registration goes to the main window and runs on the main thread, which
-//! owns it; synchronous commands run there.
-
-use std::sync::OnceLock;
-use std::thread::ThreadId;
+//! A hotkey change registers first, saves off the UI thread, then commits or
+//! rolls back on the main thread. Only the window hookup and registrar differ.
+use crate::hotkey::{HotkeyError, Staged, parse};
+use crate::native_runtime::{Host, HostEvent};
+use crate::settings::{SettingsStore, Unsaved};
 use std::time::Duration;
 
-use windows::Win32::Foundation::{ERROR_HOTKEY_ALREADY_REGISTERED, HWND, LPARAM, LRESULT, WPARAM};
-use windows::Win32::UI::Input::KeyboardAndMouse::{
-    HOT_KEY_MODIFIERS, MOD_NOREPEAT, RegisterHotKey, UnregisterHotKey,
-};
-use windows::Win32::UI::Shell::{DefSubclassProc, SetWindowSubclass};
-use windows::Win32::UI::WindowsAndMessaging::WM_HOTKEY;
+#[cfg(windows)]
+mod platform {
+    use std::sync::OnceLock;
+    use std::thread::ThreadId;
 
-use crate::hotkey::{Accelerator, HotkeyError, RegisterError, Registrar, Staged, parse};
-use crate::native_runtime::{Host, HostEvent, NativeWindow};
-use crate::settings::{SettingsStore, Unsaved};
+    use windows::Win32::Foundation::{
+        ERROR_HOTKEY_ALREADY_REGISTERED, HWND, LPARAM, LRESULT, WPARAM,
+    };
+    use windows::Win32::UI::Input::KeyboardAndMouse::{
+        HOT_KEY_MODIFIERS, MOD_NOREPEAT, RegisterHotKey, UnregisterHotKey,
+    };
+    use windows::Win32::UI::Shell::{DefSubclassProc, SetWindowSubclass};
+    use windows::Win32::UI::WindowsAndMessaging::WM_HOTKEY;
+
+    use crate::hotkey::{Accelerator, RegisterError, Registrar};
+    use crate::native_runtime::{Host, NativeWindow};
+
+    pub(super) fn system(app: &Host) -> impl Registrar + '_ {
+        System(app)
+    }
+
+    /// RegisterHotKey on the main window, from the thread that owns it.
+    struct System<'a>(&'a Host);
+
+    static MAIN_THREAD: OnceLock<ThreadId> = OnceLock::new();
+    static APP: OnceLock<Host> = OnceLock::new();
+
+    impl Registrar for System<'_> {
+        fn register(&mut self, a: &Accelerator) -> Result<(), RegisterError> {
+            debug_assert_eq!(MAIN_THREAD.get(), Some(&std::thread::current().id()));
+            let Some(hwnd) = self.0.hwnd() else {
+                return Err(RegisterError::Os(0));
+            };
+            let mods = HOT_KEY_MODIFIERS(a.modifiers()) | MOD_NOREPEAT;
+            unsafe { RegisterHotKey(Some(hwnd), a.id(), mods, u32::from(a.virtual_key())) }.map_err(
+                |e| {
+                    let code = (e.code().0 as u32) & 0xFFFF;
+                    if code == ERROR_HOTKEY_ALREADY_REGISTERED.0 {
+                        RegisterError::Taken
+                    } else {
+                        RegisterError::Os(code)
+                    }
+                },
+            )
+        }
+
+        fn unregister(&mut self, a: &Accelerator) {
+            if let Some(hwnd) = self.0.hwnd() {
+                let _ = unsafe { UnregisterHotKey(Some(hwnd), a.id()) };
+            }
+        }
+    }
+
+    const HOTKEY_SUBCLASS: usize = 1;
+
+    /// Takes WM_HOTKEY on the main window and registers the saved hotkey;
+    /// called once from setup, on the main thread.
+    pub fn init(app: &Host, window: &NativeWindow) {
+        let Ok(hwnd) = window.hwnd() else { return };
+        let hwnd = HWND(hwnd.0 as _);
+        let _ = MAIN_THREAD.set(std::thread::current().id());
+        let _ = APP.set(app.clone());
+        unsafe {
+            let _ = SetWindowSubclass(hwnd, Some(hotkey_proc), HOTKEY_SUBCLASS, 0);
+        }
+        super::register_saved(app);
+    }
+
+    unsafe extern "system" fn hotkey_proc(
+        hwnd: HWND,
+        msg: u32,
+        wparam: WPARAM,
+        lparam: LPARAM,
+        _id: usize,
+        _data: usize,
+    ) -> LRESULT {
+        // Negative ids are the system's own (snapshot hotkeys).
+        if msg == WM_HOTKEY
+            && (wparam.0 as isize) > 0
+            && let Some(app) = APP.get()
+        {
+            crate::shell::toggle_main(app);
+            return LRESULT(0);
+        }
+        unsafe { DefSubclassProc(hwnd, msg, wparam, lparam) }
+    }
+}
+
+#[cfg(target_os = "macos")]
+mod platform {
+    use crate::hotkey::{Accelerator, RegisterError, Registrar, mac};
+    use crate::native_runtime::Host;
+
+    pub(super) fn system(_app: &Host) -> impl Registrar {
+        System
+    }
+
+    struct System;
+
+    impl Registrar for System {
+        fn register(&mut self, a: &Accelerator) -> Result<(), RegisterError> {
+            mac::register(a)
+        }
+
+        fn unregister(&mut self, a: &Accelerator) {
+            mac::unregister(a);
+        }
+    }
+
+    /// Registers the saved hotkey; called once, as the main window opens.
+    pub fn init(app: &Host) {
+        let host = app.clone();
+        mac::on_press(move || crate::shell::toggle_main(&host));
+        super::register_saved(app);
+    }
+}
+
+pub use platform::init;
+use platform::system;
 
 /// A suspended hotkey comes back on its own after this, should the page that
 /// suspended it never resume it.
 const SUSPEND_LIMIT: Duration = Duration::from_secs(60);
 
-/// RegisterHotKey on the main window, from the thread that owns it.
-struct System<'a>(&'a Host);
-
-static MAIN_THREAD: OnceLock<ThreadId> = OnceLock::new();
-static APP: OnceLock<Host> = OnceLock::new();
-
-impl Registrar for System<'_> {
-    fn register(&mut self, a: &Accelerator) -> Result<(), RegisterError> {
-        debug_assert_eq!(MAIN_THREAD.get(), Some(&std::thread::current().id()));
-        let Some(hwnd) = self.0.hwnd() else {
-            return Err(RegisterError::Os(0));
-        };
-        let mods = HOT_KEY_MODIFIERS(a.modifiers()) | MOD_NOREPEAT;
-        unsafe { RegisterHotKey(Some(hwnd), a.id(), mods, u32::from(a.virtual_key())) }.map_err(
-            |e| {
-                let code = (e.code().0 as u32) & 0xFFFF;
-                if code == ERROR_HOTKEY_ALREADY_REGISTERED.0 {
-                    RegisterError::Taken
-                } else {
-                    RegisterError::Os(code)
-                }
-            },
-        )
-    }
-
-    fn unregister(&mut self, a: &Accelerator) {
-        if let Some(hwnd) = self.0.hwnd() {
-            let _ = unsafe { UnregisterHotKey(Some(hwnd), a.id()) };
-        }
-    }
-}
-
-const HOTKEY_SUBCLASS: usize = 1;
-
-/// Takes WM_HOTKEY on the main window and registers the saved hotkey;
-/// called once from setup, on the main thread.
-pub fn init(app: &Host, window: &NativeWindow) {
-    let Ok(hwnd) = window.hwnd() else { return };
-    let hwnd = HWND(hwnd.0 as _);
-    let _ = MAIN_THREAD.set(std::thread::current().id());
-    let _ = APP.set(app.clone());
-    unsafe {
-        let _ = SetWindowSubclass(hwnd, Some(hotkey_proc), HOTKEY_SUBCLASS, 0);
-    }
+fn register_saved(app: &Host) {
     let store = app.settings();
     let saved = store.get().hotkey;
     // A hand-written value reads the same from now on; it is written back
@@ -77,29 +139,10 @@ pub fn init(app: &Host, window: &NativeWindow) {
     }
     let state = app.hotkey();
     let mut hotkey = state.0.lock().unwrap();
-    hotkey.restore(&mut System(app), saved_hotkey(store).as_deref());
+    hotkey.restore(&mut system(app), saved_hotkey(store).as_deref());
     if let Some(e) = hotkey.error() {
         log::warn!("hotkey not registered: {}", e.summary());
     }
-}
-
-unsafe extern "system" fn hotkey_proc(
-    hwnd: HWND,
-    msg: u32,
-    wparam: WPARAM,
-    lparam: LPARAM,
-    _id: usize,
-    _data: usize,
-) -> LRESULT {
-    // Negative ids are the system's own (snapshot hotkeys).
-    if msg == WM_HOTKEY
-        && (wparam.0 as isize) > 0
-        && let Some(app) = APP.get()
-    {
-        crate::shell::toggle_main(app);
-        return LRESULT(0);
-    }
-    unsafe { DefSubclassProc(hwnd, msg, wparam, lparam) }
 }
 
 /// The combination to register; `None` while the hotkey is off, and for the
@@ -176,7 +219,7 @@ impl HotkeyFinish {
                 .0
                 .lock()
                 .unwrap()
-                .finish(&mut System(app), self.staged, saved.is_ok());
+                .finish(&mut system(app), self.staged, saved.is_ok());
         let Err(e) = &result else {
             return (result, None);
         };
@@ -202,7 +245,7 @@ pub fn set(app: &Host, text: &str) -> Result<HotkeyChange, HotkeyError> {
         .0
         .lock()
         .unwrap()
-        .stage_change(&mut System(app), text);
+        .stage_change(&mut system(app), text);
     let (staged, canonical) =
         staged.inspect_err(|e| log::warn!("hotkey not changed: {}", e.summary()))?;
     Ok(HotkeyChange::new(app, staged, (canonical, true), "changed"))
@@ -218,7 +261,7 @@ pub fn set_enabled(app: &Host, enabled: bool) -> Result<HotkeyChange, HotkeyErro
         .0
         .lock()
         .unwrap()
-        .stage_enabled(&mut System(app), enabled, &saved);
+        .stage_enabled(&mut system(app), enabled, &saved);
     let staged =
         staged.inspect_err(|e| log::warn!("hotkey not turned on or off: {}", e.summary()))?;
     Ok(HotkeyChange::new(
@@ -234,7 +277,7 @@ pub fn set_enabled(app: &Host, enabled: bool) -> Result<HotkeyChange, HotkeyErro
 pub fn suspend(app: &Host) {
     let generation = {
         let mut hotkey = app.hotkey().0.lock().unwrap();
-        hotkey.suspend(&mut System(app));
+        hotkey.suspend(&mut system(app));
         hotkey.generation()
     };
     let app = app.clone();
@@ -261,7 +304,7 @@ pub fn resume(app: &Host) -> bool {
         .0
         .lock()
         .unwrap()
-        .restore(&mut System(app), saved.as_deref())
+        .restore(&mut system(app), saved.as_deref())
 }
 
 /// Ends a suspension the page left behind when the window hides.
@@ -272,9 +315,8 @@ pub fn resume_if_suspended(app: &Host) {
     }
 }
 
-/// Tries again a hotkey that was taken or failed, as the window shows or
-/// comes to the front: the program holding it may have quit. Callers may be
-/// on any thread.
+/// Windows callers may be off the main thread. Carbon retries on the main
+/// thread as the window comes to the front.
 pub fn retry_failed(app: &Host) {
     let failed = |app: &Host| {
         let hotkey = app.hotkey().0.lock().unwrap();
@@ -285,18 +327,54 @@ pub fn retry_failed(app: &Host) {
             )
     };
     if failed(app) {
-        let handle = app.clone();
-        let _ = app.run_on_main_thread(move || {
-            // Again on the main thread: a recording may have started since.
-            if failed(&handle) && resume(&handle) {
-                handle.emit(HostEvent::HotkeyChanged);
-            }
-        });
+        #[cfg(windows)]
+        {
+            let handle = app.clone();
+            let _ = app.run_on_main_thread(move || {
+                if failed(&handle) && resume(&handle) {
+                    handle.emit(HostEvent::HotkeyChanged);
+                }
+            });
+        }
+        #[cfg(target_os = "macos")]
+        if resume(app) {
+            app.emit(HostEvent::HotkeyChanged);
+        }
     }
 }
 
 #[cfg(test)]
 mod tests {
+    use super::{Host, HotkeyError, set_enabled};
+
+    #[test]
+    fn failed_save_restores_only_the_change_still_in_effect() {
+        for edited in [false, true] {
+            let dir = tempfile::tempdir().unwrap();
+            let app = Host::for_test("dev.argus.taskmanager.test.hotkey-store", dir.path());
+            assert!(app.settings().get().hotkey_enabled);
+            // The test host has no registered hotkey. Turning it off stages
+            // the settings transaction without an OS registration.
+            let change = set_enabled(&app, false).unwrap();
+            assert!(!app.settings().get().hotkey_enabled);
+            if edited {
+                app.settings().amend(|s| s.hotkey = "Ctrl+Alt+KeyZ".into());
+            }
+            let failure = Err(std::io::Error::other("cannot save"));
+            let (outcome, undo) = change.finish.run(&app, failure);
+            assert_eq!(outcome, Err(HotkeyError::SaveFailed));
+            assert!(undo.is_some());
+            let settings = app.settings().get();
+            assert_eq!(settings.hotkey_enabled, !edited);
+            if edited {
+                assert_eq!(settings.hotkey, "Ctrl+Alt+KeyZ");
+            }
+        }
+    }
+}
+
+#[cfg(all(test, windows))]
+mod windows_tests {
     use super::saved_hotkey;
     use crate::settings::SettingsStore;
     use std::os::windows::fs::OpenOptionsExt;
