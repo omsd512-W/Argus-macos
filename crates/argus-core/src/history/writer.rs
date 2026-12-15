@@ -85,9 +85,9 @@ impl DayWriter {
             }
             values.resize(self.catalog.rows.len(), f64::NEG_INFINITY);
             values[j] = match c.key.as_str() {
-                "cpuPeak" => w.peak() as f64,
+                "cpuPeak" => w.cpu_peak as f64,
                 "memPressure" => w.pressure.map_or(f64::NAN, |pressure| pressure.level()),
-                _ => w.value(i).unwrap_or(f64::NAN),
+                _ => w.values[i].get().unwrap_or(f64::NAN),
             };
         }
         if self.roll.recorded > 0
@@ -124,7 +124,7 @@ impl DayWriter {
                     *e.insert(next)
                 }
             };
-            let n = p.divisor(w.samples);
+            let (n, over) = p.divisors(w.samples);
             let vals = [(p.cpu / n) as f32, (p.gpu / n) as f32];
             // The GPU use by adapter, in the file's channel numbers: told
             // only when all of the row's use was taken while adapters were
@@ -153,7 +153,6 @@ impl DayWriter {
                             0
                         });
             var(&mut rows, encoded_id);
-            let over = p.bytes_divisor(w.samples);
             let mut rates = [
                 (p.io, over),
                 (p.net, over),
@@ -255,7 +254,7 @@ impl DayWriter {
             packet(&mut metadata, PRESENCE, &presence)?;
             self.presence = presence;
         }
-        self.system.add(w.start, &values, w.peak());
+        self.system.add(w.start, &values, w.cpu_peak);
         for (v, c) in values.into_iter().zip(&self.catalog.rows) {
             if c.unit == "bytes" {
                 frame.extend(v.to_le_bytes());

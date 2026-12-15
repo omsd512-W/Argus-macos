@@ -1073,3 +1073,189 @@ fn a_baseline_is_not_a_frame_and_keeps_no_rates_from_before_enabling() {
         assert_eq!(read(3), Some(WRITTEN));
     }
 }
+
+/// A repeated CPU result has no bearing on a fresh GPU interval and vice versa.
+#[test]
+fn independent_counter_intervals_survive_a_frame_boundary() {
+    for step in [500, 1_000, 2_000, 5_000, 10_000, 30_000] {
+        for offset in [0, 200] {
+            for rate in [0., 25., 100.] {
+                for late in [false, true] {
+                    let mut run = Recorded::new("counter-clock");
+                    run.rec.awake_all_along = true;
+                    let edge = step.max(5_000) * 2;
+                    let end = edge * 2;
+                    let mut expected = 0.;
+                    for at in (0..=end).step_by(step as usize) {
+                        let cpu = if at == 0 || at > edge + step {
+                            0.
+                        } else if at < edge {
+                            50.
+                        } else {
+                            rate
+                        };
+                        expected += cpu as f64 * step as f64;
+                        let (cpu, over) = if at == edge && late {
+                            (50., 0)
+                        } else if at == edge + step && late {
+                            (rate, 2 * step)
+                        } else {
+                            (cpu, step)
+                        };
+                        let p = ProcessRow {
+                            sampled: Sampled {
+                                counters_over: Some(Duration::from_millis(over as u64)),
+                                ..Default::default()
+                            },
+                            gpu: if at == edge { 50. } else { 0. },
+                            ..proc(123, "worker", cpu, 1 << 20)
+                        };
+                        run.sample(at + offset, vec![p]);
+                    }
+                    run.close();
+                    let held = table(&run.dir, BASE + offset, BASE + offset + end, "cpu", 0);
+                    let row = held.processes.iter().find(|p| p.pid == 123).unwrap();
+                    let label = format!("{step} {offset} {rate} {late}");
+                    assert!(
+                        (row.gpu - 50. * step as f64 / end as f64).abs() < 1e-3,
+                        "{label} gpu {}",
+                        row.gpu
+                    );
+                    assert!(
+                        (row.cpu - expected / end as f64).abs() < 1e-3,
+                        "{label} cpu {} expected {}",
+                        row.cpu,
+                        expected / end as f64
+                    );
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn gpu_has_its_own_clock_even_when_cpu_repeats_inside_a_frame() {
+    for delayed in [false, true] {
+        let mut run = Recorded::new("independent-gpu");
+        run.rec.awake_all_along = true;
+        for sec in 0..=10 {
+            let mut p = proc(123, "other", 0., 1 << 20);
+            p.coverage = crate::process::Coverage::MacOther;
+            p.gpu = if sec == 2 { 50. } else { 0. };
+            let over = match sec {
+                2 if delayed => 0,
+                3 if delayed => 2,
+                _ => 1,
+            };
+            p.sampled.counters_over = Some(Duration::from_secs(over));
+            run.sample(sec * 1_000, vec![p]);
+        }
+        run.close();
+        let t = table(&run.dir, BASE, BASE + 10_000, "gpu", 0);
+        assert_eq!(t.processes[0].gpu, 5.);
+    }
+}
+
+#[test]
+fn a_second_missed_boundary_cannot_charge_the_old_time_to_the_new_frame() {
+    let mut run = Recorded::new("two-delays");
+    run.rec.awake_all_along = true;
+    for (t, dt, cpu) in [
+        (0, 0, 0.),
+        (5, 5, 50.),
+        (10, 0, 50.),
+        (15, 0, 50.),
+        (20, 15, 25.),
+        (25, 5, 0.),
+    ] {
+        let mut p = busy(123, "late", if t == 20 { 1_000 } else { 0 });
+        p.cpu = cpu;
+        p.gpu = cpu;
+        p.sampled.counters_over = Some(Duration::from_secs(dt));
+        p.sampled.gpu_over = p.sampled.counters_over;
+        run.sample(t * 1000, vec![p]);
+    }
+    run.close();
+    let current = frame(&run.dir, BASE + 15_000).unwrap();
+    let held = of(&current, "late");
+    // The previous frames are sealed. Only the last five seconds of the
+    // fifteen-second sample still belong to this frame.
+    assert_eq!(
+        (held.cpu, held.gpu, held.disk_write),
+        (25., 25., Some(1_000.))
+    );
+}
+
+#[test]
+fn a_late_gpu_does_not_change_cpu_or_traffic() {
+    let mut run = Recorded::new("late-gpu");
+    run.rec.awake_all_along = true;
+    for t in [0, 5, 10, 15, 20] {
+        let mut p = proc(123, "late", if t == 10 { 40. } else { 0. }, 1024);
+        p.net_received = if t == 10 { 1024 } else { 0 };
+        p.gpu = if t == 15 { 30. } else { 0. };
+        p.sampled.counters_over = Some(Duration::from_secs(5));
+        p.sampled.traffic_over = p.sampled.counters_over;
+        p.sampled.gpu_over = Some(Duration::from_secs(match t {
+            10 => 0,
+            15 => 10,
+            _ => 5,
+        }));
+        run.sample(t * 1000, vec![p]);
+    }
+    run.close();
+    let frames = run.frames();
+    let first = of(&frames[1], "late");
+    let second = of(&frames[2], "late");
+    assert_eq!((first.gpu, second.gpu), (30., 30.));
+    assert_eq!((first.cpu, second.cpu), (40., 0.));
+    assert_eq!((first.net, second.net), (1024., 0.));
+}
+
+#[test]
+fn an_unmeasured_power_source_is_not_repeated_in_an_unobserved_frame() {
+    let mut run = Recorded::new("watts-not-repeated");
+    run.rec.awake_all_along = true;
+    for at in [0, 1_000, 11_000] {
+        let mut s = snapshot(BASE + at, 0., vec![]);
+        s.hardware.power.package = (at == 1_000).then_some(3.);
+        run.rec.record(&s);
+    }
+    run.close();
+    assert_eq!(
+        frame(&run.dir, BASE + 5_000).unwrap().system["cpuPower"],
+        None
+    );
+}
+
+#[test]
+fn stop_does_not_repeat_a_delayed_counter_into_the_tail() {
+    let mut run = Recorded::new("stop-delayed");
+    run.rec.clock_is_live = true;
+    run.rec.awake_all_along = true;
+    run.rec.ends_at = Some(BASE + 12_000);
+    for t in [0, 5, 10] {
+        let mut p = busy(7, "held", 4_000);
+        p.sampled.counters_over = Some(Duration::from_secs(if t == 10 { 0 } else { 5 }));
+        run.sample(t * 1_000, vec![p]);
+    }
+    run.close();
+    let f = frame(&run.dir, BASE + 10_000).unwrap();
+    let last = of(&f, "held");
+    assert_eq!((last.cpu, last.io), (0., 0.));
+}
+
+#[test]
+fn a_new_program_cannot_pay_the_old_programs_missing_interval() {
+    let mut run = Recorded::new("late-exec");
+    run.rec.awake_all_along = true;
+    for (at, version, dt) in [(0, 1, 5), (5, 1, 5), (10, 1, 0), (15, 2, 10), (20, 2, 5)] {
+        let mut p = busy(123, "same", if version == 1 { 0 } else { 1_000 });
+        p.sampled.counters_over = Some(Duration::from_secs(dt));
+        p.sampled.program = Some(version);
+        run.sample(at * 1_000, vec![p]);
+    }
+    run.close();
+    let before = frame(&run.dir, BASE + 5_000).unwrap();
+    assert_eq!(of(&before, "same").io, 0.);
+}

@@ -33,40 +33,6 @@ const CLOCKS_APART_MS: u64 = 2_000;
 /// The processor, the graphics and the power.
 type Levels = [f64; 3];
 
-/// Rates, each times the milliseconds it was over.
-#[derive(Clone, Copy, Default)]
-struct Amount {
-    levels: Levels,
-    /// I/O, network, disk reads and disk writes.
-    bytes: [f64; 4],
-    /// The time the readings cover.
-    read: f64,
-    /// The time it was listed, read or not.
-    listed: f64,
-}
-
-impl Amount {
-    fn add(&mut self, other: &Self) {
-        for (sum, more) in self.levels.iter_mut().zip(other.levels) {
-            *sum += more;
-        }
-        for (sum, more) in self.bytes.iter_mut().zip(other.bytes) {
-            *sum += more;
-        }
-        self.read += other.read;
-        self.listed += other.listed;
-    }
-
-    fn times(&self, n: f64) -> Self {
-        Self {
-            levels: self.levels.map(|level| level * n),
-            bytes: self.bytes.map(|bytes| bytes * n),
-            read: self.read * n,
-            listed: self.listed * n,
-        }
-    }
-}
-
 /// How long it is since the sample before.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(super) struct Step {
@@ -120,25 +86,15 @@ pub(super) struct Covered {
     /// before: it stands for the time the others leave.
     first: bool,
     /// The part of the last one.
-    pub(super) last: f64,
+    last: f64,
     /// The window before has its part of the first sample of this one, which
     /// counts here for no more than the rest. Else it is all here.
     split: bool,
-    settled: bool,
-    /// The clock tells how long each sample covers: the machine's readings are
-    /// weighed by milliseconds.
+    /// Use milliseconds for the machine as well.
     live: bool,
-    /// What the window's own samples read of each of the machine's channels,
-    /// times the milliseconds of the window each covers.
-    moved: Vec<f64>,
     /// What the sample that begins the next window reads of the machine.
     reached: Option<Reached>,
-    /// Where the window begins and ends, and where the time at its end that
-    /// no reading covers begins.
-    bounds: [i64; 3],
-    /// What the frame being written has of the machine: each channel, and the
-    /// highest the processor was.
-    frame: Option<(Vec<Option<f64>>, f32)>,
+    bounds: [i64; 2],
 }
 
 /// The machine as the sample that begins the next window reads it, and when
@@ -149,288 +105,281 @@ pub(super) struct Reached {
     since: i64,
 }
 
-/// What the samples told of a process, which the frames are written with in
-/// their parts.
-#[derive(Default)]
-struct Told {
-    gpu: f64,
-    shares: GpuShares,
-    power: bool,
-    disk: [bool; 2],
-}
+/// One duration each for CPU (also I/O and power), GPU and traffic.
+type Times = [f64; 3];
 
-/// What part of a reading is in the window before the one it is taken in.
+/// Rates multiplied by the milliseconds over which they were measured.
 #[derive(Clone, Copy, Default)]
-struct Part {
-    counters: f64,
-    network: f64,
-    /// Of the time since the sample before.
-    step: f64,
-}
-
-/// One process's part in a window.
-#[derive(Default)]
-pub(super) struct Spent {
-    /// What the recording's first sample read, as rates, and the milliseconds
-    /// they were over.
-    first: Option<Box<(Amount, f64)>>,
-    total: Amount,
-    /// The last of the window's samples that listed it.
-    sample: u32,
-    /// The last two readings.
-    now: Levels,
-    before: Levels,
-    /// The sample that begins the next window lists it, and this part of what
-    /// that reads is here.
-    here: Option<Part>,
-    /// That part, and when the time it is over began.
-    given: Option<(Amount, i64)>,
-    /// What it is taken to have used in the time at the end of the window that
-    /// no reading covers, and whether it ran then; else that is with what
-    /// the window's own samples read.
-    fill: Amount,
-    goes_on: bool,
-    told: Told,
-    /// Not in the frame being written: it had not started, or was gone.
-    pub(super) absent: bool,
-}
-
-fn ms(over: Option<Duration>) -> Option<f64> {
-    over.map(|over| over.as_secs_f64() * 1000.)
-}
-
-/// One row of a sample, and how long what it tells is over.
-#[derive(Clone, Copy)]
-struct Reading {
-    /// The row has a reading of this sample.
-    read: bool,
+struct Amount {
     levels: Levels,
-    rates: [f64; 4],
-    counters: f64,
-    network: f64,
-    step: f64,
+    bytes: [f64; 4],
+    read: [f64; 2],
+    listed: f64,
+}
+impl Amount {
+    fn add(&mut self, other: &Self, share: f64) {
+        self.listed += other.listed * share;
+        for (a, b) in self
+            .levels
+            .iter_mut()
+            .chain(&mut self.bytes)
+            .chain(&mut self.read)
+            .zip(other.levels.iter().chain(&other.bytes).chain(&other.read))
+        {
+            *a += b * share;
+        }
+    }
 }
 
+struct Reading {
+    rates: [f64; 4],
+    levels: Levels,
+    over: Times,
+}
+fn ms(over: Option<Duration>) -> Option<f64> {
+    over.map(|dt| dt.as_secs_f64() * 1000.)
+}
+fn timers(p: &crate::ProcessRow) -> [Option<Duration>; 3] {
+    [
+        p.sampled.counters_over,
+        p.sampled.gpu_over,
+        p.sampled.traffic_over,
+    ]
+}
 impl Reading {
-    /// `step` is the time since the sample before, where that is known.
     fn new(p: &crate::ProcessRow, step: Option<f64>, groups: RecordGroups) -> Self {
-        let counters = ms(p.sampled.counters_over);
-        let read = !(p.stale || p.sample_reused || p.counters_pending) && counters != Some(0.);
-        let levels = [p.cpu, p.gpu, p.power.unwrap_or_default()];
-        let disk = |rate: Option<u64>| {
-            let recorded = rate.filter(|_| read && groups.process_disk);
-            recorded.unwrap_or_default() as f64
-        };
-        let io = p.io_read as f64 + p.io_write as f64 + p.io_other as f64;
-        let net = p.net_sent as f64 + p.net_received as f64;
-        let time = step.unwrap_or(1.);
+        let mut over = timers(p).map(|t| {
+            if t == Some(Duration::ZERO) {
+                0.
+            } else {
+                step.and(ms(t)).or(step).unwrap_or(1.)
+            }
+        });
+        if p.stale || p.sample_reused || p.counters_pending {
+            over[0] = 0.;
+            if p.sampled.gpu_over.is_none() && p.gpu == 0. {
+                over[1] = 0.;
+            }
+        }
+        let disk =
+            |rate: Option<u64>| rate.filter(|_| groups.process_disk).unwrap_or_default() as f64;
         Self {
-            read,
-            levels: levels.map(|level| if level.is_finite() { level.into() } else { 0. }),
             rates: [
-                if read { io } else { 0. },
-                if groups.process_network { net } else { 0. },
+                p.io_read as f64 + p.io_write as f64 + p.io_other as f64,
+                if groups.process_network {
+                    p.net_sent as f64 + p.net_received as f64
+                } else {
+                    0.
+                },
                 disk(p.disk_read),
                 disk(p.disk_write),
             ],
-            counters: step.and(counters).unwrap_or(time),
-            network: step.and(ms(p.sampled.traffic_over)).unwrap_or(time),
-            step: time,
+            levels: [p.cpu, p.gpu, p.power.unwrap_or_default()]
+                .map(|v| if v.is_finite() { f64::from(v) } else { 0. }),
+            over,
         }
     }
-
-    /// The parts that lie before the last `after` milliseconds.
-    fn before(&self, after: f64) -> Part {
-        let part = |over: f64| {
-            if over > after {
-                (over - after) / over
-            } else {
-                0.
+    /// A delayed reading can span already sealed frames. Only use its
+    /// overlap with the still open window; do not relocate earlier use.
+    fn trim(&mut self, prior: &Spent, open: f64) {
+        for (dt, fresh) in self.over.iter_mut().zip(prior.fresh) {
+            if fresh == Some(false) {
+                *dt = dt.min(open);
             }
-        };
-        Part {
-            counters: part(self.counters),
-            network: part(self.network),
-            step: part(self.step),
         }
     }
 
-    fn amount(&self, part: Part, listed: f64) -> Amount {
-        let (counters, network) = (self.counters * part.counters, self.network * part.network);
-        let levels = if self.read {
-            self.levels
-        } else {
-            Levels::default()
-        };
+    fn amount(&self, [cpu, gpu, net]: Times, listed: f64) -> Amount {
         Amount {
             levels: [
-                levels[0] * counters,
-                levels[1] * self.step * part.step,
-                levels[2] * counters,
+                self.levels[0] * cpu,
+                self.levels[1] * gpu,
+                self.levels[2] * cpu,
             ],
             bytes: [
-                self.rates[0] * counters,
-                self.rates[1] * network,
-                self.rates[2] * counters,
-                self.rates[3] * counters,
+                self.rates[0] * cpu,
+                self.rates[1] * net,
+                self.rates[2] * cpu,
+                self.rates[3] * cpu,
             ],
-            read: if self.read { counters } else { 0. },
+            read: [cpu, gpu],
             listed,
         }
     }
 }
 
-impl Spent {
-    /// Adds what the window's sample number `sample` reads, but for what the
-    /// window before has of it. `inside` is the time that covers of this one.
-    fn take(
-        &mut self,
-        p: &crate::ProcessRow,
-        step: Step,
-        groups: RecordGroups,
-        sample: u32,
-        inside: f64,
-    ) {
-        let reading = Reading::new(p, step.ms, groups);
-        self.sample = sample;
-        if reading.read {
-            self.before = self.now;
-            self.now = reading.levels;
+/// A window has its own samples (all in its first frame) and, at most,
+/// one reading extending into it from the following window. Only that
+/// latter amount needs dividing among the frames as they are written.
+#[derive(Default)]
+pub(super) struct Spent {
+    total: Amount,
+    ending: Option<(Amount, i64)>,
+    // The remaining duration of each source in the next window.
+    carry: Option<Times>,
+    // The first untimed sample of a recording stands for otherwise
+    // unobserved time up to its duration.
+    first: Option<Box<(Amount, f64)>>,
+    sample: u32,
+    now: Levels,
+    before: Levels,
+    // None for a source on the sampler clock, false for a repeated reading.
+    fresh: [Option<bool>; 3],
+    available: bool,
+    gpu: f64,
+    shares: GpuShares,
+    power: bool,
+    disk: [bool; 2],
+}
+impl ProcAcc {
+    /// Track availability and the adapter split without also running the
+    /// sample-count accumulator. Only frame() writes the rates for the file.
+    fn sources(&mut self, p: &crate::ProcessRow, groups: RecordGroups, adapters: &[(u64, u16)]) {
+        let spent = &mut self.spent;
+        spent.available = true;
+        spent.power |= p.power.is_some();
+        if groups.process_disk {
+            spent.disk[0] |= p.disk_read.is_some();
+            spent.disk[1] |= p.disk_write.is_some();
         }
-        let there = self.here.take().unwrap_or_default();
-        let part = Part {
-            counters: 1. - there.counters,
-            network: 1. - there.network,
-            step: 1. - there.step,
-        };
-        if let Some(start) = step.began {
-            // The first rate of an existing instance may cover time before
-            // the start marker. A new instance's counters are all ours, once.
-            if p.create_time.raw() >= start {
-                let reading = Reading::new(p, Some(0.), groups);
-                self.total.add(&reading.amount(part, 0.));
-            } else {
-                self.now = Levels::default();
-            }
-        } else if step.ms.is_none() {
-            // Weighed when the window is complete.
-            self.before = self.now;
-            let over = ms(p.sampled.counters_over).unwrap_or(f64::INFINITY);
-            self.first = Some(Box::new((reading.amount(part, 1.), over)));
-        } else {
-            self.total.add(&reading.amount(part, inside));
+        if !adapters.is_empty() && p.gpu > 0. {
+            spent.gpu += f64::from(p.gpu);
+            add_adapter_use(&mut spent.shares, adapters, &p.gpu_engines);
         }
     }
-}
 
-impl ProcAcc {
-    /// Adds the window's sample number `sample`.
     pub(super) fn spend(
         &mut self,
         p: &crate::ProcessRow,
         step: Step,
         groups: RecordGroups,
         sample: u32,
-        inside: f64,
+        coverage: &Covered,
+        adapters: &[(u64, u16)],
     ) {
-        self.spent.take(p, step, groups, sample, inside);
+        let mut read = Reading::new(p, step.ms, groups);
+        if step.unbroken {
+            read.trim(&self.spent, coverage.ms);
+        }
+        if !(p.stale || p.sample_reused || p.counters_pending)
+            || p.gpu > 0.
+            || p.net_received > 0
+            || p.net_sent > 0
+        {
+            self.hold(p, groups);
+            self.sources(p, groups, adapters);
+        }
+        let spent = &mut self.spent;
+        spent.sample = sample;
+        spent.fresh = timers(p).map(|t| t.map(|dt| !dt.is_zero()));
+        let over = spent.carry.take().unwrap_or(read.over);
+        // Only actual readings can establish the level at an unsampled
+        // stop. A repeated sample must not displace the last good one.
+        for (i, axis) in [0, 1, 0].into_iter().enumerate() {
+            if read.over[axis] > 0. {
+                spent.before[i] = spent.now[i];
+                spent.now[i] = read.levels[i];
+            }
+        }
+        if let Some(start) = step.began {
+            if p.create_time.raw() >= start {
+                let first = Reading::new(p, Some(0.), groups);
+                spent.total.add(&first.amount(first.over, 0.), 1.);
+            } else {
+                spent.now = Levels::default();
+            }
+        } else if step.ms.is_none() {
+            spent.before = spent.now;
+            let duration = ms(p.sampled.counters_over).unwrap_or(f64::INFINITY);
+            spent.first = Some(Box::new((read.amount(over, 1.), duration)));
+        } else {
+            spent.total.add(&read.amount(over, coverage.last), 1.);
+        }
     }
 
-    /// Takes in what it used in the window. No reading covers the last `left`
-    /// milliseconds: what goes on evenly did there as before and after
-    /// (`other`); a burst did not. Or else the recording's `first` sample
-    /// stands for them, if the window has that.
-    fn settle(&mut self, mut left: f64, first: bool, other: Levels, goes_on: bool) {
+    /// Only the final unsampled tail can still lack a reading. Hold the
+    /// sustained part of a level there, never extrapolate bytes.
+    fn tail(&mut self, mut left: f64, first: bool, other: Levels, until: i64, continues: bool) {
         let spent = &mut self.spent;
         let mut fill = Amount::default();
         if first {
-            let standing_for = std::mem::take(&mut left);
+            let interval = std::mem::take(&mut left);
             if let Some((rates, over)) = spent.first.as_deref() {
-                let counted = standing_for.min(*over);
-                fill.add(&rates.times(counted));
-                left = standing_for - counted;
+                let n = interval.min(*over);
+                fill.add(rates, n);
+                left = interval - n;
             }
         }
-        for ((sum, now), other) in fill.levels.iter_mut().zip(spent.now).zip(other) {
-            *sum += left * now.min(other);
+        for (i, axis) in [0, 1, 0].into_iter().enumerate() {
+            if spent.fresh[axis] != Some(false) {
+                fill.levels[i] += left * spent.now[i].min(other[i]);
+            }
         }
-        (spent.fill, spent.goes_on) = (fill, goes_on);
-        spent.told = Told {
-            gpu: self.gpu,
-            shares: self.gpu_shares,
-            power: self.power.n > 0,
-            disk: [self.disk_read.n > 0, self.disk_write.n > 0],
-        };
+        if continues {
+            spent.ending = Some((fill, until));
+        } else {
+            spent.total.add(&fill, 1.);
+        }
     }
 
-    /// Sets what it used in the frame from `from` to `to` of a window that
-    /// `bounds` tells (`Covered::bounds`), as the frame is written with: means,
-    /// and bytes with the time they are over.
-    pub(super) fn frame(&mut self, from: i64, to: i64, [begin, end, tail]: [i64; 3]) {
-        let spent = &mut self.spent;
-        // The part of what is over the time from `since` to the end that lies
-        // in the frame.
-        let part = |since: i64| {
-            let since = since.max(begin);
+    fn frame(&mut self, from: i64, to: i64, [begin, end]: [i64; 2]) {
+        let spent = &self.spent;
+        let first = from == begin;
+        let mut total = if first {
+            spent.total
+        } else {
+            Amount::default()
+        };
+        let mut there = first && spent.sample > 0;
+        if let Some((ending, since)) = &spent.ending {
+            let since = (*since).max(begin);
             let inside = to.min(end) - from.max(since);
             if inside > 0 {
-                inside as f64 / (end - since) as f64
-            } else {
-                0.
+                total.add(ending, inside as f64 / (end - since) as f64);
+                there = true;
             }
-        };
-        // The window's own samples are all in its first frame.
-        let first = from == begin;
-        let mut total = Amount::default();
-        let mut there = first && spent.sample > 0;
-        if first {
-            total.add(&spent.total);
         }
-        if let Some((given, since)) = &spent.given {
-            let part = part(*since);
-            total.add(&given.times(part));
-            there |= part > 0.;
-        }
-        let fill = match spent.goes_on {
-            true => part(tail),
-            false if first => 1.,
-            false => 0.,
-        };
-        total.add(&spent.fill.times(fill));
-        there |= spent.goes_on && fill > 0.;
-        spent.absent = !there;
+        self.measured = there && spent.available;
         let length = (to - from) as f64;
-        let was_read = length - (total.listed - total.read).max(0.);
-        let level = |i: usize| {
-            if was_read < 1. {
-                return spent.now[i];
+        let level = |i: usize, axis: usize| {
+            let observed = length - (total.listed - total.read[axis]).max(0.);
+            if observed < 1. {
+                // An untimed recording can have a single valid reading
+                // at its start, followed entirely by unavailable counters.
+                spent
+                    .first
+                    .as_deref()
+                    .map_or(0., |(rates, _)| rates.levels[i])
+            } else {
+                total.levels[i] / observed
             }
-            total.levels[i] / was_read
         };
-        // Of the whole machine and of the graphics, which nothing is above.
-        let (cpu, gpu, power) = (level(0).min(100.), level(1).min(100.), level(2));
-        let told = &spent.told;
-        self.gpu_shares = if told.gpu > 0. {
-            let mut shares = told.shares;
-            shares.scale(gpu / told.gpu);
+        self.cpu = level(0, 0).min(100.);
+        self.gpu = level(1, 1).min(100.);
+        self.gpu_shares = if spent.gpu > 0. {
+            let mut shares = spent.shares;
+            shares.scale(self.gpu / spent.gpu);
             shares
         } else {
-            GpuShares::untold(gpu)
+            GpuShares::untold(self.gpu)
         };
-        (self.cpu, self.gpu) = (cpu, gpu);
-        if told.power {
-            self.power = Mean { sum: power, n: 1 };
+        if spent.power {
+            self.power = Mean {
+                sum: level(2, 0),
+                n: 1,
+            };
         }
-        // Over whole seconds the numbers written stay short.
         let (times, over) = if length % 1000. == 0. {
             (1., length / 1000.)
         } else {
             (1000., length)
         };
         let [io, net, read, written] = total.bytes.map(|amount| (amount / 1000.).round() * times);
-        (self.io, self.net) = (io, net);
-        let disks = [(&mut self.disk_read, read), (&mut self.disk_write, written)];
-        for ((mean, sum), told) in disks.into_iter().zip(told.disk) {
+        (self.io, self.net, self.bytes_over) = (io, net, over);
+        for ((mean, sum), told) in [(&mut self.disk_read, read), (&mut self.disk_write, written)]
+            .into_iter()
+            .zip(spent.disk)
+        {
             if told {
                 *mean = Mean {
                     sum,
@@ -438,11 +387,8 @@ impl ProcAcc {
                 };
             }
         }
-        self.bytes_over = Some(over);
     }
 
-    /// Keeps of the process only what the next window starts with; false
-    /// where it does not run on into that.
     fn start_over(&mut self) -> bool {
         let spent = std::mem::take(&mut self.spent);
         *self = Self {
@@ -452,12 +398,12 @@ impl ProcAcc {
             spent: Spent {
                 now: spent.now,
                 before: spent.before,
-                here: spent.here,
-                ..Spent::default()
+                carry: spent.carry,
+                ..Default::default()
             },
-            ..Self::default()
+            ..Default::default()
         };
-        self.spent.here.is_some()
+        self.spent.carry.is_some()
     }
 }
 
@@ -466,7 +412,7 @@ impl ProcAcc {
 pub(super) struct Reach {
     at: i64,
     /// The milliseconds it covers of this window, and of the next.
-    pub(super) before: f64,
+    before: f64,
     after: f64,
 }
 
@@ -520,18 +466,6 @@ impl Window {
         })
     }
 
-    /// Adds what the window's newest sample reads of the machine, for the
-    /// time it covers of the window.
-    pub(super) fn moved(&mut self, values: &[f64]) {
-        let moved = &mut self.covered.moved;
-        moved.resize(moved.len().max(values.len()), 0.);
-        for (sum, value) in moved.iter_mut().zip(values) {
-            if value.is_finite() {
-                *sum += value * self.covered.last;
-            }
-        }
-    }
-
     /// Keeps what the sample that begins the next window reads of the
     /// machine, for the frames of this one that it covers.
     pub(super) fn reached(&mut self, values: Vec<f64>, cpu: f32, reach: Reach) {
@@ -547,11 +481,8 @@ impl Window {
         groups: RecordGroups,
         adapters: &[(u64, u16)],
     ) {
-        if self.samples == 0 || std::mem::replace(&mut self.covered.settled, true) {
+        if self.samples == 0 {
             return;
-        }
-        for process in self.procs.values_mut() {
-            process.spent.here = None;
         }
         let mut following = HashMap::new();
         // From here on, for the next window.
@@ -568,77 +499,68 @@ impl Window {
         }
         let end = self.start + self.length();
         let left = ((end - self.start) as f64 - self.covered.ms).max(0.);
-        self.covered.bounds = [self.start, end, end - left.round() as i64];
+        self.covered.bounds = [self.start, end];
         for (key, process) in &mut self.procs {
-            if process.spent.here.is_some() {
-                process.settle(0., false, Levels::default(), false);
+            if process.spent.ending.is_some() {
                 continue;
             }
             let row = following.get(&**key).filter(|p| p.name == process.name);
-            process.spent.here = row.map(|_| Part::default());
+
             let last = process.spent.sample == self.samples;
             let other = match row.map(|p| Reading::new(p, None, groups)) {
                 // Not listed by the last sample, it was gone before.
                 _ if !last => Levels::default(),
-                Some(reading) if reading.read => reading.levels,
+                Some(reading) if reading.over[0] > 0. => reading.levels,
                 None if next.is_none() => process.spent.before,
                 _ => Levels::default(),
             };
             let goes_on = last && (next.is_none() || row.is_some());
-            process.settle(left, self.covered.first, other, goes_on);
+            process.tail(
+                left,
+                self.covered.first,
+                other,
+                end - left.round() as i64,
+                goes_on,
+            );
         }
     }
 
     /// Sets what the frame that begins at `start` is written with, of the
     /// machine and of each process: what lies in it of each reading.
-    /// `bytes` tells the channels of the machine that are bytes a second.
-    pub(super) fn frame(&mut self, bytes: impl Fn(usize) -> bool) {
+    pub(super) fn frame(&mut self, catalog: &Catalog) {
         let (from, to) = (self.start, self.start + self.span());
-        let [begin, end, _] = self.covered.bounds;
+        let [begin, end] = self.covered.bounds;
         for process in self.procs.values_mut() {
             process.frame(from, to, self.covered.bounds);
         }
         let first = from == begin;
         let reached = self.covered.reached.as_ref();
         let inside = reached.map_or(0, |r| (to.min(end) - from.max(r.since.max(begin))).max(0));
-        let values = self
-            .values
-            .iter()
-            .enumerate()
-            .map(|(i, own)| {
-                let next = reached
-                    .and_then(|r| r.values.get(i).copied())
-                    .filter(|v| v.is_finite() && inside > 0);
-                if self.covered.live && bytes(i) {
-                    // What was read of the time, and none of the rest.
-                    let moved = self.covered.moved.get(i).copied().filter(|_| first);
-                    let read = moved.unwrap_or_default() + next.unwrap_or_default() * inside as f64;
-                    return ((first && own.n > 0) || next.is_some())
-                        .then(|| read / (to - from) as f64);
-                }
-                let mut mean = if first { *own } else { Mean::default() };
-                if let Some(next) = next {
-                    mean.add_over(next, inside as u32);
-                }
-                // Where nothing was read, as the window's own samples were.
-                mean.get().or_else(|| own.get())
-            })
-            .collect();
-        let mut peak = if first || inside == 0 {
-            self.cpu_peak
-        } else {
-            0.
-        };
-        if let Some(reached) = reached.filter(|_| inside > 0) {
-            peak = peak.max(reached.cpu);
+        // The window's own samples belong to its first frame. Subsequent
+        // frames need only the next reading and, for gauges, the last
+        // observation. No second set of accumulators or copy at write time.
+        for (i, (mean, channel)) in self.values.iter_mut().zip(&catalog.rows).enumerate() {
+            let next = reached
+                .and_then(|r| r.values.get(i).copied())
+                .filter(|v| v.is_finite() && inside > 0);
+            let bytes = self.covered.live && channel.unit == "bytesPerSecond";
+            if !first && (bytes || channel.unit == "watts" || next.is_some()) {
+                *mean = Mean::default();
+            }
+            if let Some(v) = next {
+                mean.add_over(v, inside as u32);
+            }
+            if bytes && mean.n > 0 {
+                mean.n = (to - from) as u32;
+            }
         }
-        self.covered.frame = Some((values, peak));
-    }
-
-    /// What the frame being written has of channel `i` of the machine, and
-    /// the highest the processor was.
-    pub(super) fn written(&self) -> Option<&(Vec<Option<f64>>, f32)> {
-        self.covered.frame.as_ref()
+        if let Some(next) = reached.filter(|_| inside > 0) {
+            self.cpu_peak = if first {
+                self.cpu_peak.max(next.cpu)
+            } else {
+                next.cpu
+            };
+        }
     }
 
     /// Gives a process what the sample that begins the next window reads of
@@ -651,16 +573,24 @@ impl Window {
         groups: RecordGroups,
         adapters: &[(u64, u16)],
     ) {
-        let reading = Reading::new(p, step.ms, groups);
-        let (mut part, mut listed) = (reading.before(reach.after), reach.before);
+        let mut reading = Reading::new(p, step.ms, groups);
+        let mut listed = reach.before;
         let key = instance(p);
-        let same = self.procs.get(&*key).map(|process| process.name == p.name);
-        if same != Some(true) {
+        let prior = self.procs.get(&*key);
+        let same = prior.is_some_and(|process| process.name == p.name);
+        if let Some(process) = prior.filter(|_| same) {
+            reading.trim(&process.spent, (reach.at - self.start) as f64);
+        }
+        let mut shared = reading.over.map(|ms| (ms - reach.after).max(0.));
+        if !same {
             // Only the clock tells whether it ran before this sample's window.
-            if !reading.read || !step.unbroken || self.procs.len() >= MAX_INSTANCES {
+            if (reading.over[0] == 0. && p.gpu <= 0. && p.net_received == 0 && p.net_sent == 0)
+                || !step.unbroken
+                || self.procs.len() >= MAX_INSTANCES
+            {
                 return;
             }
-            if same.is_some() {
+            if prior.is_some() {
                 self.part_programs(&key, &p.name);
             } else {
                 // What it used, it used since it started.
@@ -670,11 +600,7 @@ impl Window {
                 }
                 listed = (end - born) as f64;
                 let part_of_all = listed / (reach.at - born) as f64;
-                part = Part {
-                    counters: part_of_all,
-                    network: part_of_all,
-                    step: part_of_all,
-                };
+                shared = reading.over.map(|t| t * part_of_all);
             }
         }
         let key = p.instance_key.clone().unwrap_or_else(|| (&*key).into());
@@ -683,20 +609,15 @@ impl Window {
             process.hold(p, groups);
             process
         });
-        if reading.read && part.counters > 0. {
-            process.tell(p, groups, adapters);
-        } else if !process.measured {
-            // Nothing is written of it here that could tell.
-            part = Part::default();
+        if shared[0] > 0.
+            || (shared[1] > 0. && p.gpu > 0.)
+            || (shared[2] > 0. && (p.net_sent > 0 || p.net_received > 0))
+        {
+            process.sources(p, groups, adapters);
         }
         let since = reach.at - reach.after as i64 - listed as i64;
-        let (given, from) = process
-            .spent
-            .given
-            .get_or_insert((Amount::default(), since));
-        given.add(&reading.amount(part, listed));
-        *from = (*from).min(since);
-        process.spent.here = Some(part);
+        process.spent.ending = Some((reading.amount(shared, listed), since));
+        process.spent.carry = Some(std::array::from_fn(|i| reading.over[i] - shared[i]));
     }
 
     /// Starts the next window with what goes on from this one.
@@ -737,6 +658,100 @@ fn instance(p: &crate::ProcessRow) -> std::borrow::Cow<'_, str> {
     match p.instance_key.as_deref() {
         Some(key) => key.into(),
         None => format!("{}:{}", p.pid, p.create_time).into(),
+    }
+}
+
+impl Window {
+    /// A boundary with a repeated counter can still be completed by the
+    /// next sample. A permanently unavailable source never holds up a frame.
+    pub(super) fn awaits(&self, next: &Snapshot) -> bool {
+        self.samples > 0
+            && next.processes.len() <= MAX_INSTANCES
+            && next.timestamp - self.last <= LONGEST_STEP_MS
+            && align(next.timestamp, 0, FRAME_MS) > align(self.start, 0, FRAME_MS)
+            && next.processes.iter().any(|p| {
+                let clocks = timers(p);
+                clocks.contains(&Some(Duration::ZERO))
+                    && self.procs.get(&*instance(p)).is_some_and(|prior| {
+                        prior.name == p.name
+                            && prior
+                                .spent
+                                .fresh
+                                .into_iter()
+                                .zip(clocks)
+                                .any(|(seen, dt)| seen == Some(true) && dt == Some(Duration::ZERO))
+                    })
+            })
+    }
+}
+
+/// An explicitly repeated counter at a boundary gets at most one extra
+/// sample. Partition that next observation at the delayed sample's instant.
+/// Nothing else changes, in particular the GPU has its own clock.
+pub(super) fn recover(
+    old: &mut Snapshot,
+    next: &mut std::borrow::Cow<'_, Snapshot>,
+    ran: i64,
+    start: i64,
+) {
+    let gap = next.timestamp - old.timestamp;
+    if !(1..=LONGEST_STEP_MS).contains(&gap) || gap.abs_diff(ran) > CLOCKS_APART_MS {
+        return;
+    }
+    let split = Duration::from_millis(gap as u64);
+    let bound = Duration::from_millis((old.timestamp - start).max(0) as u64);
+    let mut rows: HashMap<_, _> = old
+        .processes
+        .iter_mut()
+        .filter(|p| timers(p).contains(&Some(Duration::ZERO)))
+        .map(|p| (p.pid, p))
+        .collect();
+    if rows.is_empty() {
+        return;
+    }
+    for p in &mut next.to_mut().processes {
+        let Some(prior) = rows.remove(&p.pid) else {
+            continue;
+        };
+        if prior.instance_key != p.instance_key
+            || prior.create_time != p.create_time
+            || prior.sampled.program != p.sampled.program
+            || prior.name != p.name
+        {
+            continue;
+        }
+        let divide = |first: &mut Option<Duration>, last: &mut Option<Duration>| {
+            if *first != Some(Duration::ZERO) {
+                return false;
+            }
+            let Some(whole) = *last else { return false };
+            if whole <= split {
+                return false;
+            }
+            *first = Some((whole - split).min(bound));
+            *last = Some(split);
+            true
+        };
+        if divide(
+            &mut prior.sampled.counters_over,
+            &mut p.sampled.counters_over,
+        ) {
+            prior.cpu = p.cpu;
+            prior.power = p.power;
+            prior.io_read = p.io_read;
+            prior.io_write = p.io_write;
+            prior.io_other = p.io_other;
+            prior.disk_read = p.disk_read;
+            prior.disk_write = p.disk_write;
+        }
+        if divide(&mut prior.sampled.gpu_over, &mut p.sampled.gpu_over) {
+            prior.gpu = p.gpu;
+            prior.gpu_engines.clone_from(&p.gpu_engines);
+        }
+        if divide(&mut prior.sampled.traffic_over, &mut p.sampled.traffic_over) {
+            prior.net_received = p.net_received;
+            prior.net_sent = p.net_sent;
+        }
     }
 }
 
