@@ -93,6 +93,7 @@
     "installerFailed": "無法啟動安裝程式：{error}",
     "installerFailed@mac": "無法安裝更新：{error}",
     "place": "Argus 沒有權限取代目前位置的程式。請在 GitHub 上下載新版本，放入「應用程式」檔案夾後再開啟",
+    "recovery": "無法自動還原舊版本，舊版應用程式保存在 {path}",
     "needsSystem": "新版本需要 macOS {version} 或以上版本",
     "contents": "更新套件的內容不正確",
     "invalidVersion": "版本號無效",

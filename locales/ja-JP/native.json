@@ -95,6 +95,7 @@
     "installerFailed": "インストーラーを起動できませんでした：{error}",
     "installerFailed@mac": "アップデートをインストールできませんでした：{error}",
     "place": "現在の場所にあるアプリを置き換える権限がありません。GitHub から新しいバージョンをダウンロードし、“アプリケーション”フォルダに移動してから開いてください",
+    "recovery": "以前のバージョンを復元できませんでした。保存先は {path} です",
     "needsSystem": "新しいバージョンには macOS {version} 以降が必要です",
     "contents": "アップデートの内容が正しくありません",
     "invalidVersion": "バージョン番号が無効です",

@@ -1,8 +1,8 @@
 //! Puts an update in the place of the running application on macOS.
 //!
 //! The update is the application as a ZIP archive, whose signature `updater`
-//! has checked. It is unpacked on the volume Argus is on, in a folder the
-//! system makes for replacing a file, and looked over there. Then it and the
+//! has checked. It is unpacked on the volume Argus is on, in a private
+//! directory alongside the application, and looked over there. Then it and the
 //! running application change places in one step of the file system: there is
 //! a whole application in that place at any time, and the one before can be
 //! put back until the new one has opened.
@@ -56,29 +56,29 @@ pub(crate) fn running() -> Option<PathBuf> {
     crate::restart::application(&exe).map(Path::to_owned)
 }
 
-/// A folder of this update's own, removed with it.
-struct Folder(PathBuf);
-
-impl Drop for Folder {
-    fn drop(&mut self) {
-        if let Err(error) = fs::remove_dir_all(&self.0) {
-            argus_core::diagnostics::file_failure("update folder cleanup", &self.0, &error);
-        }
-    }
-}
-
-/// An update that has taken the application's place. What was there before is
-/// kept until this is dropped.
+/// Once the exchange succeeds the folder holds the user's previous version.
+/// Only an explicit commit or a successful rollback may remove it.
+#[must_use]
 pub(crate) struct Replaced {
     app: PathBuf,
     before: PathBuf,
-    _folder: Folder,
+    folder: PathBuf,
 }
 
 impl Replaced {
-    /// Puts back what was there before.
-    pub(crate) fn undo(self) -> io::Result<()> {
-        swap(&self.before, &self.app)
+    pub(crate) fn commit(self) {
+        if let Err(error) = fs::remove_dir_all(&self.folder) {
+            argus_core::diagnostics::file_failure("update folder cleanup", &self.folder, &error);
+        }
+    }
+
+    /// On failure give the caller the location of the recoverable application.
+    pub(crate) fn undo(self) -> Result<(), (io::Error, PathBuf)> {
+        if let Err(error) = swap(&self.before, &self.app) {
+            return Err((error, self.before));
+        }
+        self.commit();
+        Ok(())
     }
 }
 
@@ -89,61 +89,27 @@ pub(crate) fn replace(app: &Path, archive: &[u8], version: &str) -> Result<Repla
     if app.iter().any(|part| part == "AppTranslocation") {
         return Err(Refused::Place);
     }
-    let folder = Folder(replacement_folder(app).map_err(Refused::at_place)?);
-    let file = folder.0.join("update.zip");
+    // Keep the recovery copy on the same volume and out of system temporary
+    // storage. A failed undo must survive quitting, rebooting and cache cleanup.
+    use std::os::unix::fs::PermissionsExt;
+    let folder = tempfile::Builder::new()
+        .prefix(".Argus-update-")
+        .permissions(fs::Permissions::from_mode(0o700))
+        .tempdir_in(app.parent().ok_or(Refused::Place)?)
+        .map_err(Refused::at_place)?;
+    let file = folder.path().join("update.zip");
     fs::write(&file, archive)?;
-    let unpacked = folder.0.join("unpacked");
+    let unpacked = folder.path().join("unpacked");
     unpack(&file, &unpacked)?;
+    fs::remove_file(file)?;
     let new = only_application(&unpacked)?;
     check(app, &new, version)?;
     swap(&new, app).map_err(Refused::at_place)?;
     Ok(Replaced {
         app: app.to_owned(),
         before: new,
-        _folder: folder,
+        folder: folder.keep(),
     })
-}
-
-/// A new folder on the volume of `app`, for what is to replace it.
-fn replacement_folder(app: &Path) -> io::Result<PathBuf> {
-    use objc2::{
-        class, msg_send,
-        rc::{Retained, autoreleasepool},
-        runtime::{AnyObject, NSObject},
-    };
-    use objc2_foundation::NSString;
-    const ITEM_REPLACEMENT: usize = 99;
-    const USER_DOMAIN: usize = 1;
-    let path = app.to_str().ok_or(io::ErrorKind::InvalidInput)?;
-    let found = autoreleasepool(|_| unsafe {
-        let url: Retained<NSObject> =
-            msg_send![class!(NSURL), fileURLWithPath: &*NSString::from_str(path)];
-        let manager: Retained<NSObject> = msg_send![class!(NSFileManager), defaultManager];
-        let mut error: *mut AnyObject = std::ptr::null_mut();
-        let folder: Option<Retained<NSObject>> = msg_send![
-            &*manager,
-            URLForDirectory: ITEM_REPLACEMENT,
-            inDomain: USER_DOMAIN,
-            appropriateForURL: &*url,
-            create: true,
-            error: &raw mut error
-        ];
-        match folder {
-            Some(folder) => {
-                let path: Option<Retained<NSString>> = msg_send![&*folder, path];
-                Ok(path.map(|path| PathBuf::from(path.to_string())))
-            }
-            None if error.is_null() => Err(0),
-            None => Err(msg_send![error, code]),
-        }
-    });
-    match found {
-        Ok(Some(folder)) => Ok(folder),
-        // NSFileWriteNoPermissionError and NSFileWriteVolumeReadOnlyError
-        Err(513 | 642) => Err(io::ErrorKind::PermissionDenied.into()),
-        Ok(None) => Err(io::ErrorKind::NotFound.into()),
-        Err(code) => Err(io::Error::other(format!("NSError={code}"))),
-    }
 }
 
 fn unpack(archive: &Path, folder: &Path) -> Result<(), Refused> {
@@ -305,9 +271,25 @@ mod tests {
 
         let replaced = replace(&app, &archive, "1.1.0").unwrap();
         let kept = replaced.before.clone();
-        drop(replaced);
+        replaced.commit();
         assert_eq!(version(&app), "1.1.0");
         assert!(!kept.exists());
+    }
+
+    #[test]
+    fn an_unsuccessful_undo_keeps_the_original_and_tells_where() {
+        let (folder, app) = installed();
+        let new = application(&folder.path().join("new"), IDENTIFIER, "1.1.0", "13.0");
+        let change = replace(&app, &archived(&new), "1.1.0").unwrap();
+        let original = change.before.clone();
+        assert!(original.starts_with(app.parent().unwrap()));
+        assert_eq!(version(&app), "1.1.0");
+        fs::rename(&app, folder.path().join("moved.app")).unwrap();
+        let (error, backup) = change.undo().unwrap_err();
+        assert_eq!(error.kind(), io::ErrorKind::NotFound);
+        assert_eq!(backup, original);
+        assert_eq!(version(&backup), "1.0.0");
+        assert!(mac_apps::intact(&backup));
     }
 
     #[test]
@@ -336,6 +318,7 @@ mod tests {
         assert!(matches!(reason, Refused::Contents(_)), "{reason:?}");
         assert_eq!(version(&app), "1.0.0");
         assert!(mac_apps::intact(&app));
+        assert_eq!(fs::read_dir(app.parent().unwrap()).unwrap().count(), 1);
     }
 
     #[test]

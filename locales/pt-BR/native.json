@@ -102,6 +102,7 @@
     "keptChanged": "O pacote de atualização baixado foi modificado ou removido; ele será baixado novamente.",
     "cancelled": "A autorização de administrador foi cancelada; a atualização não foi instalada.",
     "place": "O Argus não tem permissão para substituir o app no local atual. Baixe a nova versão do GitHub, mova-a para a pasta Aplicativos e abra-a a partir dela",
+    "recovery": "Não foi possível restaurar a versão anterior. Ela está em {path}",
     "needsSystem": "A nova versão requer o macOS {version} ou posterior",
     "contents": "O conteúdo da atualização está incorreto"
   },

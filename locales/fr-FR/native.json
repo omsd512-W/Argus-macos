@@ -97,6 +97,7 @@
     "installerFailed": "Impossible de démarrer le programme d’installation : {error}",
     "installerFailed@mac": "Impossible d’installer la mise à jour : {error}",
     "place": "Argus n’est pas autorisé à remplacer l’app à son emplacement actuel. Téléchargez la nouvelle version depuis GitHub, placez-la dans le dossier Applications, puis ouvrez-la",
+    "recovery": "Impossible de restaurer la version précédente. Elle est conservée dans {path}",
     "needsSystem": "La nouvelle version nécessite macOS {version} ou ultérieur",
     "contents": "Le contenu de la mise à jour est incorrect",
     "invalidVersion": "Numéro de version invalide",

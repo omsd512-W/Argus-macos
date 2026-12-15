@@ -1431,15 +1431,19 @@ fn launch(app: &Host, ready: &Ready) -> Failure {
         }
     };
     if let Err(e) = crate::restart::open_replaced(app, &[UPDATED_ARG]) {
-        if let Err(e) = replaced.undo() {
+        if let Err((e, backup)) = replaced.undo() {
             argus_core::diagnostics::warn(
                 "put back the application before the update",
                 argus_core::diagnostics::io(&e),
             );
+            return Failure::Other {
+                shown: tr!("updater.recovery", path = backup.display()),
+                logged: "could not restore the previous application".into(),
+            };
         }
         return Failure::io(&e);
     }
-    drop(replaced);
+    replaced.commit();
     crate::exit_now(app)
 }
 

@@ -97,6 +97,7 @@
     "installerFailed": "No se pudo iniciar el instalador: {error}",
     "installerFailed@mac": "No se pudo instalar la actualización: {error}",
     "place": "Argus no tiene permiso para reemplazar la app en su ubicación actual. Descarga la nueva versión de GitHub, muévela a la carpeta Aplicaciones y ábrela desde allí",
+    "recovery": "No se pudo restaurar la versión anterior. Se conserva en {path}",
     "needsSystem": "La nueva versión requiere macOS {version} o posterior",
     "contents": "El contenido de la actualización no es correcto",
     "invalidVersion": "Número de versión no válido",

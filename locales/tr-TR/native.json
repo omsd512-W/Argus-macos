@@ -101,6 +101,7 @@
     "keptChanged": "İndirilen güncelleme değiştirildi veya kaldırıldı; yeniden indirilecek.",
     "cancelled": "Yönetici izni reddedildi; güncelleme yüklenmedi.",
     "place": "Argus'un geçerli konumdaki uygulamayı değiştirme izni yok. Yeni sürümü GitHub'dan indirin, Uygulamalar klasörüne taşıyın ve oradan açın",
+    "recovery": "Önceki sürüm geri yüklenemedi. Önceki sürümün konumu {path}",
     "needsSystem": "Yeni sürüm için macOS {version} veya daha yenisi gerekir",
     "contents": "Güncellemenin içeriği hatalı"
   },
