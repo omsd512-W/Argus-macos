@@ -16,7 +16,7 @@ Windows 宿主在主窗口上调用 `RegisterHotKey` 注册显示或隐藏窗口
 
 macOS 经 Carbon 注册，见[macOS 移植](../architecture/macos.md#窗口与界面)。保留与编辑组合取键表中的 `mac` 部分，校验用例为 [`hotkey-cases-mac.json`](../../src-gpui/tests/hotkey-cases-mac.json)。
 
-macOS 上组合沿用 Windows 的写法，`Alt` 为 ⌥，`Super` 为 ⌘；按键以键盘上的位置保存，显示的字符随当前布局变化。⌘ 按住期间 AppKit 不报告其他键松开，录制时以松开 ⌘ 为组合结束。
+macOS 上组合沿用 Windows 的写法，`Alt` 为 ⌥，`Super` 为 ⌘；按键以键盘上的位置保存，显示的字符随当前布局变化。主键盘的 Return 保存为 `Enter`，数字小键盘的回车键保存为 `NumpadEnter`。原来保存的 `Enter` 含义不变。Windows 仍将两者视为同一键。⌘ 按住期间 AppKit 不报告其他键松开，录制时以松开 ⌘ 为组合结束。
 
 ## RegisterHotKey 的行为
 
