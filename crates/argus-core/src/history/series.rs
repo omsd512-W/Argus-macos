@@ -158,9 +158,14 @@ impl Bucket {
     fn include(&mut self, r: &Reading<'_>, ids: &[usize], peak: usize, ms: u32, covered: i64) {
         if let Reading::Minute(_, bands) = r {
             self.update(r.ts(), r.get(peak), std::iter::empty(), 1);
-            // The minute knows each channel's own valid time. A sparse
-            // channel must not get the weight of every recorded interval.
-            let scale = f64::from(ms) / covered as f64;
+            // Every frame has a CPU peak. Its count is the minute's full
+            // weight, in frames in older files and milliseconds in newer
+            // ones. Preserve each channel's share in either unit.
+            let units = bands
+                .get(peak)
+                .filter(|b| b.n > 0)
+                .map_or(covered as f64, |b| f64::from(b.n));
+            let scale = f64::from(ms) / units;
             for (b, &j) in self.bands.iter_mut().zip(ids) {
                 if let Some(v) = bands.get(j) {
                     b.fold(v, scale);
@@ -674,6 +679,27 @@ mod tests {
         };
         bucket.emit(&mut result, true);
         assert_eq!(result.series["cpu"].mean, [Some(20.)]);
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn minutes_counted_in_frames_and_in_milliseconds_keep_their_relative_time() {
+        let band = |n: u32, v: f64| Band {
+            n,
+            sum: f64::from(n) * v,
+            low: v,
+            high: v,
+        };
+        // A full legacy minute of twelve frames at 10 percent; the
+        // second channel was measured for just half of those frames.
+        let old = Reading::Minute(0, vec![band(12, 10.), band(12, 10.), band(6, 10.)]);
+        let new = Reading::Minute(MINUTE_MS, vec![band(60_000, 70.); 3]);
+        let mut b = Bucket::new(0, 2 * MINUTE_MS, 2);
+        for r in [old, new] {
+            b.include(&r, &[1, 2], 0, 60_000, MINUTE_MS);
+        }
+        let means: Vec<_> = b.bands.iter().map(|v| v.sum / v.n).collect();
+        assert_eq!(means, [40., 50.]);
     }
 
     #[cfg(target_os = "macos")]
