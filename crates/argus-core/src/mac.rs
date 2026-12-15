@@ -779,41 +779,67 @@ impl Drive {
     }
 }
 
-/// What a drive has done since it was attached.
-#[derive(Clone, Copy, Default)]
+/// One cumulative counter of a single device or client. A missing reading
+/// leaves the baseline alone. A reset starts a new one without a delta.
+#[derive(Default)]
+struct Counter(Option<(u64, Instant)>);
+
+impl Counter {
+    fn advance(&mut self, value: Option<u64>, now: Instant) -> Option<(u64, Duration)> {
+        let value = value?;
+        if self.0.is_some_and(|(_, at)| now <= at) {
+            return None;
+        }
+        let (before, at) = self.0.replace((value, now))?;
+        Some((value.checked_sub(before)?, now.duration_since(at)))
+    }
+}
+
+/// A drive may publish some counters without the others.
+#[derive(Default)]
 struct DiskCounters {
-    read: u64,
-    written: u64,
-    /// How long its requests took together, and how many they were.
-    busy_ns: u64,
-    requests: u64,
+    read: Counter,
+    written: Counter,
+    busy_ns: Counter,
+    requests: Counter,
 }
 
 impl DiskCounters {
-    fn of(driver: IoObject) -> Self {
+    fn sample(&mut self, driver: IoObject, now: Instant) -> DiskStats {
         let Some(statistics) = dictionary_of(driver, "Statistics") else {
-            return Self::default();
+            return DiskStats::default();
         };
-        let count = |name: &str| {
-            let value = dictionary(statistics, name).and_then(number);
-            value.unwrap_or(0).max(0) as u64
-        };
-        let counters = Self {
-            read: count("Bytes (Read)"),
-            written: count("Bytes (Write)"),
-            busy_ns: count("Total Time (Read)").saturating_add(count("Total Time (Write)")),
-            requests: count("Operations (Read)").saturating_add(count("Operations (Write)")),
-        };
+        let stats = self.measure(now, |key| {
+            u64::try_from(number(dictionary(statistics, key)?)?).ok()
+        });
         release(statistics);
-        counters
+        stats
     }
 
-    /// How long a request since `before` took on average; 0 without one.
-    fn response_ms(&self, before: &Self) -> f32 {
-        let busy = self.busy_ns.saturating_sub(before.busy_ns);
-        match self.requests.saturating_sub(before.requests) {
-            0 => 0.,
-            requests => (busy as f64 / requests as f64 / 1e6) as f32,
+    fn measure(&mut self, now: Instant, count: impl Fn(&str) -> Option<u64>) -> DiskStats {
+        let both = |read, write| count(read)?.checked_add(count(write)?);
+        let busy = self
+            .busy_ns
+            .advance(both("Total Time (Read)", "Total Time (Write)"), now);
+        let requests = self
+            .requests
+            .advance(both("Operations (Read)", "Operations (Write)"), now);
+        // A response time needs both counts over the very same interval.
+        let response_ms = match (busy, requests) {
+            (Some((ns, a)), Some((n, b))) if a == b => Some(if n == 0 {
+                0.
+            } else {
+                (ns as f64 / n as f64 / 1e6) as f32
+            }),
+            _ => None,
+        };
+        let rate = |(bytes, dt): (u64, Duration)| bytes_per_second(bytes, dt.as_secs_f64());
+        DiskStats {
+            read: self.read.advance(count("Bytes (Read)"), now).map(rate),
+            write: self.written.advance(count("Bytes (Write)"), now).map(rate),
+            active: busy.map(|(ns, dt)| (ns as f64 / dt.as_nanos() as f64 * 100.).min(100.) as f32),
+            response_ms,
+            ..Default::default()
         }
     }
 }
@@ -821,7 +847,7 @@ impl DiskCounters {
 struct DiskPrev {
     /// Its place in the last list.
     index: u32,
-    counters: Option<(DiskCounters, Instant)>,
+    counters: DiskCounters,
     built_in: bool,
     temperature: Option<f32>,
     temperature_warning: Option<f32>,
@@ -834,7 +860,7 @@ impl DiskPrev {
         let smart = Smart::open(driver);
         Self {
             index: 0,
-            counters: None,
+            counters: DiskCounters::default(),
             built_in,
             temperature: None,
             temperature_warning: smart.as_ref().and_then(Smart::warning_celsius),
@@ -881,7 +907,6 @@ impl MacHardware {
         let mut models: HashMap<(String, u64), usize> = HashMap::new();
         let mounted = volumes::mounted();
         for (index, (driver, drive)) in drives.into_iter().enumerate() {
-            let counters = DiskCounters::of(driver);
             let alike = models.entry((drive.model.clone(), drive.size)).or_default();
             let history_id = drive.history_id(*alike);
             *alike += 1;
@@ -890,22 +915,10 @@ impl MacHardware {
                 .entry(drive.attached)
                 .or_insert_with(|| DiskPrev::new(driver, drive.built_in, now));
             previous.index = index as u32;
+            let disk = previous.counters.sample(driver, now);
             previous.read_temperature(driver, now);
             let volumes = volumes::names(driver, &mounted);
             release_object(driver);
-            let mut disk = DiskStats::default();
-            if let Some((before, at)) = previous.counters.replace((counters, now)) {
-                let dt = now.duration_since(at).as_secs_f64().max(0.001);
-                let rate = |now: u64, before: u64| bytes_per_second(now.saturating_sub(before), dt);
-                disk.read = Some(rate(counters.read, before.read));
-                disk.write = Some(rate(counters.written, before.written));
-                // How long the requests took together: more than the drive
-                // was busy where they overlap. The built-in one has a better
-                // answer (`sample`).
-                let busy = counters.busy_ns.saturating_sub(before.busy_ns) as f64;
-                disk.active = Some((busy / (dt * 1e9) * 100.).clamp(0., 100.) as f32);
-                disk.response_ms = Some(counters.response_ms(&before));
-            }
             let info = Arc::new(DiskInfo {
                 index: index as u32,
                 history_id,
@@ -1757,20 +1770,42 @@ mod tests {
 
     #[test]
     fn a_request_is_timed_on_the_average_of_those_since() {
-        let before = DiskCounters {
-            busy_ns: 7_000_000,
-            requests: 40,
-            ..Default::default()
+        let mut disk = DiskCounters::default();
+        let start = Instant::now();
+        let mut sample = |t, busy_ns, requests| {
+            disk.measure(start + Duration::from_secs(t), |name| match name {
+                "Total Time (Read)" => Some(busy_ns),
+                "Operations (Read)" => requests,
+                _ => Some(0),
+            })
         };
-        let after = |busy_ns, requests| DiskCounters {
-            busy_ns,
-            requests,
-            ..before
+        assert_eq!(sample(0, 7_000_000, Some(40)).response_ms, None);
+        assert_eq!(sample(1, 19_000_000, Some(44)).response_ms, Some(3.));
+        assert_eq!(sample(2, 19_000_000, Some(44)).response_ms, Some(0.));
+        assert_eq!(sample(3, 20_000_000, None).response_ms, None);
+        assert_eq!(sample(4, 21_000_000, Some(46)).response_ms, None);
+        assert_eq!(sample(5, 1_000_000, Some(2)).response_ms, None);
+        assert_eq!(sample(6, 7_000_000, Some(5)).response_ms, Some(2.));
+    }
+
+    #[test]
+    fn missing_disk_counters_never_turn_lifetime_bytes_into_a_rate() {
+        let mut disk = DiskCounters::default();
+        let start = Instant::now();
+        let mut sample = |t, bytes| {
+            disk.measure(start + Duration::from_secs(t), |name| match name {
+                "Bytes (Write)" => bytes,
+                "Bytes (Read)" => Some(t * 300),
+                _ => None,
+            })
         };
-        assert_eq!(after(19_000_000, 44).response_ms(&before), 3.);
-        assert_eq!(before.response_ms(&before), 0.);
-        // Counted from zero again.
-        assert_eq!(after(1_000_000, 2).response_ms(&before), 0.);
+        assert_eq!(sample(0, Some(1_000_000_000)).write, None);
+        let partial = sample(1, None);
+        assert_eq!((partial.read, partial.write), (Some(300), None));
+        assert_eq!(sample(2, Some(1_000_002_000)).write, Some(1_000));
+        assert_eq!(sample(3, Some(1_000_002_000)).write, Some(0));
+        assert_eq!(sample(4, Some(0)).write, None);
+        assert_eq!(sample(5, Some(12)).write, Some(12));
     }
 
     #[test]
