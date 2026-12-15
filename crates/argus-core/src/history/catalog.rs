@@ -131,8 +131,9 @@ fn recorded_gpu_power(
     g: &crate::hardware::GpuStats,
     timestamp: i64,
 ) -> Option<f64> {
-    let from_meter = g.power_source == Some(crate::hardware::GpuPowerSource::Rapl)
-        && hw.meter_power_origin.graphics;
+    use crate::hardware::GpuPowerSource::{IoReport, Rapl};
+    let from_meter =
+        matches!(g.power_source, Some(Rapl | IoReport)) && hw.meter_power_origin.graphics;
     g.board_power
         .filter(|_| !from_meter || meter_is_current(hw, timestamp))
         .map(f64::from)
@@ -580,7 +581,13 @@ mod tests {
             power_source: Some(source),
             ..Default::default()
         };
-        assert_eq!(recorded_gpu_power(&hw, &gpu(GpuPowerSource::Rapl), 0), None);
+        for source in [GpuPowerSource::Rapl, GpuPowerSource::IoReport] {
+            hw.meter_power_origin.first_request_ms = None;
+            assert_eq!(recorded_gpu_power(&hw, &gpu(source), 0), None);
+            hw.meter_power_origin.first_request_ms = Some(100);
+            assert_eq!(recorded_gpu_power(&hw, &gpu(source), 120), Some(4.));
+            assert_eq!(recorded_gpu_power(&hw, &gpu(source), 5_001), None);
+        }
         for source in [GpuPowerSource::RaplMsr, GpuPowerSource::Igcl] {
             assert_eq!(recorded_gpu_power(&hw, &gpu(source), 0), Some(4.0));
         }

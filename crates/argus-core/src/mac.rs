@@ -1131,6 +1131,7 @@ impl HardwareSource for MacHardware {
         Hardware {
             npus: npus.into_iter().collect(),
             cpu_mhz: readings.cpu_mhz,
+            meter_power_origin: readings.power_origin(),
             core_mhz: readings.core_mhz,
             power: readings.power,
             cpu_sensors: Some(readings.cpu),

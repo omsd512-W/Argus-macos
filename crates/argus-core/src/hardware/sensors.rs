@@ -57,10 +57,10 @@ pub struct MeterPowerOrigin {
     pub memory: bool,
 }
 
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "macos"))]
 impl MeterPowerOrigin {
     /// Every reading in `power`.
-    fn of(power: &CpuPower, first_request_ms: Option<i64>) -> Self {
+    pub(crate) fn of(power: &CpuPower, first_request_ms: Option<i64>) -> Self {
         Self {
             first_request_ms,
             package: power.package.is_some(),
