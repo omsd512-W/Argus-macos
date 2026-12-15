@@ -28,7 +28,7 @@ const SERVICE_FILTERS: &[ColumnFilter] = &[ColumnFilter {
         ("stopped", "services.filter.stopped"),
     ],
 }];
-const STARTUP_FILTERS: &[ColumnFilter] = &[ColumnFilter {
+const WINDOWS_STARTUP_FILTERS: &[ColumnFilter] = &[ColumnFilter {
     column: "location",
     preference: "startup.locationFilter",
     choices: &[
@@ -49,6 +49,13 @@ const MAC_STARTUP_FILTERS: &[ColumnFilter] = &[ColumnFilter {
         ("daemon", "startup.locationFilter.daemon"),
     ],
 }];
+/// Only those of this system: both are kept under the same preference, by
+/// which a choice finds its filter.
+const STARTUP_FILTERS: &[ColumnFilter] = if cfg!(target_os = "macos") {
+    MAC_STARTUP_FILTERS
+} else {
+    WINDOWS_STARTUP_FILTERS
+};
 /// Protocols as the table names them: "tcp6" is TCP over IPv6.
 const CONNECTION_FILTERS: &[ColumnFilter] = &[
     ColumnFilter {
@@ -76,7 +83,6 @@ const CONNECTION_FILTERS: &[ColumnFilter] = &[
 pub(in crate::frontend) fn column_filters(page: Page) -> &'static [ColumnFilter] {
     match page {
         Page::Services => SERVICE_FILTERS,
-        Page::Startup if cfg!(target_os = "macos") => MAC_STARTUP_FILTERS,
         Page::Startup => STARTUP_FILTERS,
         Page::Network => CONNECTION_FILTERS,
         _ => &[],
@@ -145,18 +151,38 @@ impl Desktop {
 mod tests {
     // Named imports keep the glob-imported GPUI `test` macro out of scope.
     use super::prefs::PrefsFileExt as _;
-    use super::{prefs, saved_filters};
+    use super::{Page, all_filters, column_filters, prefs, saved_filters};
+
+    /// The startup page's choice that is last in the list of this system.
+    const STARTUP: &str = if cfg!(target_os = "macos") {
+        "daemon"
+    } else {
+        "task"
+    };
+
+    /// A choice made in a column's header is looked up by its preference
+    /// alone: that has to lead to the filter the header shows.
+    #[test]
+    fn a_preference_leads_to_the_filter_its_page_shows() {
+        for page in [Page::Services, Page::Startup, Page::Network] {
+            for shown in column_filters(page) {
+                let mut kept = all_filters().filter(|one| one.preference == shown.preference);
+                let found = kept.next().expect("a filter");
+                assert!(kept.next().is_none(), "{} twice", shown.preference);
+                for (choice, _) in shown.choices {
+                    assert!(found.offers(choice), "{}: {choice}", shown.preference);
+                }
+            }
+        }
+    }
 
     #[test]
     fn filters_use_persistent_preference_keys() {
         let file =
             std::env::temp_dir().join(format!("argus-native-filters-{}.json", std::process::id()));
-        std::fs::write(
-            &file,
-            // "udp" was a status choice before the protocol column had its own filter.
-            br#"{"values":{"services.filter":"stopped","startup.locationFilter":"task","connections.filter":"udp","connections.protocolFilter":"tcp6"}}"#,
-        )
-        .unwrap();
+        // "udp" was a status choice before the protocol column had its own filter.
+        let saved = r#"{"values":{"services.filter":"stopped","startup.locationFilter":"STARTUP","connections.filter":"udp","connections.protocolFilter":"tcp6"}}"#;
+        std::fs::write(&file, saved.replace("STARTUP", STARTUP)).unwrap();
         let prefs = prefs::Prefs::load(file.clone());
         std::fs::remove_file(&file).unwrap();
         let filters = saved_filters(&prefs);
@@ -166,7 +192,7 @@ mod tests {
         );
         assert_eq!(
             filters.get("startup.locationFilter").map(String::as_str),
-            Some("task")
+            Some(STARTUP)
         );
         assert_eq!(
             filters
