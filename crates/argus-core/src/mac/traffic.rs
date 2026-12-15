@@ -60,6 +60,9 @@ struct Total {
     /// first that did.
     at: Instant,
     since: Instant,
+    /// Wall time of the first report that listed this PID. A process
+    /// born later cannot own the entire total.
+    first_ms: i64,
     report: u64,
 }
 
@@ -68,6 +71,7 @@ struct Reports {
     /// How many have begun, the last of them at this time.
     count: u64,
     at: Option<Instant>,
+    at_ms: i64,
     before: Option<Instant>,
     /// By name and PID, what `nettop` last said, and in which report.
     said: HashMap<String, (Bytes, u64)>,
@@ -85,6 +89,7 @@ impl Reports {
             self.totals.retain(|_, total| total.report == complete);
             self.count += 1;
             self.before = self.at.replace(now);
+            self.at_ms = super::now_ms();
             return;
         }
         let (Some(at), Some((label, pid, bytes))) = (self.at, parse(line)) else {
@@ -109,6 +114,7 @@ impl Reports {
             bytes: (0, 0),
             at,
             since: self.before.unwrap_or(at),
+            first_ms: self.at_ms,
             report: self.count,
         });
         // A process that took another name in between has a line for each.
@@ -133,6 +139,8 @@ fn parse(line: &str) -> Option<(&str, u32, Bytes)> {
 struct Known {
     birth_ms: i64,
     total: Total,
+    /// Start of the interval even when a later line adds to the same report.
+    from: Instant,
     rates: Bytes,
 }
 
@@ -193,33 +201,48 @@ impl Drop for Traffic {
 }
 
 fn fill(reports: &Reports, known: &mut HashMap<u32, Known>, rows: &mut [ProcessRow]) {
-    let mut now = HashMap::with_capacity(reports.totals.len());
+    // Keep the cursor through a missed process sample, until nettop itself
+    // retires the PID. Otherwise its next appearance replays all its bytes.
+    known.retain(|pid, _| reports.totals.contains_key(pid));
     for row in rows {
         let Some(total) = reports.totals.get(&row.pid) else {
             continue;
         };
         let birth_ms = row.create_time.raw();
         let before = known
-            .remove(&row.pid)
-            .filter(|known| known.birth_ms == birth_ms && known.total.since == total.since);
-        let (rates, over) = match before {
-            // No report since: sampling is faster than `nettop`.
-            Some(known) if known.total.at == total.at => (known.rates, Duration::ZERO),
-            Some(known) => rate(known.total.bytes, total.bytes, known.total.at, total.at),
-            None => rate((0, 0), total.bytes, total.since, total.at),
+            .get(&row.pid)
+            .filter(|last| last.total.since == total.since);
+        let (bytes, from) = match before {
+            // The new instance cannot inherit any part of the previous
+            // one's report. Start measuring at the current total.
+            Some(last) if last.birth_ms != birth_ms => (total.bytes, total.at),
+            Some(last) if last.total.report == total.report => {
+                if last.total.bytes == total.bytes {
+                    (row.net_received, row.net_sent) = last.rates;
+                    row.sampled.traffic_over = Some(Duration::ZERO);
+                    continue;
+                }
+                // An exec can leave more than one line for this PID.
+                // Deliver the remainder now, even if this is the last report.
+                (last.total.bytes, last.from)
+            }
+            Some(last) => (last.total.bytes, last.total.at),
+            None if birth_ms > total.first_ms => (total.bytes, total.at),
+            None => ((0, 0), total.since),
         };
+        let (rates, over) = rate(bytes, total.bytes, from, total.at);
         (row.net_received, row.net_sent) = rates;
         row.sampled.traffic_over = Some(over);
-        now.insert(
+        known.insert(
             row.pid,
             Known {
                 birth_ms,
                 total: *total,
+                from,
                 rates,
             },
         );
     }
-    *known = now;
 }
 
 /// The bytes a second, and the time they are over.
@@ -390,6 +413,67 @@ mod tests {
         assert_eq!(parse("a, b.c d.7,1,2,\r"), Some(("a, b.c d.7", 7, (1, 2))));
         for line in [HEADING, "", "nettop: error", "a.b,1,2,", "a.1,,2,"] {
             assert_eq!(parse(line), None, "{line}");
+        }
+    }
+
+    #[test]
+    fn one_pid_does_not_give_a_later_process_its_traffic() {
+        let start = Instant::now();
+        let at = |sec| start + Duration::from_secs(sec);
+        let (mut reports, mut known) = (Reports::default(), HashMap::new());
+        feed(&mut reports, at(0), &["old.49,0,0,"]);
+        feed(&mut reports, at(1), &["old.49,500,0,"]);
+        feed(&mut reports, at(2), &["old.49,1000,0,"]);
+        let mut read = |reports: &Reports, born: i64| {
+            let mut row = ProcessRow {
+                pid: 49,
+                create_time: born.into(),
+                ..Default::default()
+            };
+            fill(reports, &mut known, std::slice::from_mut(&mut row));
+            (row.net_received, row.sampled.traffic_over)
+        };
+        assert_eq!(read(&reports, 1000), (500, Some(Duration::from_secs(2))));
+        assert_eq!(read(&reports, 12000), (0, Some(Duration::ZERO)));
+        assert_eq!(read(&reports, 12000), (0, Some(Duration::ZERO)));
+        feed(&mut reports, at(3), &["new.49,90,0,"]);
+        assert_eq!(read(&reports, 12000), (90, Some(Duration::from_secs(1))));
+        // No previous roster entry, but the report predates this instance.
+        let born = reports.totals[&49].first_ms + 1;
+        assert_eq!(
+            rates(&reports, &mut HashMap::new(), &[(49, born)]),
+            [(0, 0)]
+        );
+    }
+
+    #[test]
+    fn reading_between_lines_of_the_same_pid_loses_no_bytes() {
+        for split in [false, true] {
+            let start = Instant::now();
+            let at = |sec| start + Duration::from_secs(sec);
+            let (mut reports, mut known) = (Reports::default(), HashMap::new());
+            let mut read = |reports: &Reports| {
+                let mut row = ProcessRow {
+                    pid: 49,
+                    create_time: 1.into(),
+                    ..Default::default()
+                };
+                fill(reports, &mut known, std::slice::from_mut(&mut row));
+                let over = row.sampled.traffic_over.unwrap_or_default().as_secs();
+                (row.net_received * over, row.net_sent * over)
+            };
+            for t in 0..2 {
+                feed(&mut reports, at(t), &["old.49,0,0,"]);
+                assert_eq!(read(&reports), (0, 0));
+            }
+            feed(&mut reports, at(2), &["old.49,100,15,"]);
+            let first = if split { read(&reports) } else { (0, 0) };
+            reports.take("new.49,900,87,", at(2));
+            let last = read(&reports);
+            assert_eq!((first.0 + last.0, first.1 + last.1), (1000, 102));
+            assert_eq!(read(&reports), (0, 0));
+            feed(&mut reports, at(3), &["old.49,100,15,", "new.49,900,87,"]);
+            assert_eq!(read(&reports), (0, 0));
         }
     }
 
