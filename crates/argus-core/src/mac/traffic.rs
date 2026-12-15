@@ -56,6 +56,8 @@ type Bytes = (u64, u64);
 #[derive(Clone, Copy, Debug, PartialEq)]
 struct Total {
     bytes: Bytes,
+    /// Includes late lines the sampler may have missed in the last report.
+    before_report: Bytes,
     /// The time of the last report that had it, and of the one before the
     /// first that did.
     at: Instant,
@@ -63,6 +65,8 @@ struct Total {
     /// Wall time of the first report that listed this PID. A process
     /// born later cannot own the entire total.
     first_ms: i64,
+    /// Wall time of the heading for this PID's latest line.
+    at_ms: i64,
     report: u64,
 }
 
@@ -112,15 +116,21 @@ impl Reports {
         }
         let total = self.totals.entry(pid).or_insert(Total {
             bytes: (0, 0),
+            before_report: (0, 0),
             at,
             since: self.before.unwrap_or(at),
             first_ms: self.at_ms,
+            at_ms: self.at_ms,
             report: self.count,
         });
+        if total.report != self.count {
+            total.before_report = total.bytes;
+        }
         // A process that took another name in between has a line for each.
         total.bytes.0 += more.0;
         total.bytes.1 += more.1;
         total.at = at;
+        total.at_ms = self.at_ms;
         total.report = self.count;
     }
 }
@@ -213,8 +223,18 @@ fn fill(reports: &Reports, known: &mut HashMap<u32, Known>, rows: &mut [ProcessR
             .get(&row.pid)
             .filter(|last| last.total.since == total.since);
         let (bytes, from) = match before {
-            // The new instance cannot inherit any part of the previous
-            // one's report. Start measuring at the current total.
+            // The roster can change after a heading but before its lines.
+            // Keep advancing the baseline until the report covers this PID.
+            _ if birth_ms > total.at_ms => (total.bytes, total.at),
+            // A fresh report immediately following the old instance can
+            // already contain the new one's first traffic.
+            Some(last) if last.total.at_ms < birth_ms => {
+                if total.report == last.total.report + 1 {
+                    (total.before_report, last.total.at)
+                } else {
+                    (total.bytes, total.at)
+                }
+            }
             Some(last) if last.birth_ms != birth_ms => (total.bytes, total.at),
             Some(last) if last.total.report == total.report => {
                 if last.total.bytes == total.bytes {
@@ -444,6 +464,44 @@ mod tests {
             rates(&reports, &mut HashMap::new(), &[(49, born)]),
             [(0, 0)]
         );
+    }
+
+    #[test]
+    fn reusing_a_pid_during_a_report_never_credits_its_late_rows() {
+        let (mut reports, mut known) = (Reports::default(), HashMap::new());
+        let start = Instant::now();
+        let at = |t| start + Duration::from_secs(t);
+        feed(&mut reports, at(0), &["old.42,0,0,"]);
+        feed(&mut reports, at(1), &["old.42,500,0,"]);
+        assert_eq!(rates(&reports, &mut known, &[(42, 1)]), [(500, 0)]);
+        reports.take(HEADING, at(2));
+        let born = reports.at_ms + 1;
+        let new = [(42, born)];
+        assert_eq!(rates(&reports, &mut known, &new), [(0, 0)]);
+        reports.take("old.42,1200,50,", at(2));
+        assert_eq!(rates(&reports, &mut known, &new), [(0, 0)]);
+        // One more line for the old program arrives after the roster poll.
+        reports.take("late.42,880,32,", at(2));
+        // The next report really is the new instance's first second.
+        reports.take(HEADING, at(3));
+        reports.at_ms = born + 999;
+        reports.take("new.42,90,25,", at(3));
+        assert_eq!(rates(&reports, &mut known, &new), [(90, 25)]);
+    }
+
+    #[test]
+    fn a_pid_reused_between_reports_keeps_its_first_fresh_bytes() {
+        let (mut reports, mut known) = (Reports::default(), HashMap::new());
+        let start = Instant::now();
+        let at = |t| start + Duration::from_secs(t);
+        feed(&mut reports, at(0), &["old.42,0,0,"]);
+        feed(&mut reports, at(1), &["old.42,500,0,"]);
+        assert_eq!(rates(&reports, &mut known, &[(42, 1)]), [(500, 0)]);
+        let born = reports.at_ms + 1;
+        reports.take(HEADING, at(2));
+        reports.at_ms = born + 999;
+        reports.take("new.42,70,24,", at(2));
+        assert_eq!(rates(&reports, &mut known, &[(42, born)]), [(70, 24)]);
     }
 
     #[test]
