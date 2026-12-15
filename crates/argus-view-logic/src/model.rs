@@ -131,6 +131,17 @@ pub fn parent_predates(parent: &ProcessRow, child: &ProcessRow) -> bool {
     parent.create_time.0 >= 0 && child.create_time.0 >= 0 && parent.create_time <= child.create_time
 }
 
+/// The PID of the process a process is under in the tree. On macOS the kernel,
+/// PID 0, is listed and started `launchd` (`ProcessRow::parent_pid`); elsewhere
+/// a parent of 0 is none.
+pub fn tree_parent(p: &ProcessRow) -> Option<u32> {
+    if cfg!(target_os = "macos") {
+        p.parent_pid()
+    } else {
+        (p.ppid != 0).then_some(p.ppid)
+    }
+}
+
 /// Whether the process can be ended, suspended or changed at all. On macOS the
 /// actions themselves tell, which refuse the kernel, `launchd` and Argus.
 pub fn changeable(pid: u32) -> bool {
@@ -1515,6 +1526,14 @@ mod tests {
             json!({"pid":8,"ppid":4,"createTime":2,"name":"worker"}),
         ]);
         let rows = rows_of(&processes, "tree", "", "pid", false, &HashMap::new());
+        if cfg!(target_os = "macos") {
+            // PID 0 is the kernel, which started what has 0 for its parent.
+            assert_eq!(pids(&rows), [0]);
+            assert!(rows[0].expandable);
+            let parents = HashSet::from(["0:0".into(), "4:1".into()]);
+            assert_eq!(tree_parents(&processes), parents);
+            return;
+        }
         assert_eq!(pids(&rows), [0, 4]);
         assert!(!rows[0].expandable);
         assert!(rows[1].expandable);

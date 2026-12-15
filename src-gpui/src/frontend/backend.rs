@@ -825,6 +825,17 @@ impl Desktop {
         self.process
             .tree_expanded
             .retain(|key| self.process.first_seen.contains_key(key));
+        // The kernel of macOS is the root of the tree, with only `launchd`
+        // under it: the tree opens with that shown.
+        if start_up
+            && cfg!(target_os = "macos")
+            && let Some(kernel) = self
+                .snapshot
+                .as_deref()
+                .and_then(|s| s.processes.iter().find(|p| p.pid == 0))
+        {
+            self.process.tree_expanded.insert(model::identity(kernel));
+        }
         // An app of one process unfolds by its process's key (to its
         // windows), in its user's group when the list has them: forget it
         // once the process is gone. App keys stay.

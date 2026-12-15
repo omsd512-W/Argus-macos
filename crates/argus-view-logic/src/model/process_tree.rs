@@ -4,7 +4,7 @@ use std::sync::Arc;
 use argus_core::{ProcessRow, Snapshot};
 
 use super::process_rows::{Listed, compare_rows};
-use super::{ProcessOptions, Row, identity, parent_predates};
+use super::{ProcessOptions, Row, identity, parent_predates, tree_parent};
 use crate::gpu_usage::{self, GpuUsage};
 
 fn index_by_pid<'a>(
@@ -40,9 +40,8 @@ fn raw_parent_of<'a>(
     process: &ProcessRow,
     by_pid: &HashMap<u32, (u32, &'a ProcessRow)>,
 ) -> Option<(u32, &'a ProcessRow)> {
-    (process.ppid != 0)
-        .then(|| by_pid.get(&process.ppid).copied())
-        .flatten()
+    tree_parent(process)
+        .and_then(|ppid| by_pid.get(&ppid).copied())
         .filter(|&(_, parent)| parent.pid != process.pid && parent_predates(parent, process))
 }
 
@@ -249,6 +248,10 @@ mod tests {
     }
 
     fn open_tree_rows(processes: Vec<ProcessRow>) -> Vec<Row> {
+        found_tree_rows(processes, "")
+    }
+
+    fn found_tree_rows(processes: Vec<ProcessRow>, query: &str) -> Vec<Row> {
         let snapshot = Arc::new(Snapshot {
             processes,
             ..Snapshot::default()
@@ -259,7 +262,7 @@ mod tests {
             &snapshot,
             ProcessOptions {
                 mode: ProcessView::Tree,
-                query: "",
+                query,
                 sort: ProcessColumn::Name,
                 descending: false,
                 expanded: &empty,
@@ -272,6 +275,31 @@ mod tests {
                 open: true,
             },
         )
+    }
+
+    #[test]
+    fn the_kernel_of_macos_is_above_launchd() {
+        let processes = vec![
+            proc_row(0, 0, 0, "kernel_task"),
+            proc_row(1, 0, 100, "launchd"),
+            proc_row(500, 1, 200, "widget"),
+        ];
+        let depths = |rows: Vec<Row>| -> Vec<(Option<u32>, usize)> {
+            rows.iter().map(|r| (r.pid(), r.depth)).collect()
+        };
+        // Elsewhere a parent of 0 is none, and PID 0 is not where any began.
+        let (all, found) = if cfg!(target_os = "macos") {
+            (vec![(Some(0), 0), (Some(1), 1), (Some(500), 2)], 3)
+        } else {
+            (vec![(Some(0), 0), (Some(1), 0), (Some(500), 1)], 2)
+        };
+        assert_eq!(depths(open_tree_rows(processes.clone())), all);
+        assert_eq!(found_tree_rows(processes.clone(), "widget").len(), found);
+        let parents = tree_parents(&processes);
+        assert_eq!(
+            parents.contains(&identity(&processes[0])),
+            cfg!(target_os = "macos")
+        );
     }
 
     #[test]

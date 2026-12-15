@@ -736,11 +736,11 @@ impl Desktop {
             let mut child = process;
             let mut visited = HashSet::from([identity.clone()]);
             for _ in 0..snapshot.processes.len() {
-                if child.ppid == 0 {
+                let Some(ppid) = model::tree_parent(child) else {
                     break;
-                }
+                };
                 let Some(next) = snapshot.processes.iter().find(|p| {
-                    p.pid != child.pid && p.pid == child.ppid && model::parent_predates(p, child)
+                    p.pid != child.pid && p.pid == ppid && model::parent_predates(p, child)
                 }) else {
                     break;
                 };
