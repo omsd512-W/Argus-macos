@@ -228,7 +228,9 @@ IOReport 没有公开文档，在运行时按名称查找，系统不再提供�
 
 电池取自 IOKit 的 `AppleSmartBattery`（`mac/battery.rs`），不需要更高权限。系统以毫安时计量容量，Argus 按每节 3.82 V 的额定电压换算为瓦时，与 Apple 标注的额定容量相差不超过 1%。没有电池的机型每分钟重新查询一次。
 
-macOS 27 把容量移到该条目的 `BatteryData` 中，温度移到下一级的 `AppleSmartBatteryPack`。读取时依次查找这三处，较早的系统仍以条目自身的读数为准。满充容量优先取 `NominalChargeCapacity`，与系统设置中的“最大容量”口径一致。
+macOS 27 上，容量可能只出现在 `BatteryData` 中。满充容量优先取 `NominalChargeCapacity`。Argus 按满充容量与设计容量之比计算健康度，结果可能与系统设置中的“最大容量”不同。
+
+温度依次取自电池条目、条目的 `BatteryData` 和下一级 `AppleSmartBatteryPack` 的 `BatteryData`。某处缺少读数、读数小于等于 0 °C 或大于等于 100 °C 时，继续查找下一处。三处均无有效读数时，界面不显示温度。
 
 ## 服务与启动项
 

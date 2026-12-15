@@ -45,8 +45,7 @@ struct Readings {
     level: Option<i64>,
     full_level: Option<i64>,
     charge: Option<i64>,
-    /// What the battery holds when full now, as System Settings rates its
-    /// maximum capacity, and what it was made to hold.
+    /// What the battery holds when full now, and what it was made to hold.
     full_charge: Option<i64>,
     designed_charge: Option<i64>,
     cells: Option<i64>,
@@ -159,6 +158,11 @@ impl Readings {
                 .iter()
                 .find_map(|numbers| numbers(name).filter(|value| *value > 0))
         };
+        // A missing reading may be published as zero. Validate each source
+        // before letting it take precedence over the next one.
+        let centidegrees = [entry, data, pack]
+            .into_iter()
+            .find_map(|numbers| numbers("Temperature").filter(|value| (1..10_000).contains(value)));
         Self {
             level: entry("CurrentCapacity"),
             full_level: entry("MaxCapacity"),
@@ -170,7 +174,7 @@ impl Readings {
             cycles: entry("CycleCount").or_else(|| data("CycleCount")),
             millivolts: entry("Voltage"),
             milliamperes: entry("Amperage"),
-            centidegrees: entry("Temperature").or_else(|| pack("Temperature")),
+            centidegrees,
             minutes_left: entry("TimeRemaining"),
             ..Self::default()
         }
@@ -204,7 +208,6 @@ impl Readings {
         } else {
             "idle"
         };
-        let celsius = self.centidegrees.map(|value| value as f32 / 100.);
         Some(BatteryStats {
             info: Arc::new(BatteryInfo {
                 id: "internal".into(),
@@ -234,7 +237,7 @@ impl Readings {
                 .minutes_left
                 .filter(|minutes| state == "discharging" && (1..TIME_UNKNOWN).contains(minutes))
                 .map(|minutes| minutes as u32 * 60),
-            temperature: celsius.filter(|value| *value > 0. && *value < 100.),
+            temperature: self.centidegrees.map(|value| value as f32 / 100.),
         })
     }
 }
@@ -343,6 +346,28 @@ mod tests {
             move |name| Some(known.iter().find(|(key, _)| *key == name)?.1)
         }
         Readings::counted(&of(entry), &of(data), &of(pack)).stats()
+    }
+
+    #[test]
+    fn the_first_valid_temperature_wins() {
+        let temperature = |entry, data, pack| {
+            counted(
+                &[
+                    ("CurrentCapacity", 80),
+                    ("MaxCapacity", 100),
+                    ("Temperature", entry),
+                ],
+                &[("Temperature", data)],
+                &[("Temperature", pack)],
+            )
+            .unwrap()
+            .temperature
+        };
+        assert_eq!(temperature(3_041, 2_765, 2_989), Some(30.41));
+        assert_eq!(temperature(0, 2_765, 2_989), Some(27.65));
+        assert_eq!(temperature(0, 0, 2_989), Some(29.89));
+        assert_eq!(temperature(-1, 10_000, 2_989), Some(29.89));
+        assert_eq!(temperature(0, 10_000, -1), None);
     }
 
     /// The same battery, by where each system keeps its numbers.
