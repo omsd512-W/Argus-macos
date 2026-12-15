@@ -308,45 +308,31 @@ impl ProcessColumn {
 
     /// Reads the numeric metric for this column directly from a [`ProcessRow`].
     pub fn process_metric(self, p: &ProcessRow) -> Option<f64> {
-        if matches!(
-            self,
+        match self {
             Self::Name
-                | Self::ImageName
-                | Self::Path
-                | Self::Description
-                | Self::Company
-                | Self::Version
-                | Self::Architecture
-                | Self::CommandLine
-                | Self::MemoryPriority
-                | Self::IoPriority
-                | Self::GpuEngine
-        ) {
-            return None;
-        }
-        match self {
-            Self::Pid => return Some(f64::from(p.pid)),
-            Self::Ppid => return p.parent_pid().map(f64::from),
-            Self::CreateTime => {
-                return (p.create_time.0 > 0).then_some(p.create_time.0 as f64);
-            }
-            Self::Gpu => return Some(f64::from(p.gpu)).filter(|v| v.is_finite()),
-            Self::GpuDedicated => return p.gpu_dedicated.map(|v| v as f64),
-            Self::GpuShared => return p.gpu_shared.map(|v| v as f64),
-            Self::NetSent => return (p.create_time.0 >= 0).then_some(p.net_sent as f64),
-            Self::NetReceived => return (p.create_time.0 >= 0).then_some(p.net_received as f64),
-            Self::Net => {
-                return (p.create_time.0 >= 0).then_some((p.net_sent + p.net_received) as f64);
-            }
-            _ => {}
-        }
-        if p.counters_pending || self.untold(p) {
-            return None;
-        }
-        match self {
+            | Self::ImageName
+            | Self::Path
+            | Self::Description
+            | Self::Company
+            | Self::Version
+            | Self::Architecture
+            | Self::CommandLine
+            | Self::MemoryPriority
+            | Self::IoPriority
+            | Self::GpuEngine => None,
+            Self::Pid => Some(f64::from(p.pid)),
+            Self::Ppid => p.parent_pid().map(f64::from),
+            Self::CreateTime => (p.create_time.0 > 0).then_some(p.create_time.0 as f64),
+            Self::Threads => p.thread_count().map(f64::from),
+            Self::Gpu => Some(f64::from(p.gpu)).filter(|v| v.is_finite()),
+            Self::GpuDedicated => p.gpu_dedicated.map(|v| v as f64),
+            Self::GpuShared => p.gpu_shared.map(|v| v as f64),
+            Self::NetSent => (p.create_time.0 >= 0).then_some(p.net_sent as f64),
+            Self::NetReceived => (p.create_time.0 >= 0).then_some(p.net_received as f64),
+            Self::Net => (p.create_time.0 >= 0).then_some((p.net_sent + p.net_received) as f64),
+            _ if p.counters_pending || self.untold(p) => None,
             Self::Elevated => p.facts.elevated.map(|v| f64::from(u8::from(v))),
             Self::SessionId => Some(f64::from(p.session_id)),
-            Self::Threads => Some(f64::from(p.threads)),
             Self::Handles => Some(f64::from(p.handles)),
             Self::Suspended => Some(f64::from(u8::from(p.suspended))),
             Self::Efficiency => Some(f64::from(u8::from(p.efficiency))),
@@ -425,26 +411,6 @@ impl ProcessColumn {
             Self::IoReadOpsTotal => p.extra.as_deref().map(|e| e.io_read_ops_total as f64),
             Self::IoWriteOpsTotal => p.extra.as_deref().map(|e| e.io_write_ops_total as f64),
             Self::IoOtherOpsTotal => p.extra.as_deref().map(|e| e.io_other_ops_total as f64),
-            Self::Name
-            | Self::ImageName
-            | Self::Path
-            | Self::Description
-            | Self::Company
-            | Self::Version
-            | Self::Architecture
-            | Self::CommandLine
-            | Self::MemoryPriority
-            | Self::IoPriority
-            | Self::GpuEngine
-            | Self::Pid
-            | Self::Ppid
-            | Self::CreateTime
-            | Self::Gpu
-            | Self::GpuDedicated
-            | Self::GpuShared
-            | Self::NetSent
-            | Self::NetReceived
-            | Self::Net => unreachable!(),
         }
     }
 
@@ -523,8 +489,6 @@ impl ProcessColumn {
         match self {
             _ if !self.has_source() => true,
             _ if self.own_account_only() => p.coverage == Coverage::MacOther,
-            // No process is without: not reported yet, or the kernel's.
-            Self::Threads => p.threads == 0,
             Self::VirtualSize => p.counters.virtual_size == 0,
             _ => false,
         }
@@ -1411,6 +1375,24 @@ mod tests {
     use serde_json::json;
     use std::collections::HashSet;
     use std::sync::Arc;
+
+    #[test]
+    fn threads_have_their_own_source_on_macos() {
+        let mut row = argus_core::ProcessRow {
+            coverage: argus_core::process::Coverage::MacOther,
+            ..Default::default()
+        };
+        for pending in [false, true] {
+            row.counters_pending = pending;
+            for threads in [None, Some(0), Some(9)] {
+                row.set_thread_count(threads);
+                assert_eq!(
+                    ProcessColumn::Threads.process_metric(&row),
+                    threads.map(f64::from)
+                );
+            }
+        }
+    }
 
     const WITHOUT_NETWORK: Sources = Sources {
         network: false,

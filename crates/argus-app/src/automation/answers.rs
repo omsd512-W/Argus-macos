@@ -578,7 +578,7 @@ fn process(sources: &dyn Sources, pid: u32) -> Result<Value, Refused> {
         "gpuEngine": p.gpu_engine,
         "gpuDedicatedMiB": p.gpu_dedicated.map(mib),
         "gpuSharedMiB": p.gpu_shared.map(mib),
-        "threads": counted.then_some(p.threads),
+        "threads": p.thread_count(),
         "handles": FEATURES.handle_count.then_some(p.handles),
         "suspectedLeak": leak,
     }))

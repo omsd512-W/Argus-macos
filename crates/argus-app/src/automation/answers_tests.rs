@@ -317,6 +317,27 @@ fn startup_reports_administrative_access_for_a_current_user_task() {
 }
 
 #[test]
+fn thread_count_is_independent_of_cpu_for_a_foreign_mac_process() {
+    let mut fake = machine();
+    for pending in [false, true] {
+        for count in [None, Some(0), Some(9)] {
+            let mut process = row(2200, 1, "example", 2., 8);
+            process.coverage = argus_core::process::Coverage::MacOther;
+            process.counters_pending = pending;
+            process.set_thread_count(count);
+            fake.snapshot = Some(Arc::new(Snapshot {
+                timestamp: NOW - 1_000,
+                processes: vec![process],
+                ..Default::default()
+            }));
+            let answer = ask(&fake, Query::Process { pid: 2200 }).unwrap();
+            assert_eq!(answer["threads"], json!(count));
+            assert_eq!(answer["cpuPercent"].is_null(), pending);
+        }
+    }
+}
+
+#[test]
 fn processes_are_sorted_limited_and_grouped_by_name() {
     let fake = machine();
     let top = ask(
