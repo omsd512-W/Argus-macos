@@ -556,8 +556,19 @@ mod tests {
         let listener = Listener::open(&name).unwrap();
         assert_eq!(Listener::open(&name).err(), Some(TAKEN));
         drop(listener);
-        // A socket whose process ended keeps its file.
+        // A socket whose process ended keeps its file. Closed, it may take a
+        // connection for a moment yet: a process that another test starts
+        // holds it until its program runs.
         drop(UnixListener::bind(&name).unwrap());
+        let closed = (0..200).any(|_| {
+            let refused =
+                UnixStream::connect(&name).is_err_and(|e| e.kind() == ErrorKind::ConnectionRefused);
+            if !refused {
+                std::thread::sleep(Duration::from_millis(5));
+            }
+            refused
+        });
+        assert!(closed);
         assert_eq!(ask(&name, b"x", 16, SHORT, SHORT), Err(ABSENT));
         drop(Listener::open(&name).unwrap());
         assert!(!Path::new(&name).exists());
