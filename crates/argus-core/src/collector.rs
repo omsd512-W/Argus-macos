@@ -580,6 +580,7 @@ where
                 continue;
             };
             p.gpu = g.util;
+            p.sampled.gpu_over = g.measured_over;
             p.gpu_dedicated = g.dedicated;
             p.gpu_shared = g.shared;
             p.gpu_engine = g.engine.as_ref().map(|(luid, name)| {
@@ -929,6 +930,7 @@ mod tests {
                 100,
                 ProcessGpu {
                     util: 37.5,
+                    measured_over: Some(Duration::from_secs(2)),
                     dedicated: Some(128 * 1024),
                     shared: None,
                     engine: Some((42, "3D".into())),
@@ -993,6 +995,8 @@ mod tests {
         );
         assert_eq!(app.gpu_engine.as_deref(), Some("GPU 0 - 3D"));
         assert_eq!(app.gpu_dedicated, Some(128 * 1024));
+        assert_eq!(app.sampled.gpu_over, Some(Duration::from_secs(2)));
+        assert_eq!(bg.sampled.gpu_over, None);
         assert_eq!(bg.gpu_dedicated, Some(0));
         assert_eq!(bg.gpu_shared, None);
         assert_eq!(snap.hardware.gpus[0].util, 37.5);

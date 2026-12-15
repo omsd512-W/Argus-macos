@@ -40,6 +40,9 @@ pub struct GpuAdapters {
 pub struct ProcessGpu {
     /// The process's share of its busiest engine, percent.
     pub util: f32,
+    /// On macOS, the interval of the clients' counters, independent of
+    /// the process CPU reading. Zero when none had a usable delta.
+    pub measured_over: Option<std::time::Duration>,
     /// Adapter (LUID, as in `GpuInfo::id`) and name of that engine.
     pub engine: Option<(u64, Arc<str>)>,
     /// Resident GPU memory, bytes: in the adapters' own memory and in system
