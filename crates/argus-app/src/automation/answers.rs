@@ -591,9 +591,17 @@ fn series(
     let widths = &history::SERIES_BUCKETS_MS;
     let index = widths.partition_point(|&ms| ms < wanted as i64);
     let bucket = widths[index.min(widths.len() - 1)];
+    // An aggregate ending exactly at the requested boundary has no share
+    // of the next frame. Including that one point would merge it into the
+    // final full bucket when the point limit is reached.
+    let last = if MAC && bucket >= history::FRAME_MS && to > from && (to - from) % bucket == 0 {
+        to - 1
+    } else {
+        to
+    };
     let (series, channels) = with_history(sources, |dir| {
         (
-            history::series(dir, from, to, bucket, from, keys),
+            history::series(dir, from, last, bucket, from, keys),
             history::channels(dir, from, to),
         )
     })?;

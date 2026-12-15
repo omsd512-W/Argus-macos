@@ -667,6 +667,26 @@ fn default_series_returns_cpu_values_from_a_recorded_day() {
     assert_eq!(result["bucketSeconds"], 1800);
 }
 
+#[cfg(target_os = "macos")]
+#[test]
+fn a_series_of_complete_frames_ends_before_the_next_frame() {
+    let from = NOW - 10_000;
+    let query = Query::HistorySeries {
+        keys: vec!["cpu".into()],
+        from,
+        to: NOW,
+        points: 2,
+    };
+    let answer = recorded_answer("endpoint", query, |rec| {
+        for (at, cpu) in [(from, 10.), (from + 5_000, 20.), (NOW, 90.)] {
+            record_cpu(rec, at, cpu);
+        }
+        rec.stop(false);
+    });
+    assert_eq!(answer["series"]["cpu"]["mean"], json!([10., 20.]));
+    assert_eq!(answer["series"]["cpu"]["max"], json!([10., 20.]));
+}
+
 #[test]
 fn long_series_combines_core_buckets_and_keeps_gaps() {
     let from = NOW - MAX_RANGE_MS;
