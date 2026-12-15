@@ -62,6 +62,7 @@ impl PlatformEntry {
     pub(crate) fn read(platform: &Value) -> Result<Self, Error> {
         let signature = platform["signature"]
             .as_str()
+            .filter(|s| !cfg!(target_os = "macos") || !s.trim().is_empty())
             .ok_or(Error::MissingSignedVersion)?
             .to_owned();
         let url = Url::parse(platform["url"].as_str().ok_or(Error::ReleaseNotFound)?)
@@ -140,7 +141,7 @@ fn parse_release(
     if !prereleases && !remote.pre.is_empty() {
         return Err(Error::Prerelease);
     }
-    if remote <= *installed {
+    if !cfg!(target_os = "macos") && remote <= *installed {
         return Ok(None);
     }
     let platforms = raw.get("platforms").ok_or(Error::ReleaseNotFound)?;
@@ -149,6 +150,11 @@ fn parse_release(
         .find_map(|target| platforms.get(target))
         .ok_or(Error::ReleaseNotFound)?;
     let entry = PlatformEntry::read(platform)?;
+    // A Mac checks a static release file. Without a complete entry for this
+    // platform an old version number alone cannot withdraw a cached update.
+    if remote <= *installed {
+        return Ok(None);
+    }
     let date = raw["pub_date"].as_str().and_then(|s| {
         time::OffsetDateTime::parse(s, &time::format_description::well_known::Rfc3339).ok()
     });
@@ -274,6 +280,26 @@ mod tests {
             ),
             Err(Error::MissingSignedVersion)
         ));
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn an_incomplete_old_mac_manifest_does_not_withdraw_a_verified_download() {
+        let [target, _] = crate::platform::update_targets();
+        let current = semver::Version::parse("1.2.3").unwrap();
+        let read = |raw| parse_release(raw, &TrustedKeys::default(), &current, false);
+        let url = "https://example.invalid/Argus_1.2.2_macos-arm64.zip";
+        let good = serde_json::json!({"url":url,"signature":"test"});
+        for raw in [
+            serde_json::json!({"version":"1.2.2"}),
+            serde_json::json!({"version":"1.2.2","platforms":{"windows-x86_64":good}}),
+            serde_json::json!({"version":"1.2.2","platforms":{&target:{"url":"invalid","signature":"test"}}}),
+            serde_json::json!({"version":"1.2.2","platforms":{&target:{"url":url,"signature":" "}}}),
+        ] {
+            assert!(read(raw).is_err());
+        }
+        let complete = serde_json::json!({"version":"1.2.2","platforms":{target:good}});
+        assert!(matches!(read(complete), Ok(None)));
     }
 
     /// The stable channel's manifest naming a prerelease came for the beta
