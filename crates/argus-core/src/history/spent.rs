@@ -70,6 +70,8 @@ impl Amount {
 /// How long it is since the sample before.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(super) struct Step {
+    /// Recording start, only on the first live sample.
+    pub(super) began: Option<i64>,
     /// None for a recording's first sample, and for one that comes so late
     /// that the time in between says nothing.
     ms: Option<f64>,
@@ -102,6 +104,7 @@ impl Pace {
             _ => (passed.filter(soon), false),
         };
         Step {
+            began: None,
             ms: ms.map(|ms| ms.max(0) as f64),
             live: awake.is_some(),
             unbroken,
@@ -300,7 +303,16 @@ impl Spent {
             network: 1. - there.network,
             step: 1. - there.step,
         };
-        if step.ms.is_none() {
+        if let Some(start) = step.began {
+            // The first rate of an existing instance may cover time before
+            // the start marker. A new instance's counters are all ours, once.
+            if p.create_time.raw() >= start {
+                let reading = Reading::new(p, Some(0.), groups);
+                self.total.add(&reading.amount(part, 0.));
+            } else {
+                self.now = Levels::default();
+            }
+        } else if step.ms.is_none() {
             // Weighed when the window is complete.
             self.before = self.now;
             let over = ms(p.sampled.counters_over).unwrap_or(f64::INFINITY);
@@ -474,7 +486,7 @@ impl Window {
         self.covered.live |= step.live;
         // As much as any other, where the clock does not tell.
         if step.live {
-            self.covered.last.max(1.) as u32
+            self.covered.last as u32
         } else {
             1
         }
@@ -601,7 +613,8 @@ impl Window {
                     // What was read of the time, and none of the rest.
                     let moved = self.covered.moved.get(i).copied().filter(|_| first);
                     let read = moved.unwrap_or_default() + next.unwrap_or_default() * inside as f64;
-                    return (own.n > 0 || next.is_some()).then(|| read / (to - from) as f64);
+                    return ((first && own.n > 0) || next.is_some())
+                        .then(|| read / (to - from) as f64);
                 }
                 let mut mean = if first { *own } else { Mean::default() };
                 if let Some(next) = next {

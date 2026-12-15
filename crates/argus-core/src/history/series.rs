@@ -55,9 +55,13 @@ impl Default for Band {
 }
 impl Band {
     pub(super) fn add(&mut self, v: f64) {
-        if v.is_finite() {
-            self.n += 1;
-            self.sum += v;
+        self.add_over(v, 1);
+    }
+
+    pub(super) fn add_over(&mut self, v: f64, weight: u32) {
+        if weight > 0 && v.is_finite() {
+            self.n = self.n.saturating_add(weight);
+            self.sum += v * f64::from(weight);
             self.low = self.low.min(v);
             self.high = self.high.max(v);
         }
@@ -85,7 +89,7 @@ impl Bucket {
             bands: vec![Band::default(); n],
         }
     }
-    fn update(&mut self, frame: i64, peak: f64, values: impl Iterator<Item = f64>) {
+    fn update(&mut self, frame: i64, peak: f64, values: impl Iterator<Item = f64>, weight: u32) {
         if self.frame == 0 {
             self.frame = frame;
         }
@@ -94,7 +98,7 @@ impl Bucket {
             self.peak = frame;
         }
         for (b, v) in self.bands.iter_mut().zip(values) {
-            b.add(v);
+            b.add_over(v, weight);
         }
     }
     fn emit(self, out: &mut HistorySeries) {
@@ -110,9 +114,21 @@ impl Bucket {
         }
         out.frame.push(self.frame);
         out.peak.push(self.peak);
-        for (b, col) in self.bands.into_iter().zip(out.series.values_mut()) {
-            col.mean.push((b.n > 0).then(|| b.sum / f64::from(b.n)));
-            if out.bucket >= 10_000 || self.span >= MINUTE_MS || !col.low.is_empty() {
+        for (b, (key, col)) in self.bands.into_iter().zip(&mut out.series) {
+            // As in minute records, the peak of several intervals is the
+            // highest of their peaks.
+            col.mean.push((b.n > 0).then(|| {
+                if cfg!(target_os = "macos") && key == "cpuPeak" {
+                    b.high
+                } else {
+                    b.sum / f64::from(b.n)
+                }
+            }));
+            if out.bucket >= 10_000
+                || self.span >= MINUTE_MS
+                || !col.low.is_empty()
+                || (cfg!(target_os = "macos") && out.bucket >= FRAME_MS)
+            {
                 if col.low.len() + 1 < col.mean.len() {
                     col.low.resize(col.mean.len() - 1, None);
                     col.high.resize(col.mean.len() - 1, None);
@@ -125,6 +141,19 @@ impl Bucket {
 }
 
 impl Bucket {
+    #[cfg(target_os = "macos")]
+    fn include(&mut self, r: &Reading<'_>, ids: &[usize], peak: usize, ms: u32) {
+        self.update(r.ts(), r.get(peak), ids.iter().map(|&j| r.get(j)), ms);
+        if let Reading::Minute(_, bands) = r {
+            for (b, j) in self.bands.iter_mut().zip(ids) {
+                if let Some(v) = bands.get(*j).filter(|v| v.n > 0) {
+                    b.low = b.low.min(v.low);
+                    b.high = b.high.max(v.high);
+                }
+            }
+        }
+    }
+
     fn fold_roll(&mut self, r: &RollRef, ids: &[usize]) {
         if self.frame == 0 {
             self.frame = r.start_ts;
@@ -135,12 +164,38 @@ impl Bucket {
         }
         for (band, &id) in self.bands.iter_mut().zip(ids) {
             if let Some(b) = r.bands.get(id) {
-                band.n = band.n.saturating_add(b.n);
-                band.sum += b.sum;
+                let scale = if cfg!(target_os = "macos") {
+                    FRAME_MS as u32
+                } else {
+                    1
+                };
+                band.n = band.n.saturating_add(b.n.saturating_mul(scale));
+                band.sum += b.sum * f64::from(scale);
                 band.low = band.low.min(b.low);
                 band.high = band.high.max(b.high);
             }
         }
+    }
+}
+
+/// Divide the recorded part of a frame (or an interval in a sealed minute)
+/// at the query's boundaries. The query need not start on a five-second tick.
+#[cfg(target_os = "macos")]
+fn distribute(
+    acc: &mut Option<Bucket>,
+    out: &mut HistorySeries,
+    origin: i64,
+    interval: std::ops::Range<i64>,
+    mut add: impl FnMut(&mut Bucket, u32),
+) {
+    let mut at = interval.start;
+    let width = out.bucket;
+    while at < interval.end {
+        let slot = align(at, origin, width);
+        let end = interval.end.min(slot.saturating_add(width));
+        let bin = bucket_at(acc, out, slot, width, out.series.len());
+        add(bin, (end - at) as u32);
+        at = end;
     }
 }
 
@@ -268,21 +323,25 @@ pub fn series(
         return out;
     }
     let live = live(dir);
-    let cut = live
-        .samples
-        .front()
-        .map(|s| {
-            if !live.evicted && bucket <= FRAME_MS {
-                return s.ts;
-            }
-            let width = if bucket == 2_000 {
-                10_000
-            } else {
-                bucket.max(FRAME_MS)
-            };
-            align(s.ts.saturating_add(width - 1), origin, width)
-        })
-        .unwrap_or(i64::MAX);
+    // A sample may cover several completed frames on macOS. Use the exact
+    // same source as the moment query for those, even in the last ten minutes.
+    let settled = live.open_frame.filter(|_| bucket >= FRAME_MS);
+    let cut = settled.unwrap_or_else(|| {
+        live.samples
+            .front()
+            .map(|s| {
+                if !live.evicted && bucket <= FRAME_MS {
+                    return s.ts;
+                }
+                let width = if bucket == 2_000 {
+                    10_000
+                } else {
+                    bucket.max(FRAME_MS)
+                };
+                align(s.ts.saturating_add(width - 1), origin, width)
+            })
+            .unwrap_or(i64::MAX)
+    });
     let keys: Vec<_> = out.series.keys().cloned().collect();
     let mut acc: Option<Bucket> = None;
     let indices = |catalog: &Catalog| {
@@ -298,8 +357,16 @@ pub fn series(
         {
             let path = day_path(dir, day);
             let Some(idx) = index(&path) else { continue };
-            let first_ts = if idx.version == MINUTE_VERSION && bucket < MINUTE_MS {
+            let resolution = if idx.version == MINUTE_VERSION {
+                MINUTE_MS
+            } else {
+                FRAME_MS
+            };
+            let raw = bucket < resolution;
+            let first_ts = if idx.version == MINUTE_VERSION && raw {
                 align(first, 0, MINUTE_MS)
+            } else if cfg!(target_os = "macos") && !raw {
+                first.saturating_sub(resolution - 1)
             } else {
                 first
             };
@@ -326,24 +393,42 @@ pub fn series(
                 for i in d.range.clone() {
                     let Some(r) = d.row(i) else { continue };
                     let ts = r.ts();
-                    let resolution = if idx.version == MINUTE_VERSION {
-                        MINUTE_MS
-                    } else {
-                        FRAME_MS
-                    };
-                    let raw = bucket < resolution;
                     if raw && ts < from && idx.version != MINUTE_VERSION {
+                        continue;
+                    }
+                    #[cfg(target_os = "macos")]
+                    if !raw {
+                        let mut add = |a: i64, b: i64| {
+                            let span = a.max(first)..b.min(limit.saturating_add(1));
+                            distribute(acc, out, origin, span, |bin, ms| {
+                                bin.include(&r, &ids, peak, ms)
+                            });
+                        };
+                        if idx.version == MINUTE_VERSION {
+                            let Some(minute) = d.minute(i) else { continue };
+                            for (a, b) in minute.intervals() {
+                                add(a, b);
+                            }
+                        } else {
+                            add(ts, ts + r.span());
+                        }
                         continue;
                     }
                     let bin = bucket_at(
                         acc,
                         out,
                         if raw { ts } else { align(ts, origin, bucket) },
-                        if raw { resolution } else { bucket },
+                        if !raw {
+                            bucket
+                        } else if cfg!(target_os = "macos") {
+                            r.span()
+                        } else {
+                            resolution
+                        },
                         keys.len(),
                     );
                     if let Reading::Minute(_, bands) = &r {
-                        bin.update(ts, r.get(peak), std::iter::empty());
+                        bin.update(ts, r.get(peak), std::iter::empty(), 1);
                         for (b, j) in bin.bands.iter_mut().zip(&ids) {
                             if let Some(v) = bands.get(*j).filter(|b| b.n > 0) {
                                 b.n = b.n.saturating_add(v.n);
@@ -353,7 +438,7 @@ pub fn series(
                             }
                         }
                     } else {
-                        bin.update(ts, r.get(peak), ids.iter().map(|&j| r.get(j)));
+                        bin.update(ts, r.get(peak), ids.iter().map(|&j| r.get(j)), 1);
                     }
                 }
             };
@@ -365,6 +450,15 @@ pub fn series(
                     }
                     let ts = align(summary.start_ts, origin, bucket);
                     if align(summary.last_ts, origin, bucket) != ts {
+                        continue;
+                    }
+                    // The on-disk roll is a sum over frames, not milliseconds.
+                    // It is exact only for complete, equally long frames.
+                    if cfg!(target_os = "macos")
+                        && (summary.start_ts < first
+                            || summary.last_ts + FRAME_MS > limit.saturating_add(1)
+                            || summary.last_ts + FRAME_MS > ts.saturating_add(bucket))
+                    {
                         continue;
                     }
                     raw_frames(cursor..summary.first, &mut acc, &mut out);
@@ -404,6 +498,15 @@ pub fn series(
             0
         };
         let get = |i| s.values.get(i).copied().unwrap_or(f64::NAN);
+        #[cfg(target_os = "macos")]
+        if settled.is_some() {
+            // Only the time in the open frame is not yet on disk.
+            let begin = s.ts.saturating_sub(s.span).max(s.slot).max(first);
+            distribute(&mut acc, &mut out, origin, begin..s.ts, |bin, ms| {
+                bin.update(frame, get(peak), ids.iter().map(|&j| get(j)), ms);
+            });
+            continue;
+        }
         let bin = bucket_at(
             &mut acc,
             &mut out,
@@ -416,7 +519,7 @@ pub fn series(
             keys.len(),
         );
         bin.sample = raw;
-        bin.update(frame, get(peak), ids.iter().map(|&j| get(j)));
+        bin.update(frame, get(peak), ids.iter().map(|&j| get(j)), 1);
     }
     if let Some(b) = acc {
         b.emit(&mut out);

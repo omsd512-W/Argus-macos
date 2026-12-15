@@ -375,6 +375,17 @@ impl RollRef {
         let last = idx.frames.len();
         let first = last.checked_sub(count as usize)?;
         let frames = idx.frames.get(first..last)?;
+        // A count-based summary cannot preserve the weights of a split
+        // recording. Read its individual frames instead, including old files.
+        #[cfg(target_os = "macos")]
+        if idx.last?.span != FRAME_MS
+            || frames
+                .windows(2)
+                .any(|w| i64::from(w[1].0) - i64::from(w[0].0) != FRAME_MS)
+            || idx.gaps.last().is_some_and(|g| g.from >= start_ts)
+        {
+            return None;
+        }
         let (values, tail) = p.get(36..)?.as_chunks::<28>();
         if !tail.is_empty()
             || values.len() != idx.catalog.rows.len()
@@ -455,9 +466,16 @@ mod tests {
             base + 1000,
             &keys,
         );
+        // One second into frame 0, ending one second into frame 180.
+        // macOS keeps four seconds of the former and one of the latter.
+        let extra = if cfg!(target_os = "macos") {
+            89.7
+        } else {
+            90.5
+        };
         assert_eq!(
             offset.series["memUsed"].mean[0],
-            Some((1u64 << 35) as f64 + 90.5)
+            Some((1u64 << 35) as f64 + extra)
         );
         fs::remove_dir_all(dir).unwrap();
     }

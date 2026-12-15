@@ -450,7 +450,14 @@ fn rollback_during_recording_and_after_restart_keeps_sorted_frames() {
         Some(4.)
     );
     minute::merge(&dir, DAY, 20).unwrap();
-    assert_eq!(frame(&dir, BASE).unwrap().system["cpu"], Some(4.5));
+    // The restarted recorder had just one sample, so the final frame
+    // covers one second. The earlier three each cover five.
+    let mean = if cfg!(target_os = "macos") {
+        (5. * (3. + 4. + 5.) + 6.) / 16.
+    } else {
+        4.5
+    };
+    assert_eq!(frame(&dir, BASE).unwrap().system["cpu"], Some(mean));
     fs::remove_dir_all(dir).unwrap();
 }
 

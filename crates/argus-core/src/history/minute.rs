@@ -483,6 +483,9 @@ pub(super) fn merge(dir: &Path, day: i64, cap: u32) -> io::Result<()> {
                         if v != f64::NEG_INFINITY {
                             agg.present[j / 8] |= 1 << (j % 8);
                         }
+                        #[cfg(target_os = "macos")]
+                        b.add_over(v, (end - ts) as u32);
+                        #[cfg(not(target_os = "macos"))]
                         b.add(v);
                         if !b.sum.is_finite() {
                             return Err(invalid());

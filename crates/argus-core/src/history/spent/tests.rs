@@ -613,6 +613,7 @@ fn settings_given_before_the_first_sample_change_none_of_the_amounts() {
             }
             run.close();
             let table = table(&run.dir, BASE, BASE + 20_000, "cpu", 0);
+            assert_eq!(table.processes.len(), if ends < 6_600 { 1 } else { 2 });
             for p in &table.processes {
                 assert_eq!(Some(p.io), p.disk_write, "{i} {live} {ends}: {}", p.pid);
                 assert!(whole(p.io, 1_000), "{i} {live} {ends}: {} {}", p.pid, p.io);
@@ -807,5 +808,268 @@ fn no_frame_has_a_mean_above_its_peak() {
                 );
             }
         }
+    }
+}
+
+#[test]
+fn the_first_live_reading_is_never_extrapolated_into_the_tail() {
+    for after in [150, 1_500, 6_000] {
+        let mut run = Recorded::new(&format!("start-tail-{after}"));
+        run.rec = HistoryRecorder::start(run.dir.clone());
+        let at = unix_ms() + 100;
+        run.rec.ends_at = Some(at + after);
+        let early = started(1, at - 5_000, WRITTEN, 1_000);
+        let new = started(2, at - 50, WRITTEN, 1_000);
+        run.rec.record(&snapshot(at, 0., vec![early, new]));
+        if after > 2_000 {
+            for step in 1..=5 {
+                run.rec.record(&snapshot(
+                    at + step * 1_000,
+                    0.,
+                    vec![
+                        started(1, at - 5_000, 0, 1_000),
+                        started(2, at - 50, 0, 1_000),
+                    ],
+                ));
+            }
+        }
+        run.close();
+        let rows = table(&run.dir, at - 200, at + 10_000, "cpu", 0).processes;
+        let amount = |pid| rows.iter().find(|p| p.pid == pid).unwrap().disk_write;
+        assert_eq!(amount(1), Some(0), "{after}");
+        assert_eq!(amount(2), Some(WRITTEN), "{after}");
+    }
+}
+
+#[test]
+fn a_cpu_reading_at_a_boundary_has_no_peak_in_the_next_frame() {
+    for delta in [-1, 0, 1] {
+        let mut run = Recorded::new(&format!("edge-{delta}"));
+        run.rec.awake_all_along = true;
+        for at in [3_000, 4_000, 5_000 + delta, 6_000, 7_000, 10_000] {
+            let cpu = if at == 5_000 + delta { 80. } else { 0. };
+            run.rec.record(&snapshot(BASE + at, cpu, vec![]));
+        }
+        run.close();
+        let first = frame(&run.dir, BASE + 3_000).unwrap();
+        let second = frame(&run.dir, BASE + 5_000).unwrap();
+        assert_eq!(first.system["cpuPeak"], Some(80.));
+        assert_eq!(
+            second.system["cpuPeak"],
+            Some(if delta > 0 { 80. } else { 0. })
+        );
+        assert_eq!(second.system["cpu"].unwrap() > 0., delta > 0);
+    }
+}
+
+#[test]
+fn a_disk_without_a_baseline_does_not_make_the_machine_idle() {
+    let mut run = Recorded::new("unknown-drive");
+    run.rec.awake_all_along = true;
+    for at in [500, 10_500, 20_500] {
+        let mut s = writing(snapshot(BASE + at, 0., vec![]), 4 << 20);
+        if at >= 10_500 {
+            let mut second = crate::hardware::DiskStats::default();
+            if at > 10_500 {
+                second.write = Some(0);
+            }
+            s.hardware.disks.push(second);
+        }
+        run.rec.record(&s);
+    }
+    run.close();
+    let held = frame(&run.dir, BASE + 5_000).unwrap();
+    assert_eq!(held.system["diskWrite"], None);
+    assert!(
+        held.system
+            .iter()
+            .any(|(k, v)| k.ends_with(".write") && *v == Some(4_194_304.))
+    );
+    assert_eq!(
+        frame(&run.dir, BASE + 15_000).unwrap().system["diskWrite"],
+        Some(4_194_304.)
+    );
+}
+
+#[test]
+fn an_unsampled_frame_does_not_repeat_a_critical_pressure_event() {
+    use crate::system::MemoryPressure::{Critical, Normal};
+    let mut run = Recorded::new("pressure-boundary");
+    run.rec.awake_all_along = true;
+    for at in [45_500, 55_500, 65_500, 75_500] {
+        let mut s = snapshot(BASE + at, 0., vec![]);
+        s.system.memory_pressure = Some(if at == 55_500 { Critical } else { Normal });
+        run.rec.record(&s);
+    }
+    run.close();
+    assert_eq!(
+        frame(&run.dir, BASE + 55_000).unwrap().system["memPressure"],
+        Some(2.)
+    );
+    assert_eq!(
+        frame(&run.dir, BASE + 60_000).unwrap().system["memPressure"],
+        None
+    );
+    let found = events(&run.dir, BASE, BASE + 120_000).unwrap();
+    assert_eq!(found.events.len(), 1);
+    assert!(matches!(found.events[0], HistoryEvent::Resource { to, .. } if to == BASE + 60_000));
+}
+
+#[test]
+fn program_counts_follow_the_frame_before_the_busiest_are_picked() {
+    let mut run = Recorded::new("program-counts");
+    run.rec.awake_all_along = true;
+    for at in [500, 10_500, 20_500, 30_500] {
+        let mut rows = vec![idle(1, "steady")];
+        if at == 10_500 {
+            rows.extend((2..26).map(|pid| ProcessRow {
+                create_time: (BASE + 8_500).into(),
+                ..idle(pid, "brief")
+            }));
+        }
+        run.sample(at, rows);
+    }
+    run.close();
+    for f in run.frames() {
+        let at = align(f.ts, 0, FRAME_MS) - BASE;
+        let count = f
+            .programs
+            .iter()
+            .find(|p| p.name == "brief")
+            .map(|p| p.count);
+        let present = matches!(at, 5_000 | 10_000);
+        assert_eq!(count, present.then_some(24), "{at}");
+        assert_eq!(f.program_count, if present { 2 } else { 1 });
+    }
+}
+
+fn curve(dir: &Path, from: i64, to: i64, bucket: i64) -> HistorySeries {
+    series(
+        dir,
+        BASE + from,
+        BASE + to - 1,
+        bucket,
+        BASE + from,
+        &["diskWrite".into(), "cpu".into(), "cpuPeak".into()],
+    )
+}
+
+#[test]
+fn completed_buckets_read_the_same_live_and_after_quit() {
+    for step in [2_000, 10_000, 30_000] {
+        let mut run = Recorded::new(&format!("live-bucket-{step}"));
+        run.rec.awake_all_along = true;
+        let burst = if step == 2_000 { 11_000 } else { 1_000 + step };
+        for at in (1_000..=burst + step * 3).step_by(step as usize) {
+            let rate = if at == burst {
+                WRITTEN * 1_000 / step as u64
+            } else {
+                0
+            };
+            let cpu = if at == burst { 80. } else { 0. };
+            run.rec
+                .record(&writing(snapshot(BASE + at, cpu, vec![]), rate));
+        }
+        let end = if step == 2_000 { 15_000 } else { 30_000 };
+        let live = curve(&run.dir, 5_000, end, FRAME_MS);
+        let samples = curve(&run.dir, 0, end, 1_000);
+        assert!(samples.sample.iter().all(|&s| s) && !samples.ts.is_empty());
+        run.close();
+        let disk = curve(&run.dir, 5_000, end, FRAME_MS);
+        assert_eq!(live.ts.len() as i64, (end - 5_000) / FRAME_MS);
+        assert_eq!(live.ts, disk.ts);
+        for (key, col) in live.series {
+            assert_eq!(col.mean, disk.series[&key].mean, "{step}: {key}");
+        }
+    }
+}
+
+#[test]
+fn a_change_of_settings_does_not_reweight_the_chart() {
+    let mut run = Recorded::new("chart-weights");
+    run.rec.awake_all_along = true;
+    for at in (1_000..=17_000).step_by(2_000) {
+        if at == 7_000 {
+            run.rec.configure(Recording {
+                processes: 40,
+                ..Recording::default()
+            });
+        }
+        let rate = if at == 7_000 { WRITTEN / 2 } else { 0 };
+        let cpu = if at == 7_000 { 80. } else { 0. };
+        run.rec
+            .record(&writing(snapshot(BASE + at, cpu, vec![]), rate));
+    }
+    run.close();
+    let stored = curve(&run.dir, 5_000, 15_000, FRAME_MS);
+    assert_eq!(
+        stored.series["diskWrite"].mean,
+        [Some(WRITTEN as f64 / 5.), Some(0.)]
+    );
+    assert_eq!(stored.series["cpu"].mean, [Some(32.), Some(0.)]);
+    assert_eq!(stored.series["cpuPeak"].mean, [Some(80.), Some(0.)]);
+    let raw = curve(&run.dir, 5_000, 15_000, 1_000);
+    assert_eq!(raw.span, [2_000, 3_000, 5_000]);
+    let shifted = curve(&run.dir, 6_000, 11_000, FRAME_MS);
+    assert_eq!(
+        shifted.series["diskWrite"].mean,
+        [Some(WRITTEN as f64 / 10.)]
+    );
+}
+
+#[test]
+fn split_frames_keep_their_weight_in_a_roll_and_a_sealed_minute() {
+    let mut run = Recorded::new("split-roll");
+    run.rec.awake_all_along = true;
+    for at in (0..=ROLL_MS).step_by(1_000) {
+        if at == 7_000 {
+            run.rec.configure(Recording {
+                processes: 40,
+                ..Default::default()
+            });
+        }
+        let rate = if at == 7_000 { WRITTEN } else { 0 };
+        run.rec
+            .record(&writing(snapshot(BASE + at, 0., vec![]), rate));
+    }
+    run.close();
+    let check = || {
+        for width in [MINUTE_MS, ROLL_MS] {
+            let stored = curve(&run.dir, 0, width, width);
+            assert_eq!(stored.ts, [BASE]);
+            let bytes = stored.series["diskWrite"].mean[0].unwrap() * (width / 1000) as f64;
+            assert!((bytes - WRITTEN as f64).abs() < 1., "{width}: {bytes}");
+        }
+    };
+    check();
+    minute::merge(&run.dir, BASE / DAY_MS, 20).unwrap();
+    check();
+}
+
+#[test]
+fn a_baseline_is_not_a_frame_and_keeps_no_rates_from_before_enabling() {
+    for sampled in [false, true] {
+        let mut run = Recorded::new(&format!("start-baseline-{sampled}"));
+        run.rec = HistoryRecorder::start(run.dir.clone());
+        let at = unix_ms();
+        let earlier = started(2, at - 5_000, WRITTEN, 1_000);
+        run.rec
+            .set_baseline(writing(snapshot(at, 80., vec![earlier]), WRITTEN));
+        if sampled {
+            let idle = started(2, at - 5_000, 0, 1_000);
+            let new = started(3, at + 100, WRITTEN, 1_000);
+            run.rec
+                .record(&writing(snapshot(at + 1_000, 0., vec![idle, new]), WRITTEN));
+            run.rec.ends_at = Some(at + 1_100);
+        }
+        run.close();
+        if !sampled {
+            assert_eq!(range(&run.dir), None);
+            continue;
+        }
+        let rows = table(&run.dir, at - 1_000, at + 2_000, "cpu", 0).processes;
+        let read = |pid| rows.iter().find(|p| p.pid == pid).unwrap().disk_write;
+        assert_eq!(read(2), Some(0));
+        assert_eq!(read(3), Some(WRITTEN));
     }
 }

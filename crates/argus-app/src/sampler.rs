@@ -559,8 +559,16 @@ impl Sampler {
                                     recorder.stop(dir.is_none());
                                 }
                                 history = dir.map(|p| {
+                                    // Take the baseline before the marker is visible. A job
+                                    // that starts just afterwards belongs to the recording.
+                                    #[cfg(target_os = "macos")]
+                                    let baseline = subscriber.as_ref().map(|_| collector.sample());
                                     let mut rec = HistoryRecorder::start(p);
                                     rec.configure(history_options.recording);
+                                    #[cfg(target_os = "macos")]
+                                    if let Some(sample) = baseline {
+                                        rec.set_baseline(sample);
+                                    }
                                     rec
                                 });
                             }

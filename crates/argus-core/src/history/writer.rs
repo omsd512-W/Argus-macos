@@ -255,7 +255,7 @@ impl DayWriter {
             packet(&mut metadata, PRESENCE, &presence)?;
             self.presence = presence;
         }
-        self.system.add(w.start, &values, w.cpu_peak);
+        self.system.add(w.start, &values, w.peak());
         for (v, c) in values.into_iter().zip(&self.catalog.rows) {
             if c.unit == "bytes" {
                 frame.extend(v.to_le_bytes());
