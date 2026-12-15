@@ -2,16 +2,14 @@
 //! reads completed network frames; it never waits for a service round trip.
 
 use std::collections::HashMap;
-use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Condvar, Mutex};
-use std::thread::JoinHandle;
+use std::sync::Arc;
 use std::time::Duration;
 #[cfg(test)]
 use std::time::Instant;
 
 use argus_core::actions::ActionError;
 use argus_core::process::ProcessRow;
-use argus_core::rules::{self, ProcessRule, RuleEngine, RuleStats};
+use argus_core::rules::{self, Candidate, ProcessRule, RuleExecutor, RuleOutcome, RuleWorker};
 use argus_core::{ProcessBirthMs, Snapshot};
 
 use crate::NetworkFrame;
@@ -20,16 +18,6 @@ use crate::protocol::ApplyRuleOp;
 use crate::util::Handle;
 
 const TIMEOUT: Duration = Duration::from_secs(2);
-
-trait Executor: Send + 'static {
-    fn refresh(&mut self) -> u64;
-    fn apply(
-        &mut self,
-        rule: &ProcessRule,
-        pid: u32,
-        created: ProcessBirthMs,
-    ) -> Result<(), ActionError>;
-}
 
 struct ServiceExecutor {
     elevated: bool,
@@ -40,7 +28,7 @@ struct ServiceExecutor {
     outdated: Option<u32>,
 }
 
-impl Executor for ServiceExecutor {
+impl RuleExecutor for ServiceExecutor {
     fn refresh(&mut self) -> u64 {
         self.route = if self.elevated {
             Ok(None)
@@ -59,6 +47,12 @@ impl Executor for ServiceExecutor {
         }
     }
 
+    fn execute(&mut self, rule: &ProcessRule, target: &Candidate<'_>) -> RuleOutcome {
+        RuleOutcome::Whole(self.apply(rule, target.pid, target.created))
+    }
+}
+
+impl ServiceExecutor {
     fn apply(
         &mut self,
         rule: &ProcessRule,
@@ -107,168 +101,31 @@ impl Executor for ServiceExecutor {
     }
 }
 
-#[derive(Clone)]
-struct Target {
-    pid: u32,
-    created: ProcessBirthMs,
-    name: Arc<str>,
-}
-
 #[derive(Default)]
-struct RuleControl {
-    rules: Arc<Vec<ProcessRule>>,
-    version: u64,
-    pending: Option<Vec<Target>>,
-    stats: HashMap<String, RuleStats>,
-    stop: bool,
-}
+pub struct RuleRunner(RuleWorker);
 
-type RuleShared = Arc<(Mutex<RuleControl>, Condvar, AtomicBool)>;
-
-pub struct RuleRunner {
-    shared: RuleShared,
-    thread: Option<JoinHandle<()>>,
+impl std::ops::Deref for RuleRunner {
+    type Target = RuleWorker;
+    fn deref(&self) -> &RuleWorker {
+        &self.0
+    }
 }
 
 impl RuleRunner {
     pub fn inactive() -> Self {
-        Self {
-            shared: RuleShared::default(),
-            thread: None,
-        }
+        Self::default()
     }
 
     pub fn spawn(elevated: bool) -> Self {
-        Self::with_executor(ServiceExecutor {
-            elevated,
-            pipe: crate::PIPE_NAME,
-            route: Ok(None),
-            outdated: None,
-        })
-    }
-
-    fn with_executor(mut executor: impl Executor) -> Self {
-        let shared: RuleShared = Arc::default();
-        let state = shared.clone();
-        let thread = std::thread::Builder::new()
-            .name("argus-rules".into())
-            .spawn(move || {
-                let mut engine = RuleEngine::default();
-                let mut targets = Vec::new();
-                let mut version = u64::MAX;
-                let mut previous_executor = None;
-                loop {
-                    let (rules, current) = {
-                        let mut control = state.0.lock().unwrap();
-                        while !control.stop
-                            && control.pending.is_none()
-                            && control.version == version
-                        {
-                            control = state.1.wait(control).unwrap();
-                        }
-                        if control.stop {
-                            return;
-                        }
-                        if let Some(pending) = control.pending.take() {
-                            targets = pending;
-                        }
-                        (control.rules.clone(), control.version)
-                    };
-                    if current != version {
-                        engine.set_rules((*rules).clone());
-                        engine.reset_executor();
-                        version = current;
-                    }
-                    if rules
-                        .iter()
-                        .any(|r| r.enabled && (r.priority.is_some() || r.efficiency.is_some()))
-                    {
-                        let identity = executor.refresh();
-                        if previous_executor != Some(identity) {
-                            engine.reset_executor();
-                            previous_executor = Some(identity);
-                        }
-                    }
-                    engine.apply_with(
-                        targets.iter().map(|p| (p.pid, p.created, p.name.as_ref())),
-                        |rule, pid, created| {
-                            let stale = {
-                                let control = state.0.lock().unwrap();
-                                control.stop || control.version != current
-                            };
-                            if stale {
-                                return Err(ActionError::NotFound);
-                            }
-                            executor.apply(rule, pid, created)
-                        },
-                    );
-                    let mut control = state.0.lock().unwrap();
-                    if control.version == current {
-                        control.stats = engine.stats();
-                    }
-                }
+        Self(
+            RuleWorker::start(ServiceExecutor {
+                elevated,
+                pipe: crate::PIPE_NAME,
+                route: Ok(None),
+                outdated: None,
             })
-            .expect("spawn rule worker");
-        Self {
-            shared,
-            thread: Some(thread),
-        }
-    }
-
-    pub fn set_rules(&self, rules: Vec<ProcessRule>) {
-        let has_active = rules
-            .iter()
-            .any(|r| r.enabled && (r.priority.is_some() || r.efficiency.is_some()));
-        let mut control = self.shared.0.lock().unwrap();
-        self.shared.2.store(has_active, Ordering::Release);
-        control.rules = Arc::new(rules);
-        control.version += 1;
-        control.stats.clear();
-        if !has_active {
-            control.pending = None;
-        }
-        self.shared.1.notify_one();
-    }
-
-    pub fn stats(&self) -> HashMap<String, RuleStats> {
-        self.shared.0.lock().unwrap().stats.clone()
-    }
-
-    pub fn observe(&self, processes: &[ProcessRow]) {
-        if self.thread.is_none() || !self.shared.2.load(Ordering::Acquire) {
-            return;
-        }
-        self.submit(
-            processes
-                .iter()
-                .filter(|p| p.create_time.is_known())
-                .map(|p| Target {
-                    pid: p.pid,
-                    created: p.create_time,
-                    name: p.name.clone(),
-                })
-                .collect(),
-        );
-    }
-
-    fn submit(&self, targets: Vec<Target>) {
-        let mut control = self.shared.0.lock().unwrap();
-        // A slow service cannot accumulate a queue of obsolete samples.
-        control.pending = Some(targets);
-        self.shared.1.notify_one();
-    }
-}
-
-impl Drop for RuleRunner {
-    fn drop(&mut self) {
-        {
-            let mut control = self.shared.0.lock().unwrap();
-            control.stop = true;
-            self.shared.1.notify_one();
-        }
-        if let Some(thread) = self.thread.take() {
-            let _ = thread.join();
-        }
+            .expect("spawn rule worker"),
+        )
     }
 }
 
@@ -435,7 +292,7 @@ impl NetworkClient {
 mod tests {
     use super::*;
     use argus_core::actions::Priority;
-    use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+    use std::sync::atomic::{AtomicBool, Ordering};
     use std::sync::mpsc;
 
     fn rule(id: &str) -> ProcessRule {
@@ -445,14 +302,6 @@ mod tests {
             enabled: true,
             priority: Some(Priority::Idle),
             efficiency: None,
-        }
-    }
-
-    fn target(pid: u32) -> Target {
-        Target {
-            pid,
-            created: ProcessBirthMs::from_raw(10),
-            name: "EXAMPLE.EXE".into(),
         }
     }
 
@@ -495,101 +344,6 @@ mod tests {
         executor
             .apply(&rule, service, ProcessBirthMs::KERNEL_BOOT)
             .unwrap();
-    }
-
-    struct FakeExecutor {
-        backend: Arc<AtomicU64>,
-        calls: mpsc::Sender<(String, u32)>,
-        gate: Option<mpsc::Receiver<()>>,
-    }
-    impl Executor for FakeExecutor {
-        fn refresh(&mut self) -> u64 {
-            self.backend.load(Ordering::Relaxed)
-        }
-        fn apply(
-            &mut self,
-            rule: &ProcessRule,
-            pid: u32,
-            _: ProcessBirthMs,
-        ) -> Result<(), ActionError> {
-            self.calls.send((rule.id.clone(), pid)).unwrap();
-            if let Some(gate) = self.gate.take() {
-                gate.recv_timeout(Duration::from_secs(5)).unwrap();
-            }
-            if self.backend.load(Ordering::Relaxed) == 0 {
-                Err(ActionError::AccessDenied)
-            } else {
-                Ok(())
-            }
-        }
-    }
-
-    #[test]
-    fn slow_rule_never_locks_settings_and_obsolete_samples_are_replaced() {
-        let (tx, calls) = mpsc::channel();
-        let (release, gate) = mpsc::channel();
-        let runner = Arc::new(RuleRunner::with_executor(FakeExecutor {
-            backend: Arc::new(AtomicU64::new(1)),
-            calls: tx,
-            gate: Some(gate),
-        }));
-        runner.set_rules(vec![rule("old")]);
-        runner.submit(vec![target(101), target(102)]);
-        assert_eq!(
-            calls.recv_timeout(Duration::from_secs(5)).unwrap(),
-            ("old".into(), 101)
-        );
-        let (done, changed) = mpsc::channel();
-        let setter = {
-            let runner = runner.clone();
-            std::thread::spawn(move || {
-                runner.submit(vec![target(203)]);
-                runner.submit(vec![target(204)]);
-                runner.set_rules(vec![rule("new")]);
-                assert!(runner.stats().is_empty());
-                done.send(()).unwrap();
-            })
-        };
-        let responsive = changed.recv_timeout(Duration::from_secs(2)).is_ok();
-        release.send(()).unwrap();
-        assert!(responsive, "settings waited for an in-flight service call");
-        setter.join().unwrap();
-        assert_eq!(
-            calls.recv_timeout(Duration::from_secs(5)).unwrap(),
-            ("new".into(), 204)
-        );
-        wait_for(|| runner.stats().get("new").is_some_and(|s| s.applied == 1));
-        assert!(calls.try_recv().is_err());
-        assert!(!runner.stats().contains_key("old"));
-    }
-
-    #[test]
-    fn rules_run_once_and_retry_when_the_service_backend_changes() {
-        let (tx, calls) = mpsc::channel();
-        let backend = Arc::new(AtomicU64::new(0));
-        let runner = RuleRunner::with_executor(FakeExecutor {
-            backend: backend.clone(),
-            calls: tx,
-            gate: None,
-        });
-        runner.set_rules(vec![rule("one")]);
-        runner.submit(vec![target(101)]);
-        calls.recv_timeout(Duration::from_secs(5)).unwrap();
-        wait_for(|| runner.stats().get("one").is_some_and(|s| s.denied == 1));
-        runner.submit(vec![target(101)]);
-        // A backend change rechecks the same live instance, replacing the old
-        // permission-denied count instead of counting it twice.
-        backend.store(2, Ordering::Relaxed);
-        runner.submit(vec![target(101)]);
-        calls.recv_timeout(Duration::from_secs(5)).unwrap();
-        wait_for(|| {
-            runner
-                .stats()
-                .get("one")
-                .is_some_and(|s| s.applied == 1 && s.denied == 0)
-        });
-        runner.submit(vec![target(101)]);
-        assert!(calls.recv_timeout(Duration::from_millis(50)).is_err());
     }
 
     fn process(pid: u32, created: i64) -> ProcessRow {

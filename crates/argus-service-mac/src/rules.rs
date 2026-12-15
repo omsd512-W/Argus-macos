@@ -1,158 +1,31 @@
-//! Applies the rules for processes as they start, on a thread of its own: the
-//! counterpart of the Windows client's runner without the privileged service,
-//! so that they reach the user's own processes.
-use std::{
-    collections::HashMap,
-    sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError},
-    thread::JoinHandle,
-};
+//! The local macOS executor. Scheduling is shared with the Windows host.
+use argus_core::rules::{self, Candidate, ProcessRule, RuleExecutor, RuleOutcome, RuleWorker};
 
-use argus_core::{
-    ProcessBirthMs, ProcessRow,
-    rules::{self, Candidate, ProcessRule, RuleEngine, RuleStats},
-};
+struct Local;
 
-struct Target {
-    pid: u32,
-    created: ProcessBirthMs,
-    name: Arc<str>,
-    program: Option<i32>,
-}
-
-#[derive(Default)]
-struct Control {
-    /// Rules not taken over yet.
-    rules: Option<Vec<ProcessRule>>,
-    /// Whether any rule does something: nothing is compared otherwise.
-    active: bool,
-    /// No sample was taken over for a while: the last one is of no use.
-    outdated: bool,
-    /// The last sample; a newer one replaces one not looked at yet.
-    targets: Option<Vec<Target>>,
-    stats: HashMap<String, RuleStats>,
-    stop: bool,
-}
-
-#[derive(Default)]
-struct Shared {
-    control: Mutex<Control>,
-    changed: Condvar,
-}
-
-impl Shared {
-    fn control(&self) -> MutexGuard<'_, Control> {
-        self.control.lock().unwrap_or_else(PoisonError::into_inner)
+impl RuleExecutor for Local {
+    fn execute(&mut self, rule: &ProcessRule, target: &Candidate<'_>) -> RuleOutcome {
+        rules::apply_parts(rule, target)
     }
 }
 
-pub struct RuleRunner {
-    shared: Arc<Shared>,
-    thread: Option<JoinHandle<()>>,
+#[derive(Default)]
+pub struct RuleRunner(RuleWorker);
+
+impl std::ops::Deref for RuleRunner {
+    type Target = RuleWorker;
+    fn deref(&self) -> &RuleWorker {
+        &self.0
+    }
 }
 
 impl RuleRunner {
-    pub fn spawn(_elevated: bool) -> Self {
-        let shared = Arc::<Shared>::default();
-        let worker = shared.clone();
-        let thread = std::thread::Builder::new()
-            .name("argus-rules".into())
-            .spawn(move || run(&worker))
-            .ok();
-        Self { shared, thread }
-    }
-
     pub fn inactive() -> Self {
-        Self {
-            shared: Arc::default(),
-            thread: None,
-        }
+        Self::default()
     }
 
-    /// Takes over the rules, for the processes of the last sample too.
-    pub fn set_rules(&self, rules: Vec<ProcessRule>) {
-        let mut control = self.shared.control();
-        control.outdated |= !control.active;
-        control.active = rules
-            .iter()
-            .any(|rule| rule.enabled && (rule.priority.is_some() || rule.efficiency.is_some()));
-        control.rules = Some(rules);
-        control.stats.clear();
-        self.shared.changed.notify_one();
-    }
-
-    pub fn stats(&self) -> HashMap<String, RuleStats> {
-        self.shared.control().stats.clone()
-    }
-
-    pub fn observe(&self, processes: &[ProcessRow]) {
-        if self.thread.is_none() || !self.shared.control().active {
-            return;
-        }
-        let targets = processes
-            .iter()
-            .filter(|process| process.create_time.is_known())
-            .map(|process| Target {
-                pid: process.pid,
-                created: process.create_time,
-                name: process.name.clone(),
-                program: process.sampled.program,
-            })
-            .collect();
-        self.shared.control().targets = Some(targets);
-        self.shared.changed.notify_one();
-    }
-}
-
-impl Drop for RuleRunner {
-    fn drop(&mut self) {
-        self.shared.control().stop = true;
-        self.shared.changed.notify_one();
-        if let Some(thread) = self.thread.take() {
-            let _ = thread.join();
-        }
-    }
-}
-
-fn run(shared: &Shared) {
-    let mut engine = RuleEngine::default();
-    let mut targets = Vec::new();
-    loop {
-        {
-            let mut control = shared.control();
-            while !control.stop && control.rules.is_none() && control.targets.is_none() {
-                control = shared
-                    .changed
-                    .wait(control)
-                    .unwrap_or_else(PoisonError::into_inner);
-            }
-            if control.stop {
-                return;
-            }
-            if let Some(rules) = control.rules.take() {
-                engine.set_rules(rules);
-                engine.reset_executor();
-            }
-            if std::mem::take(&mut control.outdated) {
-                targets.clear();
-            }
-            if let Some(sample) = control.targets.take() {
-                targets = sample;
-            }
-        }
-        engine.apply_parts_with(
-            targets.iter().map(|target| Candidate {
-                pid: target.pid,
-                created: target.created,
-                name: &target.name,
-                program: target.program,
-            }),
-            rules::apply_parts,
-        );
-        let mut control = shared.control();
-        // Counts of rules replaced meanwhile are of no use.
-        if control.rules.is_none() {
-            control.stats = engine.stats();
-        }
+    pub fn spawn(_elevated: bool) -> Self {
+        Self(RuleWorker::start(Local).unwrap_or_default())
     }
 }
 
@@ -165,8 +38,10 @@ mod tests {
     };
 
     use argus_core::{
+        ProcessRow,
         mac_proc::{process_identity, process_version},
         process::Sampled,
+        rules::RuleStats,
     };
 
     use super::*;
@@ -341,13 +216,5 @@ mod tests {
         };
         assert_eq!(runner.stats()["test"], expected);
         assert_eq!(now().nice, identity.nice);
-    }
-
-    #[test]
-    fn rules_that_do_nothing_compare_nothing() {
-        let runner = RuleRunner::spawn(false);
-        runner.set_rules(vec![rule(None)]);
-        runner.observe(&[ProcessRow::default()]);
-        assert!(runner.shared.control().targets.is_none());
     }
 }

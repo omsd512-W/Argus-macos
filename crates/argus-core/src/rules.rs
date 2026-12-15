@@ -2,6 +2,9 @@
 //! engine checks every new process instance against the rules once, and every
 //! running one again whenever the rules change.
 
+mod worker;
+pub use worker::{RuleExecutor, RuleWorker};
+
 use std::collections::{HashMap, HashSet};
 use std::hash::{DefaultHasher, Hash, Hasher};
 
@@ -24,6 +27,12 @@ pub struct ProcessRule {
     pub priority: Option<Priority>,
     /// `Some(true)` turns efficiency mode on, `Some(false)` off.
     pub efficiency: Option<bool>,
+}
+
+impl ProcessRule {
+    fn active(&self) -> bool {
+        self.enabled && (self.priority.is_some() || self.efficiency.is_some())
+    }
 }
 
 /// What a rule has done since Argus started (or since it was last edited).
@@ -89,7 +98,7 @@ impl RuleEngine {
     pub fn set_rules(&mut self, rules: Vec<ProcessRule>) {
         self.by_name.clear();
         for (i, r) in rules.iter().enumerate() {
-            if r.enabled && (r.priority.is_some() || r.efficiency.is_some()) {
+            if r.active() {
                 // The first rule for a name wins.
                 self.by_name
                     .entry(r.name.trim().to_lowercase())
