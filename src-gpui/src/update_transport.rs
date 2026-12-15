@@ -94,7 +94,13 @@ pub async fn check(
 ) -> Result<Option<Update>, Error> {
     let response = client(timeout)?.get(endpoint).send().await?;
     if response.status() == reqwest::StatusCode::NO_CONTENT {
-        return Ok(None);
+        // The Mac port uses a static release file. An empty response is
+        // no more evidence of withdrawal than a missing file.
+        return if cfg!(target_os = "macos") {
+            Err(Error::ReleaseNotFound)
+        } else {
+            Ok(None)
+        };
     }
     let response = response.error_for_status()?;
     if response

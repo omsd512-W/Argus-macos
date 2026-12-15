@@ -50,9 +50,6 @@ pub(crate) const SOURCE_REPO: &str = if cfg!(target_os = "macos") {
 } else {
     REPO
 };
-/// Whether the repository may have prereleases alone, as the macOS port's has
-/// to begin with.
-const UNRELEASED: bool = cfg!(target_os = "macos");
 const OFFICIAL_FEEDS: &str = "https://update.argustask.com";
 const OFFICIAL_DOWNLOADS: &str = "https://dl.argustask.com";
 /// Public GitHub proxies that served release downloads byte for byte when
@@ -525,8 +522,6 @@ fn cause(e: &Error) -> Cow<'static, str> {
 struct Failed {
     shown: String,
     logged: Cow<'static, str>,
-    /// The source answered that it has no such file.
-    missing: bool,
 }
 
 impl Failed {
@@ -534,7 +529,6 @@ impl Failed {
         Self {
             shown: describe(e),
             logged: cause(e),
-            missing: matches!(e, Error::Reqwest(e) if e.status() == Some(reqwest::StatusCode::NOT_FOUND)),
         }
     }
 
@@ -544,7 +538,6 @@ impl Failed {
         Self {
             shown,
             logged: "invalid update address".into(),
-            missing: false,
         }
     }
 }
@@ -653,7 +646,18 @@ async fn find(channel: UpdateChannel, source: &ReleaseSource) -> Result<Option<U
         channel == UpdateChannel::Beta,
     )
     .await
-    .map_err(|e| Failed::of(&e))
+    .map_err(|e| {
+        let mut failed = Failed::of(&e);
+        // GitHub has no latest.json while the port has prereleases alone.
+        // Absence still says nothing about a previously verified download.
+        if cfg!(target_os = "macos")
+            && *source == ReleaseSource::GitHub
+            && matches!(&e, Error::Reqwest(err) if err.status() == Some(reqwest::StatusCode::NOT_FOUND))
+        {
+            failed.shown = tr!("updater.notFound");
+        }
+        failed
+    })
 }
 
 /// The channel checked: the one chosen, where there is a choice.
@@ -705,6 +709,67 @@ async fn restored(updates: &Updates) {
     let _ = updates.1.subscribe().wait_for(|done| *done).await;
 }
 
+/// Only an affirmative reply that nothing newer is offered can withdraw a
+/// downloaded update. An unavailable manifest, on any route, means retry.
+async fn check_sources(
+    app: &Host,
+    generation: u64,
+    channel: UpdateChannel,
+    sources: &[ReleaseSource],
+    mut lookup: impl AsyncFnMut(UpdateChannel, &ReleaseSource) -> Result<Option<Update>, Failed>,
+) -> Option<(usize, Update)> {
+    let mut failures = Vec::new();
+    let mut causes = Vec::new();
+    for (index, source) in sources.iter().enumerate() {
+        match lookup(channel, source).await {
+            Ok(Some(update)) => return Some((index, update)),
+            Ok(None) => {
+                let source = source.label();
+                let now = now_ms();
+                // Nothing newer than this version: a kept installer is no longer
+                // offered (a withdrawn release).
+                let mut had = false;
+                update_found(app, generation, |inner| {
+                    had = inner.ready.take().is_some();
+                    inner.next_check = now + CHECK_EVERY_MS;
+                    inner.status = UpdateStatus {
+                        state: UpdatePhase::UpToDate,
+                        checked_at: Some(now),
+                        source: Some(source),
+                        portable: inner.status.portable,
+                        ..Default::default()
+                    };
+                });
+                if had {
+                    discard(app);
+                }
+                return None;
+            }
+            Err(e) => {
+                failures.push(tr!(
+                    "updater.sourceFailed",
+                    source = source.label(),
+                    error = e.shown
+                ));
+                causes.push(e.logged);
+            }
+        }
+    }
+    let now = now_ms();
+    log::warn!("update check failed: {}", causes.join("; "));
+    update_found(app, generation, |inner| {
+        inner.next_check = now + RETRY_AFTER_MS;
+        // A downloaded update can still be installed.
+        if inner.ready.is_none() {
+            inner.status.state = UpdatePhase::Error;
+            inner.status.error = Some(join(&failures));
+            inner.status.checked_at = Some(now);
+        }
+    });
+
+    None
+}
+
 async fn check_once(app: &Host, generation: u64) {
     let mut busy = false;
     let mut quiet = false;
@@ -732,75 +797,12 @@ async fn check_once(app: &Host, generation: u64) {
     let settings = app.settings().get();
     let channel = channel(&settings);
     let sources = sources(settings.update_route, &settings.update_proxy);
-    // What each source said: for the dialog, and (`causes`) for the log.
-    let mut failures = Vec::new();
-    let mut causes = Vec::new();
-    let mut found = None;
-    // A proxy without the manifest, which may be the proxy's own fault.
-    let mut missing = None;
-    for (index, source) in sources.iter().enumerate() {
-        match find(channel, source).await {
-            Ok(update) => {
-                found = Some((index, update));
-                break;
-            }
-            // GitHub's latest release is never a prerelease: until there is
-            // another one, there is no manifest and nothing to update to.
-            Err(e) if e.missing && UNRELEASED && *source == ReleaseSource::GitHub => {
-                found = Some((index, None));
-                break;
-            }
-            Err(e) => {
-                if e.missing && UNRELEASED {
-                    missing.get_or_insert((index, None));
-                }
-                failures.push(tr!(
-                    "updater.sourceFailed",
-                    source = source.label(),
-                    error = e.shown
-                ));
-                causes.push(e.logged);
-            }
-        }
-    }
-    let found = found.or(missing);
-
+    let Some((index, update)) = check_sources(app, generation, channel, &sources, find).await
+    else {
+        return;
+    };
     let now = now_ms();
-    let Some((index, update)) = found else {
-        log::warn!("update check failed: {}", causes.join("; "));
-        update_found(app, generation, |inner| {
-            inner.next_check = now + RETRY_AFTER_MS;
-            // A downloaded update can still be installed.
-            if inner.ready.is_none() {
-                inner.status.state = UpdatePhase::Error;
-                inner.status.error = Some(join(&failures));
-                inner.status.checked_at = Some(now);
-            }
-        });
-        return;
-    };
     let source = sources[index].label();
-    let Some(update) = update else {
-        // Nothing newer than this version: a kept installer is no longer
-        // offered (a withdrawn release).
-        let mut had = false;
-        update_found(app, generation, |inner| {
-            had = inner.ready.take().is_some();
-            inner.next_check = now + CHECK_EVERY_MS;
-            inner.status = UpdateStatus {
-                state: UpdatePhase::UpToDate,
-                checked_at: Some(now),
-                source: Some(source),
-                portable: inner.status.portable,
-                ..Default::default()
-            };
-        });
-        if had {
-            discard(app);
-        }
-        return;
-    };
-
     log::info!("update available");
     let signed = signed_notes(&update.raw_json);
     let releases = notes_for(signed.as_ref(), &TrustedKeys::embedded(), &update.version);
@@ -842,8 +844,8 @@ async fn check_once(app: &Host, generation: u64) {
         .cloned()
         .collect();
     order.dedup();
-    failures.clear();
-    causes.clear();
+    let mut failures = Vec::new();
+    let mut causes = Vec::new();
     for source in order {
         let mut attempt = update.clone();
         attempt.download_url = match source.artifact(original, &update.version) {
@@ -2477,6 +2479,85 @@ mod tests {
 #[cfg(test)]
 mod mac_tests {
     use super::*;
+
+    #[test]
+    fn missing_manifests_do_not_withdraw_a_ready_update() {
+        let dir = tempfile::tempdir().unwrap();
+        let app = Host::for_test("dev.argus.taskmanager.test.missing-manifest", dir.path());
+        let archive = dir.path().join("kept.zip");
+        fs::write(&archive, b"cached").unwrap();
+        let proxy = ReleaseSource::Proxy(PROXY_PRESETS[0].into());
+        for route in [
+            vec![ReleaseSource::GitHub],
+            vec![proxy.clone()],
+            vec![ReleaseSource::GitHub, proxy],
+        ] {
+            let mut inner = Inner::new(UpdateStatus {
+                state: UpdatePhase::Ready,
+                version: Some("9.8.7".into()),
+                ..Default::default()
+            });
+            inner.ready = Some(Ready {
+                version: "9.8.7".into(),
+                path: archive.clone(),
+                signature: String::new(),
+                pq_signature: None,
+            });
+            *app.updates().0.lock().unwrap() = inner;
+            let before = now_ms();
+            let mut queried = Vec::new();
+            let lookup = async |_: UpdateChannel, source: &ReleaseSource| {
+                queried.push(source.clone());
+                let code = if route.len() > 1 && *source == ReleaseSource::GitHub {
+                    503
+                } else {
+                    404
+                };
+                Err(Failed {
+                    shown: RequestFailure::Status(code).text(),
+                    logged: code.to_string().into(),
+                })
+            };
+            smol::block_on(check_sources(
+                &app,
+                0,
+                UpdateChannel::Stable,
+                &route,
+                lookup,
+            ));
+            assert_eq!(queried, route);
+            let mut inner = app.updates().0.lock().unwrap();
+            assert!(
+                (before + RETRY_AFTER_MS..=now_ms() + RETRY_AFTER_MS).contains(&inner.next_check)
+            );
+            assert_eq!(inner.status.state, UpdatePhase::Ready);
+            assert_eq!(inner.start_install().unwrap().path, archive);
+        }
+    }
+
+    #[test]
+    fn only_a_successful_manifest_check_can_say_up_to_date() {
+        let dir = tempfile::tempdir().unwrap();
+        let app = Host::for_test("dev.argus.taskmanager.test.empty-manifest", dir.path());
+        *app.updates().0.lock().unwrap() = Inner::new(UpdateStatus::default());
+        let sources = [ReleaseSource::GitHub];
+        for (available, state) in [(false, UpdatePhase::Error), (true, UpdatePhase::UpToDate)] {
+            smol::block_on(check_sources(
+                &app,
+                0,
+                UpdateChannel::Stable,
+                &sources,
+                async |_, _| {
+                    if available {
+                        Ok(None)
+                    } else {
+                        Err(Failed::of(&Error::ReleaseNotFound))
+                    }
+                },
+            ));
+            assert_eq!(status(&app).state, state);
+        }
+    }
 
     /// Nothing is asked of the repository for Windows or its mirror.
     #[test]
