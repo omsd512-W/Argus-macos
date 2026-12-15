@@ -60,16 +60,7 @@ pub fn list(meta: &MetaStore) -> Vec<StartupItem> {
     for (location, folder) in folders() {
         defined.extend(jobs(&folder).into_iter().map(|job| (location, job)));
     }
-    for (location, domain, loaded) in [
-        (USER_AGENT, Domain::gui(), &agents),
-        (DAEMON, Domain::System, &daemons),
-    ] {
-        for label in loaded.jobs.keys().filter(|label| may_be_registered(label)) {
-            if !defined.iter().any(|(_, job)| job.label == *label) {
-                defined.extend(registered(domain, label).map(|job| (location, job)));
-            }
-        }
-    }
+    add_registered(&mut defined, &agents, &daemons, registered);
     for (location, job) in &defined {
         // An agent and a daemon may have one label.
         let item = background
@@ -92,6 +83,29 @@ pub fn list(meta: &MetaStore) -> Vec<StartupItem> {
             .and_then(|meta| meta.icon);
     }
     items
+}
+
+/// Only a definition in the same launchd domain covers a registration.
+/// Keep its actual location for the actions that act on the file.
+fn add_registered(
+    defined: &mut Vec<(&'static str, Job)>,
+    agents: &Loaded,
+    daemons: &Loaded,
+    find: impl Fn(Domain, &str) -> Option<Job>,
+) {
+    for (location, scope, loaded) in [
+        (USER_AGENT, Domain::gui(), agents),
+        (DAEMON, Domain::System, daemons),
+    ] {
+        for label in loaded.jobs.keys().filter(|label| may_be_registered(label)) {
+            let known = defined
+                .iter()
+                .any(|(place, job)| job.label == *label && domain(place) == Some(scope));
+            if !known && let Some(job) = find(scope, label) {
+                defined.push((location, job));
+            }
+        }
+    }
 }
 
 /// Whether a job no folder here defines is worth asking about: macOS's own
@@ -315,6 +329,33 @@ mod tests {
         let entry = job_item(DAEMON, &bare, None, &Loaded::default());
         assert!(entry.exists && entry.machine);
         assert_eq!((entry.path, entry.publisher), (None, None));
+    }
+
+    #[test]
+    fn a_label_can_be_registered_in_both_domains() {
+        let mut loaded = Loaded::default();
+        loaded.jobs.insert(job().label, 42);
+        for location in [None, Some(USER_AGENT), Some(COMMON_AGENT), Some(DAEMON)] {
+            let mut definitions: Vec<_> =
+                location.into_iter().map(|place| (place, job())).collect();
+            add_registered(&mut definitions, &loaded, &loaded, |scope, label| {
+                assert_ne!(location.and_then(domain), Some(scope));
+                Some(Job {
+                    label: label.into(),
+                    ..Job::default()
+                })
+            });
+            assert_eq!(definitions.len(), 2);
+            let places: Vec<_> = definitions.iter().map(|(place, _)| *place).collect();
+            assert!(places.contains(&DAEMON));
+            assert!(
+                places.contains(
+                    &location
+                        .filter(|place| *place == COMMON_AGENT)
+                        .unwrap_or(USER_AGENT)
+                )
+            );
+        }
     }
 
     #[test]
