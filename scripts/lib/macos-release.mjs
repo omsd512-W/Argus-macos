@@ -2,6 +2,12 @@
 // name it, the names of its files and the manifest the in-app updater reads
 // (src-gpui/src/updater.rs). `scripts/release-macos.mjs` does the work.
 
+import { createHash } from "node:crypto";
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { t } from "./console-language.mjs";
+
 const SEMVER =
   /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(-(0|[1-9]\d*|\d*[A-Za-z-][0-9A-Za-z-]*)(\.(0|[1-9]\d*|\d*[A-Za-z-][0-9A-Za-z-]*))*)?$/;
 
@@ -54,4 +60,59 @@ export function manifest({ repository, version, published, signature, notes }) {
     },
     argus: { releaseNotes: notes.text, signature: notes.signature },
   };
+}
+
+const filesOf = (version) => [archiveName(version), "latest.json", "notes.md"];
+
+// A local record of the exact batch checked by the freshly built application.
+// Only the archive and (for stable releases) latest.json go to GitHub.
+function receipt(dir, { version, commit }) {
+  const sha256 = {};
+  for (const file of filesOf(version))
+    sha256[file] = createHash("sha256").update(readFileSync(join(dir, file))).digest("hex");
+  return JSON.stringify({ version, commit, sha256 }, null, 2) + "\n";
+}
+
+function requireMatch(matches) {
+  if (!matches)
+    throw Error(t("发布文件、提交或说明与已验证的构建不符，请重新构建", "Release files, commit or notes differ from the verified build. Rebuild before publishing."));
+}
+
+/** Do not expose any of a batch until the entire build passes acceptance. */
+export function buildRelease(output, input, prepare, verify) {
+  mkdirSync(dirname(output), { recursive: true });
+  const work = mkdtempSync(join(dirname(output), ".build-"));
+  const staged = join(work, "release");
+  try {
+    mkdirSync(staged);
+    writeFileSync(join(staged, "notes.md"), input.notes);
+    prepare(staged, work);
+    const record = receipt(staged, input);
+    verify(staged, work);
+    requireMatch(receipt(staged, input) === record);
+    writeFileSync(join(staged, "build.json"), record);
+    // One rename puts the verified files in place. Keep an earlier good build
+    // until this one has passed, including when signing or verification fails.
+    rmSync(output, { recursive: true, force: true });
+    renameSync(staged, output);
+  } finally {
+    rmSync(work, { recursive: true, force: true });
+  }
+}
+
+/** Snapshot first, then check and upload that same copy even if a new build starts. */
+export function publishRelease(output, input, upload) {
+  const { version, notes } = input;
+  const snapshot = mkdtempSync(join(tmpdir(), "argus-publish-"));
+  try {
+    const record = readFileSync(join(output, "build.json"), "utf8");
+    for (const file of filesOf(version)) copyFileSync(join(output, file), join(snapshot, file));
+    const noteFile = join(snapshot, "notes.md");
+    requireMatch(receipt(snapshot, input) === record && readFileSync(noteFile, "utf8") === notes);
+    const artifacts = [join(snapshot, archiveName(version))];
+    if (!isPrerelease(version)) artifacts.push(join(snapshot, "latest.json"));
+    return upload(artifacts, noteFile);
+  } finally {
+    rmSync(snapshot, { recursive: true, force: true });
+  }
 }

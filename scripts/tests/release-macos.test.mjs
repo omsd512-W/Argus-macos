@@ -1,7 +1,12 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { basename, join } from "node:path";
 import { test } from "node:test";
-import { archiveName, isPrerelease, isVersion, manifest, signedNotes, withVersion, workspacePackages } from "../lib/macos-release.mjs";
+import {
+  archiveName, buildRelease, isPrerelease, isVersion, manifest, publishRelease,
+  signedNotes, withVersion, workspacePackages,
+} from "../lib/macos-release.mjs";
 import { artifactOf } from "../lib/update-signature.mjs";
 
 const read = (file) => readFileSync(new URL(`../../${file}`, import.meta.url), "utf8");
@@ -49,3 +54,60 @@ test("upstream's release workflow stays out of this repository", () => {
   const workflow = read(".github/workflows/release.yml");
   assert.match(workflow, /verify:\n\s+(#.*\n\s+)*name: Verify tag\n(\s+#.*\n)*\s+if: github\.repository == 'Ray-lea\/Argus'/);
 });
+
+for (const version of ["1.2.3-mac.1", "1.2.3"]) {
+  test(`only the verified build of this commit and these notes can be published (${version})`, (t) => {
+    const root = mkdtempSync(join(tmpdir(), "argus-release-test-"));
+    t.after(() => rmSync(root, { recursive: true, force: true }));
+    const output = join(root, version);
+    const input = { version, commit: "a".repeat(40), notes: "Release A\n" };
+    const zip = archiveName(version);
+    const prepare = (dir) => {
+      writeFileSync(join(dir, zip), "archive A");
+      writeFileSync(join(dir, "latest.json"), "manifest A");
+    };
+    const verify = (dir) => {
+      assert.equal(readFileSync(join(dir, zip), "utf8"), "archive A");
+      assert.equal(readFileSync(join(dir, "latest.json"), "utf8"), "manifest A");
+    };
+    const fail = () => { throw Error("not verified"); };
+    assert.throws(() => buildRelease(output, input, prepare, fail), /not verified/);
+    assert.ok(!existsSync(output));
+    buildRelease(output, input, prepare, (dir) => {
+      assert.ok(!existsSync(output));
+      verify(dir);
+    });
+    assert.throws(() => buildRelease(output, input, prepare, fail), /not verified/);
+    verify(output);
+    let uploads = 0;
+    const reject = (overrides = {}) => {
+      assert.throws(() => publishRelease(output, { ...input, ...overrides }, () => { uploads++; }));
+      assert.equal(uploads, 0);
+    };
+    reject({ commit: "b".repeat(40) });
+    reject({ notes: "Release B" });
+    reject({ notes: "Release A" }); // same trimmed text but different upload
+    for (const file of [zip, "latest.json", "notes.md", "build.json"]) {
+      const path = join(output, file);
+      const before = readFileSync(path);
+      rmSync(path);
+      reject();
+      writeFileSync(path, "another build");
+      reject();
+      writeFileSync(path, before);
+    }
+    let staged;
+    publishRelease(output, input, (files, notes) => {
+      uploads++;
+      staged = files[0];
+      assert.deepEqual(files.map((file) => basename(file)), isPrerelease(version) ? [zip] : [zip, "latest.json"]);
+      // What is uploaded stays unchanged during another build.
+      rmSync(output, { recursive: true });
+      assert.equal(readFileSync(staged, "utf8"), "archive A");
+      assert.equal(readFileSync(notes, "utf8"), input.notes);
+      if (files.length > 1) assert.equal(readFileSync(files[1], "utf8"), "manifest A");
+    });
+    assert.equal(uploads, 1);
+    assert.ok(!existsSync(staged));
+  });
+}
