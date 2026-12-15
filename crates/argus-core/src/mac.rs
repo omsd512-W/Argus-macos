@@ -793,6 +793,14 @@ impl Counter {
         let (before, at) = self.0.replace((value, now))?;
         Some((value.checked_sub(before)?, now.duration_since(at)))
     }
+
+    fn byte_rate(&mut self, value: Option<u64>, now: Instant) -> (Option<u64>, Option<Duration>) {
+        match self.advance(value, now) {
+            Some((bytes, dt)) => (Some(bytes_per_second(bytes, dt.as_secs_f64())), Some(dt)),
+            None if value.is_none() && self.0.is_some() => (None, Some(Duration::ZERO)),
+            None => (None, None),
+        }
+    }
 }
 
 /// A drive may publish some counters without the others.
@@ -807,7 +815,7 @@ struct DiskCounters {
 impl DiskCounters {
     fn sample(&mut self, driver: IoObject, now: Instant) -> DiskStats {
         let Some(statistics) = dictionary_of(driver, "Statistics") else {
-            return DiskStats::default();
+            return self.measure(now, |_| None);
         };
         let stats = self.measure(now, |key| {
             u64::try_from(number(dictionary(statistics, key)?)?).ok()
@@ -833,10 +841,13 @@ impl DiskCounters {
             }),
             _ => None,
         };
-        let rate = |(bytes, dt): (u64, Duration)| bytes_per_second(bytes, dt.as_secs_f64());
+        let (read, read_over) = self.read.byte_rate(count("Bytes (Read)"), now);
+        let (write, write_over) = self.written.byte_rate(count("Bytes (Write)"), now);
         DiskStats {
-            read: self.read.advance(count("Bytes (Read)"), now).map(rate),
-            write: self.written.advance(count("Bytes (Write)"), now).map(rate),
+            read,
+            read_over,
+            write,
+            write_over,
             active: busy.map(|(ns, dt)| (ns as f64 / dt.as_nanos() as f64 * 100.).min(100.) as f32),
             response_ms,
             ..Default::default()
@@ -1800,12 +1811,24 @@ mod tests {
                 _ => None,
             })
         };
-        assert_eq!(sample(0, Some(1_000_000_000)).write, None);
+        let first = sample(0, Some(1_000_000_000));
+        assert_eq!((first.write, first.write_over), (None, None));
         let partial = sample(1, None);
         assert_eq!((partial.read, partial.write), (Some(300), None));
-        assert_eq!(sample(2, Some(1_000_002_000)).write, Some(1_000));
+        let second = Some(Duration::from_secs(1));
+        assert_eq!(
+            (partial.read_over, partial.write_over),
+            (second, Some(Duration::ZERO))
+        );
+        let recovered = sample(2, Some(1_000_002_000));
+        assert_eq!(recovered.write, Some(1_000));
+        assert_eq!(
+            (recovered.read_over, recovered.write_over),
+            (second, Some(Duration::from_secs(2)))
+        );
         assert_eq!(sample(3, Some(1_000_002_000)).write, Some(0));
-        assert_eq!(sample(4, Some(0)).write, None);
+        let reset = sample(4, Some(0));
+        assert_eq!((reset.write, reset.write_over), (None, None));
         assert_eq!(sample(5, Some(12)).write, Some(12));
     }
 

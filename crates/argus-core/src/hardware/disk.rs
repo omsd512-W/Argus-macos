@@ -223,6 +223,14 @@ pub struct DiskStats {
     pub read: Option<u64>,
     #[serde(deserialize_with = "crate::serde_intern::flex_opt_u64")]
     pub write: Option<u64>,
+    /// Time between valid readings in each direction. Zero marks a missed
+    /// reading with a baseline to resume. None for a new baseline or replay.
+    #[cfg(target_os = "macos")]
+    #[serde(skip)]
+    pub read_over: Option<std::time::Duration>,
+    #[cfg(target_os = "macos")]
+    #[serde(skip)]
+    pub write_over: Option<std::time::Duration>,
     /// Average time per transfer, ms.
     pub response_ms: Option<f32>,
     /// °C, for drives that report it (most NVMe and SATA SSDs).

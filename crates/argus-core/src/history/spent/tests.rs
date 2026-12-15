@@ -515,10 +515,7 @@ fn writing(mut s: Snapshot, bytes: u64) -> Snapshot {
         active: Some(0.),
         read: Some(0),
         write: Some(bytes),
-        response_ms: None,
-        temperature: None,
-        temperature_warning: None,
-        performance_volumes: None,
+        ..Default::default()
     }];
     s
 }
