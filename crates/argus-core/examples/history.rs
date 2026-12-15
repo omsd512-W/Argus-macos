@@ -129,10 +129,12 @@ fn replay(root: &Path, mut snapshots: Vec<Snapshot>, merge_day: bool) -> io::Res
         Ok(())
     })?;
     if merge_day {
+        #[cfg(windows)]
         use windows::Win32::System::Threading::{
             GetCurrentThread, SetThreadPriority, THREAD_PRIORITY_BELOW_NORMAL,
         };
         let raw = history::usage(&dir).bytes;
+        #[cfg(windows)]
         unsafe { SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_BELOW_NORMAL) }
             .map_err(io::Error::other)?;
         for trial in 1..=3 {
