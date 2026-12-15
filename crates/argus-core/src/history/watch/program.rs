@@ -291,18 +291,17 @@ impl ProgramWatch {
                 }
                 true
             });
-            let basename = target_program
-                .display_path
-                .rsplit(['\\', '/'])
-                .next()
-                .unwrap_or("");
+            // A backslash belongs to the name on macOS.
+            let basename = Path::new(&target_program.display_path)
+                .file_name()
+                .and_then(|name| name.to_str());
             for row in &snapshot.processes {
                 let key = (row.pid, row.create_time.raw());
                 // The basename only reduces queries. Final identity always comes from the validated handle.
                 let BirthTime::Verified(birth) = row.create_time.birth() else {
                     continue;
                 };
-                if !row.name.eq_ignore_ascii_case(basename) {
+                if basename.is_some_and(|name| !row.name.eq_ignore_ascii_case(name)) {
                     continue;
                 }
                 let version = program_version(row.pid);
@@ -644,6 +643,24 @@ mod mac_tests {
             panic!("no start time");
         };
         ProgramWatch::start(dir, program.pid(), birth, "Watched".into())
+    }
+
+    #[test]
+    fn another_instance_is_watched_even_with_a_backslash_in_its_name() {
+        for name in ["aa-reader", r"aa\reader"] {
+            let dir = folder("backslash");
+            let first = OwnProgram::start(name);
+            let mut watched = watch(&dir, &first).unwrap();
+            let second = first.again();
+            let rows = [&first, &second].map(|program| row(program, Coverage::MacOwn));
+            watched
+                .record(&snapshot(super::super::now_ms(), rows.into()))
+                .unwrap();
+            let live = watched.view().live_runs;
+            drop(watched);
+            std::fs::remove_dir_all(dir).unwrap();
+            assert_eq!(live, 2, "{name}");
+        }
     }
 
     #[test]
