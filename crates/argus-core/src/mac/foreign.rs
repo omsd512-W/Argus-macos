@@ -508,6 +508,8 @@ mod tests {
 
     #[test]
     fn reports_replace_each_other_and_drop_ended_processes() {
+        let (_, zero) = parse_footprint("2200 1M 0.0 0 00:01.00", 1).unwrap();
+        assert_eq!(zero.threads, 0);
         let (mut report, mut rows) = (0, HashMap::new());
         let mut feed = |text: &str| {
             for line in text.lines() {

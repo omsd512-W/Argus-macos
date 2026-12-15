@@ -191,7 +191,7 @@ struct Reading {
     footprint: u64,
     resident: u64,
     virtual_size: u64,
-    threads: u32,
+    threads: Option<u32>,
     own: Option<OwnReading>,
 }
 
@@ -219,7 +219,7 @@ impl Reading {
             footprint: 0,
             resident: 0,
             virtual_size: 0,
-            threads: 0,
+            threads: None,
             own: Some(OwnReading::default()),
         }
     }
@@ -235,7 +235,7 @@ impl Reading {
             footprint: usage.phys_footprint,
             resident: task.resident_size,
             virtual_size: task.virtual_size,
-            threads: u32::try_from(task.threadnum).unwrap_or(0),
+            threads: u32::try_from(task.threadnum).ok(),
             own: Some(OwnReading {
                 disk_read: usage.diskio_bytesread,
                 disk_write: usage.diskio_byteswritten,
@@ -259,7 +259,7 @@ impl Reading {
             footprint: footprint.map_or(times.resident, |row| row.bytes),
             resident: times.resident,
             virtual_size: times.virtual_size,
-            threads: footprint.map_or(0, |row| row.threads),
+            threads: footprint.map(|row| row.threads),
             own: None,
         }
     }
@@ -524,7 +524,7 @@ impl MacProcesses {
         row.disk_read = rates.disk_read;
         row.disk_write = rates.disk_write;
         row.power = rates.watts.map(|watts| watts as f32);
-        row.threads = reading.threads;
+        row.set_thread_count(reading.threads);
         if reading.own.is_some() {
             row.coverage = Coverage::MacOwn;
         }
@@ -548,7 +548,7 @@ impl MacProcesses {
         row.private_ws = report.bytes;
         row.commit = report.bytes;
         row.working_set = report.bytes;
-        row.threads = report.threads;
+        row.set_thread_count(Some(report.threads));
         if extra_covers(&self.extra, process.pid) {
             row.extra = Some(Box::new(ProcessExtra {
                 cpu_kernel: row.cpu,
@@ -702,44 +702,47 @@ impl ProcessSource for MacProcesses {
         self.scan_windows(started);
         let processes = process_lineage();
         self.count_from_birth(&processes, last);
-        let readings: Vec<Option<Reading>> = processes
+        let mut readings: Vec<_> = processes
             .iter()
             .map(|process| {
-                own_counters(process.pid)
-                    .map(|(usage, info)| Reading::own(self.timebase, &usage, &info))
+                let own = own_counters(process.pid)
+                    .map(|(usage, info)| Reading::own(self.timebase, &usage, &info));
+                (own, None)
             })
             .collect();
         // Read after the table, `ps` knows every process of it still running.
-        let foreign: HashMap<u32, Reading> = match self.ps.read() {
-            Some(TimesTable { at, rows }) => {
-                let reports = self.top.rows();
-                processes
-                    .iter()
-                    .zip(&readings)
-                    .filter(|(_, own)| own.is_none())
-                    .filter_map(|(process, _)| {
-                        let report = reports
-                            .get(&process.pid)
-                            .filter(|report| report.at_ms >= process.birth_ms);
-                        let times = rows.get(&process.pid)?;
-                        Some((process.pid, Reading::foreign(*at, times, report)))
-                    })
-                    .collect()
+        // A thread count from `top` can precede the first reply from `ps`.
+        let times = self.ps.read();
+        let kernel = {
+            let reports = self.top.rows();
+            for (process, (reading, threads)) in processes.iter().zip(&mut readings) {
+                if reading.is_some() {
+                    continue;
+                }
+                let report = reports
+                    .get(&process.pid)
+                    .filter(|report| report.at_ms >= process.birth_ms);
+                if let Some(TimesTable { at, rows }) = times
+                    && let Some(time) = rows.get(&process.pid)
+                {
+                    *reading = Some(Reading::foreign(*at, time, report));
+                } else {
+                    *threads = report.map(|r| r.threads);
+                }
             }
-            None => HashMap::new(),
+            reports.get(&0).copied()
         };
         let answered = self.ps.answered_since(started);
-        let kernel = self.top.rows().get(&0).copied();
         let mut rows = Vec::with_capacity(processes.len());
-        for (process, own) in processes.iter().zip(readings) {
+        for (process, (reading, threads)) in processes.iter().zip(readings) {
             if process.pid == 0 {
                 rows.push(self.kernel_row(process, kernel.as_ref()));
-            } else if let Some(reading) = own.or_else(|| foreign.get(&process.pid).copied()) {
+            } else if let Some(reading) = reading {
                 rows.push(self.row(process, reading));
             } else if !answered {
-                // It runs, but nothing said yet what it uses.
                 let mut row = self.identity(process);
                 row.counters_pending = true;
+                row.set_thread_count(threads);
                 rows.push(row);
             }
             // Otherwise it ended while this sample was taken.
@@ -786,6 +789,18 @@ mod tests {
     use super::*;
     use crate::mac_proc::process_identity;
     use std::path::Path;
+
+    #[test]
+    fn a_cpu_reading_does_not_imply_a_thread_count() {
+        let times = Times {
+            total_ms: 40,
+            user_ms: 30,
+            ..Default::default()
+        };
+        let read = Reading::foreign(Instant::now(), &times, None);
+        assert_eq!(read.user_ns + read.system_ns, 40_000_000);
+        assert_eq!(read.threads, None);
+    }
 
     #[test]
     fn a_program_that_was_moved_away_keeps_the_path_it_was_run_by() {
@@ -1066,7 +1081,7 @@ mod tests {
             footprint: 0,
             resident: 0,
             virtual_size: 0,
-            threads: 0,
+            threads: None,
             own: None,
         }
     }

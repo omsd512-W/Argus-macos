@@ -48,6 +48,11 @@ pub struct Sampled {
     pub counters_over: Option<Duration>,
     /// The same of the network rates, which come from reports of their own.
     pub traffic_over: Option<Duration>,
+    /// GPU counters are read separately. None for rows timed by the snapshot,
+    /// zero if there was no usable observation this time.
+    pub gpu_over: Option<Duration>,
+    /// Distinguishes a reported zero from a missing count on macOS.
+    pub threads_observed: bool,
     /// The number of the program it ran then (`mac_proc::process_version`).
     pub program: Option<i32>,
 }
@@ -196,6 +201,24 @@ impl ProcessRow {
     /// there first, has none: it is told as its own.
     pub fn parent_pid(&self) -> Option<u32> {
         (cfg!(not(target_os = "macos")) || self.ppid != self.pid).then_some(self.ppid)
+    }
+
+    /// On macOS a thread count can arrive before or after the CPU counters.
+    /// Older snapshots only carry the number, where zero meant unknown.
+    pub fn thread_count(&self) -> Option<u32> {
+        let known = match self.coverage {
+            Coverage::Full => !self.counters_pending,
+            Coverage::MacOwn | Coverage::MacOther => {
+                self.sampled.threads_observed || self.threads > 0
+            }
+        };
+        known.then_some(self.threads)
+    }
+
+    /// Records a macOS observation without changing the snapshot wire format.
+    pub fn set_thread_count(&mut self, count: Option<u32>) {
+        self.sampled.threads_observed = count.is_some();
+        self.threads = count.unwrap_or_default();
     }
 }
 
@@ -884,6 +907,8 @@ mod tests {
             sampled: Sampled {
                 counters_over: Some(Duration::from_millis(38)),
                 traffic_over: Some(Duration::from_millis(39)),
+                gpu_over: Some(Duration::from_millis(15)),
+                threads_observed: true,
                 program: Some(40),
             },
             extra: Some(Box::new(ProcessExtra {
@@ -920,6 +945,33 @@ mod tests {
 
     fn json(row: &ProcessRow) -> serde_json::Value {
         serde_json::to_value(row).unwrap()
+    }
+
+    #[test]
+    fn mac_thread_count_is_independent_of_cpu_and_copies_with_the_row() {
+        let mut row = ProcessRow {
+            coverage: Coverage::MacOther,
+            ..Default::default()
+        };
+        let mut copy = ProcessRow::default();
+        for count in [Some(9), None, Some(0), None] {
+            row.set_thread_count(count);
+            for pending in [false, true] {
+                row.counters_pending = pending;
+                copy.clone_from(&row);
+                assert_eq!(row.thread_count(), count);
+                assert_eq!(copy.thread_count(), count);
+            }
+        }
+        assert_eq!(ProcessRow::default().thread_count(), Some(0));
+        assert_eq!(
+            ProcessRow {
+                counters_pending: true,
+                ..Default::default()
+            }
+            .thread_count(),
+            None
+        );
     }
 
     #[test]

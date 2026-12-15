@@ -335,7 +335,7 @@ fn a_reading_counts_for_the_time_it_covers() {
     let over = |ms: u64| Sampled {
         counters_over: Some(Duration::from_millis(ms)),
         traffic_over: Some(Duration::from_millis(ms)),
-        program: None,
+        ..Sampled::default()
     };
     let row = |cpu: f32, bytes: u64, ms: u64| ProcessRow {
         cpu,
@@ -567,7 +567,7 @@ fn started(pid: u32, born: i64, bytes: u64, over: u64) -> ProcessRow {
         sampled: Sampled {
             counters_over: Some(Duration::from_millis(over)),
             traffic_over: Some(Duration::from_millis(over)),
-            program: None,
+            ..Sampled::default()
         },
         ..proc(pid, "started", 0., 1 << 20)
     }

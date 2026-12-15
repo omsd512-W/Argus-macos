@@ -389,7 +389,7 @@ impl ProgramWatch {
                         io_write: (p.coverage != Coverage::MacOther).then_some(p.io_write),
                         net_received: net_enabled.then_some(p.net_received),
                         net_sent: net_enabled.then_some(p.net_sent),
-                        threads: Some(p.threads),
+                        threads: p.thread_count(),
                         // A count macOS keeps of no process.
                         handles: (p.coverage == Coverage::Full).then_some(p.handles),
                         state: WatchState::Recording,
