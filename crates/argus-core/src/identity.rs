@@ -1,10 +1,19 @@
-//! Process birth-time value objects separating raw NT FILETIME ticks from
-//! Unix-millisecond wire timestamps and verified positive process instances.
+//! Process instances and the executable paths associated with them.
 
 use std::fmt;
 use std::num::NonZeroI64;
 
 use serde::{Deserialize, Serialize};
+
+/// A collected path used as a cache or grouping key, never as proof that two
+/// paths name the same file. Preserve spelling on case-sensitive Mac volumes.
+pub(crate) fn path_key(path: &str) -> std::borrow::Cow<'_, str> {
+    if cfg!(target_os = "macos") {
+        path.into()
+    } else {
+        path.to_lowercase().into()
+    }
+}
 
 /// Offset between the Windows epoch (1601) and the Unix epoch, in 100 ns ticks.
 const EPOCH_DIFF_100NS: i64 = 116_444_736_000_000_000;

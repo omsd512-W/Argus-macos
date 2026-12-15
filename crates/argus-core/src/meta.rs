@@ -186,16 +186,17 @@ impl MetaStore {
 
     /// Cached metadata for `path`; schedules resolution on a miss.
     pub fn get_or_request(&self, path: &str) -> Option<Arc<FileMeta>> {
-        let key = path.to_lowercase();
+        let key = crate::identity::path_key(path);
         {
             let inner = self.inner.read().unwrap();
-            if let Some(cached) = inner.by_path.get(&key) {
+            if let Some(cached) = inner.by_path.get(key.as_ref()) {
                 return Some(cached.meta.clone());
             }
-            if inner.pending.contains_key(&key) {
+            if inner.pending.contains_key(key.as_ref()) {
                 return None;
             }
         }
+        let key = key.into_owned();
         #[cfg(windows)]
         let remote = is_remote_path(path);
         #[cfg(not(windows))]
@@ -373,7 +374,7 @@ impl MetaStore {
         icon_png: Option<Vec<u8>>,
         system_root: &str,
     ) {
-        let key = path.to_lowercase();
+        let key = crate::identity::path_key(path).into_owned();
         let mut inner = self.inner.write().unwrap();
         let icon = icon_png.and_then(|png| {
             let png: Arc<[u8]> = png.into();
@@ -782,6 +783,30 @@ fn encode_png(w: u32, h: u32, rgba: &[u8]) -> Option<Vec<u8>> {
 mod category_tests {
     use super::*;
 
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn distinct_mac_paths_keep_their_own_metadata() {
+        let store = MetaStore::inactive();
+        let paths = ["/Volumes/Work/Tool", "/Volumes/Work/tool"];
+        for path in paths {
+            store.insert(
+                path,
+                VersionInfo {
+                    description: Some(path.to_owned()),
+                    ..Default::default()
+                },
+                None,
+                "",
+            );
+        }
+        for path in paths {
+            assert_eq!(
+                store.get_or_request(path).unwrap().description.as_deref(),
+                Some(path)
+            );
+        }
+    }
+
     #[cfg(windows)]
     #[test]
     fn version_strings_stop_before_adjacent_resource_data() {
@@ -1016,7 +1041,13 @@ mod category_tests {
         for path in [r"c:\apps\running.exe", r"c:\build\once.exe"] {
             store.insert(path, VersionInfo::default(), None, "");
         }
-        let running = store.get_or_request(r"C:\Apps\running.exe").unwrap();
+        let lookup = if cfg!(target_os = "macos") {
+            r"c:\apps\running.exe"
+        } else {
+            // Windows also reuses the entry for a spelling in a different case.
+            r"C:\Apps\running.exe"
+        };
+        let running = store.get_or_request(lookup).unwrap();
         let start = Instant::now();
         store.sweep_at(start);
         assert!(cached(r"c:\build\once.exe"));

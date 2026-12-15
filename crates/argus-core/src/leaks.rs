@@ -7,7 +7,7 @@ use std::sync::Arc;
 use serde::{Deserialize, Serialize};
 
 use crate::ProcessRow;
-use crate::identity::ProcessBirthMs;
+use crate::identity::{ProcessBirthMs, path_key};
 use series::Series;
 
 mod series;
@@ -101,7 +101,9 @@ impl Leak {
 
     fn identity(&self) -> FindingKey {
         match self.kind {
-            LeakKind::Orphans => FindingKey::Path(self.path.as_ref().unwrap().to_lowercase()),
+            LeakKind::Orphans => {
+                FindingKey::Path(path_key(self.path.as_deref().unwrap()).into_owned())
+            }
             kind => FindingKey::Process(kind, self.pid, self.create_time),
         }
     }
@@ -182,7 +184,7 @@ impl LeakTracker {
             .map(|f| (f.identity(), f.since))
             .collect();
         let mut children: HashMap<u32, Vec<&ProcessRow>> = HashMap::new();
-        let mut orphans: HashMap<String, Vec<(&ProcessRow, i64)>> = HashMap::new();
+        let mut orphans: HashMap<_, Vec<(&ProcessRow, i64)>> = HashMap::new();
         for &row in live.values() {
             let parent_alive = live
                 .get(&row.ppid)
@@ -210,10 +212,7 @@ impl LeakTracker {
                 && !row.windows_process
                 && let Some(path) = &row.path
             {
-                orphans
-                    .entry(path.to_lowercase())
-                    .or_default()
-                    .push((row, span));
+                orphans.entry(path_key(path)).or_default().push((row, span));
             }
         }
         // Continue established child series even when the last child has exited.
@@ -660,7 +659,9 @@ mod tests {
         let mut group: Vec<_> = (0..10)
             .map(|i| row(50 + i, START - 10 + i64::from(i)))
             .collect();
-        group[0].path = Some(r"c:\EXAMPLE.EXE".into());
+        if !cfg!(target_os = "macos") {
+            group[0].path = Some(r"c:\EXAMPLE.EXE".into());
+        }
         group[5].app_window = true;
         group[6].windows_process = true;
         group[7].path = None;
@@ -760,6 +761,26 @@ mod tests {
         assert_eq!((f.count, f.members.len()), (15, 15));
         rows.truncate(15);
         tracker.observe(START + 2_000, &rows);
+        assert!(tracker.findings().is_empty());
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn distinct_mac_paths_do_not_make_an_orphan_group() {
+        let mut tracker = LeakTracker::new();
+        let mut group: Vec<_> = (0..5).map(|i| row(60 + i, START - 10)).collect();
+        for (i, p) in group.iter_mut().enumerate() {
+            p.path = Some(
+                if i < 3 {
+                    "/Volumes/Work/Tool"
+                } else {
+                    "/Volumes/Work/tool"
+                }
+                .into(),
+            );
+        }
+        tracker.observe(time(0), &group);
+        tracker.observe(time(20), &group);
         assert!(tracker.findings().is_empty());
     }
 
