@@ -3,7 +3,7 @@
 // (src-gpui/src/updater.rs). `scripts/release-macos.mjs` does the work.
 
 import { createHash } from "node:crypto";
-import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { t } from "./console-language.mjs";
@@ -79,7 +79,7 @@ function requireMatch(matches) {
 }
 
 /** Do not expose any of a batch until the entire build passes acceptance. */
-export function buildRelease(output, input, prepare, verify) {
+export function buildRelease(output, input, prepare, verify, move = renameSync) {
   mkdirSync(dirname(output), { recursive: true });
   const work = mkdtempSync(join(dirname(output), ".build-"));
   const staged = join(work, "release");
@@ -91,10 +91,23 @@ export function buildRelease(output, input, prepare, verify) {
     verify(staged, work);
     requireMatch(receipt(staged, input) === record);
     writeFileSync(join(staged, "build.json"), record);
-    // One rename puts the verified files in place. Keep an earlier good build
-    // until this one has passed, including when signing or verification fails.
-    rmSync(output, { recursive: true, force: true });
-    renameSync(staged, output);
+    // Even the last rename can fail. Keep the previous directory outside
+    // work so that a failed rollback cannot remove the only usable build.
+    const previous = existsSync(output) && `${work}-previous`;
+    if (previous) move(output, previous);
+    try {
+      move(staged, output);
+    } catch (error) {
+      if (previous) {
+        try {
+          move(previous, output);
+        } catch {
+          throw Error(t(`交付失败，上一份构建保留在 ${previous}`, `Could not install build. Previous build kept in ${previous}`), { cause: error });
+        }
+      }
+      throw error;
+    }
+    if (previous) rmSync(previous, { recursive: true, force: true });
   } finally {
     rmSync(work, { recursive: true, force: true });
   }

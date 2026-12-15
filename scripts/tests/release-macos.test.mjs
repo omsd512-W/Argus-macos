@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { test } from "node:test";
@@ -79,6 +79,13 @@ for (const version of ["1.2.3-mac.1", "1.2.3"]) {
     });
     assert.throws(() => buildRelease(output, input, prepare, fail), /not verified/);
     verify(output);
+    // An I/O failure at the last step leaves the prior build usable.
+    const failInstall = (from, to) => {
+      if (basename(from) === "release") throw Error("volume full");
+      renameSync(from, to);
+    };
+    assert.throws(() => buildRelease(output, input, prepare, verify, failInstall), /volume full/);
+    verify(output);
     let uploads = 0;
     const reject = (overrides = {}) => {
       assert.throws(() => publishRelease(output, { ...input, ...overrides }, () => { uploads++; }));
@@ -109,5 +116,17 @@ for (const version of ["1.2.3-mac.1", "1.2.3"]) {
     });
     assert.equal(uploads, 1);
     assert.ok(!existsSync(staged));
+    // If restoration also fails the previous batch remains where the
+    // error says, outside the staging directory's automatic cleanup.
+    buildRelease(output, input, prepare, verify);
+    let previous;
+    const failedRestore = (from, to) => {
+      if (to === output) throw Error("volume full");
+      previous = to;
+      renameSync(from, to);
+    };
+    assert.throws(() => buildRelease(output, input, prepare, verify, failedRestore),
+      (error) => error.message.includes(previous) && error.cause.message === "volume full");
+    verify(previous);
   });
 }
