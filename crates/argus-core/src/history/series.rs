@@ -581,11 +581,14 @@ fn read_series(
     let mut last_catalog = None;
     let mut ids = Vec::new();
     let mut peak = usize::MAX;
-    for s in live
-        .samples
-        .iter()
-        .filter(|s| s.ts >= first.max(cut) && s.ts <= to)
-    {
+    for s in live.samples.iter().filter(|s| {
+        let start = if settled.is_some() {
+            s.ts.saturating_sub(s.span).max(s.slot)
+        } else {
+            s.ts
+        };
+        s.ts >= first.max(cut) && start <= to
+    }) {
         if bucket == 1000 && s.ts < from {
             continue;
         }
@@ -611,7 +614,8 @@ fn read_series(
         if settled.is_some() {
             // Only the time in the open frame is not yet on disk.
             let begin = s.ts.saturating_sub(s.span).max(s.slot).max(first);
-            distribute(&mut acc, &mut out, origin, begin..s.ts, |bin, ms| {
+            let end = s.ts.min(to.saturating_add(1));
+            distribute(&mut acc, &mut out, origin, begin..end, |bin, ms| {
                 bin.update(frame, get(peak), ids.iter().map(|&j| get(j)), ms);
             });
             continue;
@@ -696,6 +700,61 @@ mod tests {
         check();
         minute::merge(&dir, start / DAY_MS, 20).unwrap();
         check();
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn aggregate_queries_take_the_overlap_of_the_last_live_reading() {
+        let base = 20_737 * DAY_MS;
+        let dir = temp_dir("live-edge");
+        let mut rec = HistoryRecorder::new(dir.clone());
+        rec.awake_all_along = true;
+        rec.clock_is_live = true;
+        rec.ends_at = Some(base + 4_000);
+        for (at, cpu) in [(0, 0.), (2_000, 0.), (4_000, 80.)] {
+            rec.record(&snapshot(base + at, cpu, vec![]));
+        }
+        let query =
+            |end| series_for_points(&dir, base, base + end, 1, &["cpu".into(), "cpuPeak".into()]);
+        // The final sample describes [2s, 4s). At 3s use only its first second.
+        assert_eq!(query(3_000).series["cpu"].mean, [Some(80. / 3.)]);
+        let live = query(4_000);
+        assert_eq!(live.series["cpu"].mean, [Some(40.)]);
+        assert_eq!(live.series["cpuPeak"].mean, [Some(80.)]);
+        // A one-second query asks for the samples themselves.
+        let raw = series(&dir, base, base + 3_999, 1_000, base, &["cpu".into()]);
+        assert_eq!(raw.ts, [base, base + 2_000]);
+        rec.stop(false);
+        assert_eq!(query(4_000).series["cpu"].mean, live.series["cpu"].mean);
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn long_queries_skip_gaps_in_the_denominator() {
+        let base = 20_737 * DAY_MS;
+        let dir = temp_dir("long-gap");
+        let mut rec = HistoryRecorder::new(dir.clone());
+        for (at, cpu) in [
+            (0, 10.),
+            (5_000, 10.),
+            (10_000, 10.),
+            (399 * DAY_MS, 90.),
+            (399 * DAY_MS + 5_000, 90.),
+        ] {
+            rec.record(&snapshot(base + at, cpu, vec![]));
+        }
+        rec.stop(false);
+        let out = series_for_points(
+            &dir,
+            base,
+            base + 399 * DAY_MS + 5_000,
+            1,
+            &["cpu".into(), "cpuPeak".into()],
+        );
+        assert_eq!(out.series["cpu"].mean, [Some(30.)]);
+        assert_eq!(out.series["cpuPeak"].mean, [Some(90.)]);
         fs::remove_dir_all(dir).unwrap();
     }
 
