@@ -1455,9 +1455,39 @@ fn drives() -> Vec<(IoObject, Drive)> {
     drives
 }
 
+/// Whether a drive is an attached disk image, by the controller it hangs
+/// from: that of the system's own images, or the older one `hdiutil` and RAM
+/// disks still use. What an image says of itself depends on who attached it.
+fn is_image(driver: IoObject) -> bool {
+    const CONTROLLERS: [&str; 2] = ["AppleDiskImagesController", "IOHDIXController"];
+    let controllers = CONTROLLERS.map(c_string);
+    let plane = c_string("IOService");
+    let mut entry = driver;
+    let mut found = false;
+    while !found {
+        let mut parent: IoObject = 0;
+        let up = unsafe { IORegistryEntryGetParentEntry(entry, plane.as_ptr(), &mut parent) };
+        if entry != driver {
+            release_object(entry);
+        }
+        if up != 0 {
+            return false;
+        }
+        entry = parent;
+        found = controllers
+            .iter()
+            .any(|class| unsafe { IOObjectConformsTo(entry, class.as_ptr()) } != 0);
+    }
+    release_object(entry);
+    true
+}
+
 /// Mounted disk images (DMGs) are not physical disks: the task manager lists
 /// the hardware, so those drivers are skipped.
 fn drive(driver: IoObject) -> Option<Drive> {
+    if is_image(driver) {
+        return None;
+    }
     let plane = c_string("IOService");
     let mut model = String::new();
     let mut serial = String::new();
@@ -1778,6 +1808,54 @@ mod tests {
         assert_eq!(drive(false, "S1").history_id(0), "Model:5:S1");
         assert_eq!(drive(false, "S1").history_id(1), "Model:5:S1");
         assert_eq!(drive(false, "").history_id(1), "1:Model:5");
+    }
+
+    /// Both of the system's tools attach images, each through a driver of its
+    /// own. None is listed, and no drive is taken for one.
+    #[test]
+    #[ignore = "attaches disk images"]
+    fn disk_images_are_told_by_their_controller() {
+        use std::process::Command;
+        let images = || {
+            let drivers = services("IOBlockStorageDriver");
+            let count = drivers.iter().filter(|one| is_image(**one)).count();
+            drivers.into_iter().for_each(release_object);
+            count
+        };
+        let listed = || {
+            let drives = drives();
+            drives
+                .iter()
+                .for_each(|(driver, _)| release_object(*driver));
+            drives.len()
+        };
+        let run = |tool: &str, arguments: &[&str]| {
+            let output = Command::new(tool).args(arguments).output().unwrap();
+            assert!(output.status.success(), "{tool} {arguments:?}: {output:?}");
+            String::from_utf8(output.stdout).unwrap()
+        };
+        let file = std::env::temp_dir().join(format!("argus-image-{}.dmg", std::process::id()));
+        let path = file.to_str().unwrap();
+        run(
+            "hdiutil",
+            &["create", "-size", "2m", "-layout", "NONE", path],
+        );
+        let before = (images(), listed());
+        assert!(before.1 > 0, "this Mac's own drive");
+        for (tool, arguments) in [
+            ("hdiutil", &["attach", "-nomount", path][..]),
+            ("diskutil", &["image", "attach", "--noMount", path][..]),
+        ] {
+            let printed = run(tool, arguments);
+            let disk = printed
+                .split_whitespace()
+                .find(|word| word.starts_with("/dev/disk"))
+                .unwrap();
+            let attached = (images(), listed());
+            run("hdiutil", &["detach", disk]);
+            assert_eq!(attached, (before.0 + 1, before.1), "{tool}");
+        }
+        std::fs::remove_file(file).unwrap();
     }
 
     #[test]
