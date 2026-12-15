@@ -252,16 +252,27 @@ pub fn apply_rule(
 /// Each change by itself, and what came of both: macOS refuses to raise a
 /// priority, but not the efficiency mode the same rule turns on.
 #[cfg(target_os = "macos")]
-pub fn apply_parts(rule: &ProcessRule, process: &Candidate) -> RuleOutcome {
+pub fn apply_parts(
+    rule: &ProcessRule,
+    process: &Candidate,
+    current: &dyn Fn() -> bool,
+) -> RuleOutcome {
     let (pid, create_time) = (process.pid, process.created);
     // It became another program since it was sampled, which has the rules for
     // that one to come.
-    if process.program.is_some() && crate::mac_proc::process_version(pid) != process.program {
+    let replaced =
+        || process.program.is_some() && crate::mac_proc::process_version(pid) != process.program;
+    if replaced() {
         return RuleOutcome::Whole(Err(ActionError::NotFound));
     }
     let efficiency = rule
         .efficiency
         .map(|on| actions::set_efficiency_mode(pid, create_time, on));
+    // Priority is a separate system call. The rule may have been disabled
+    // or the program replaced during the efficiency change.
+    if efficiency.is_some() && rule.priority.is_some() && (!current() || replaced()) {
+        return RuleOutcome::Whole(Err(ActionError::NotFound));
+    }
     let priority = rule
         .priority
         .map(|priority| actions::set_priority(pid, create_time, priority).map(drop));

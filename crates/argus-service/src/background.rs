@@ -47,7 +47,12 @@ impl RuleExecutor for ServiceExecutor {
         }
     }
 
-    fn execute(&mut self, rule: &ProcessRule, target: &Candidate<'_>) -> RuleOutcome {
+    fn execute(
+        &mut self,
+        rule: &ProcessRule,
+        target: &Candidate<'_>,
+        _current: &dyn Fn() -> bool,
+    ) -> RuleOutcome {
         RuleOutcome::Whole(self.apply(rule, target.pid, target.created))
     }
 }

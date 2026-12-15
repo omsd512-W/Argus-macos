@@ -4,8 +4,13 @@ use argus_core::rules::{self, Candidate, ProcessRule, RuleExecutor, RuleOutcome,
 struct Local;
 
 impl RuleExecutor for Local {
-    fn execute(&mut self, rule: &ProcessRule, target: &Candidate<'_>) -> RuleOutcome {
-        rules::apply_parts(rule, target)
+    fn execute(
+        &mut self,
+        rule: &ProcessRule,
+        target: &Candidate<'_>,
+        current: &dyn Fn() -> bool,
+    ) -> RuleOutcome {
+        rules::apply_parts(rule, target, current)
     }
 }
 
@@ -180,6 +185,30 @@ mod tests {
         assert!(runner.stats().is_empty() || runner.stats()["test"].applied == 0);
         runner.observe(std::slice::from_ref(&row));
         assert_eq!(applied(&runner), 1);
+    }
+
+    #[test]
+    fn cancelling_between_changes_leaves_the_priority_alone() {
+        use argus_core::actions::{ActionError, Priority};
+        let child = Asleep(Command::new("/bin/sleep").arg("30").spawn().unwrap());
+        let pid = child.0.id();
+        let info = process_identity(pid).unwrap();
+        let target = Candidate {
+            pid,
+            created: info.birth_ms.into(),
+            name: "sleep",
+            program: None,
+        };
+        let both = ProcessRule {
+            priority: Some(Priority::Idle),
+            ..rule(Some(false))
+        };
+        let outcome = Local.execute(&both, &target, &|| false);
+        assert!(matches!(
+            outcome,
+            RuleOutcome::Whole(Err(ActionError::NotFound))
+        ));
+        assert_eq!(process_identity(pid).unwrap().nice, info.nice);
     }
 
     #[test]

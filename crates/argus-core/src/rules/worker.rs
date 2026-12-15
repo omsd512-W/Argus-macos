@@ -14,7 +14,14 @@ pub trait RuleExecutor: Send + 'static {
     fn refresh(&mut self) -> u64 {
         0
     }
-    fn execute(&mut self, rule: &ProcessRule, target: &Candidate<'_>) -> RuleOutcome;
+    /// The worker checks before dispatch. An executor issuing separate
+    /// operations must check again between calls, outside the system call.
+    fn execute(
+        &mut self,
+        rule: &ProcessRule,
+        target: &Candidate<'_>,
+        current: &dyn Fn() -> bool,
+    ) -> RuleOutcome;
 }
 
 struct Target {
@@ -80,14 +87,15 @@ impl Shared {
                     program: t.program,
                 }),
                 |rule, process| {
-                    // Do not hold the control lock through a system call.
-                    {
+                    let current = || {
                         let c = self.lock();
-                        if c.stop || c.generation != generation {
-                            return RuleOutcome::Whole(Err(ActionError::NotFound));
-                        }
+                        !c.stop && c.generation == generation
+                    };
+                    if current() {
+                        executor.execute(rule, process, &current)
+                    } else {
+                        RuleOutcome::Whole(Err(ActionError::NotFound))
                     }
-                    executor.execute(rule, process)
                 },
             );
             let mut c = self.lock();
@@ -227,7 +235,12 @@ mod tests {
         fn refresh(&mut self) -> u64 {
             self.backend.load(Ordering::Relaxed)
         }
-        fn execute(&mut self, rule: &ProcessRule, target: &Candidate<'_>) -> RuleOutcome {
+        fn execute(
+            &mut self,
+            rule: &ProcessRule,
+            target: &Candidate<'_>,
+            _current: &dyn Fn() -> bool,
+        ) -> RuleOutcome {
             self.calls.send((rule.id.clone(), target.pid)).unwrap();
             if let Some(gate) = self.gate.take() {
                 gate.recv_timeout(Duration::from_secs(5)).unwrap();
