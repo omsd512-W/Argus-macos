@@ -1,0 +1,495 @@
+use super::*;
+use crate::{
+    ProcessRow,
+    history::tests::{proc, snapshot, temp_dir},
+    process::Sampled,
+};
+
+const BASE: i64 = 20_737 * DAY_MS;
+const WRITTEN: u64 = 16 << 20;
+
+/// All of `WRITTEN`, but for what a rate in whole bytes leaves out.
+fn whole(bytes: u64, step: i64) -> bool {
+    bytes.abs_diff(WRITTEN) * 1_000 <= step as u64
+}
+
+/// A process that takes half of the processor and 10 W, and writes `bytes`
+/// a second.
+fn busy(pid: u32, name: &str, bytes: u64) -> ProcessRow {
+    ProcessRow {
+        io_write: bytes,
+        disk_read: Some(0),
+        disk_write: Some(bytes),
+        power: Some(10.),
+        ..proc(pid, name, 50., 1 << 20)
+    }
+}
+
+fn idle(pid: u32, name: &str) -> ProcessRow {
+    ProcessRow {
+        cpu: 0.,
+        power: Some(0.),
+        ..busy(pid, name, 0)
+    }
+}
+
+struct Recorded {
+    dir: PathBuf,
+    rec: HistoryRecorder,
+    last: i64,
+}
+
+impl Recorded {
+    fn new(tag: &str) -> Self {
+        let dir = temp_dir(tag);
+        let rec = HistoryRecorder::new(dir.clone());
+        Self { dir, rec, last: 0 }
+    }
+
+    /// One sample, `at` milliseconds into the day.
+    fn sample(&mut self, at: i64, processes: Vec<ProcessRow>) {
+        self.rec.record(&snapshot(BASE + at, 10., processes));
+        self.last = at;
+    }
+
+    fn close(&mut self) {
+        self.rec.stop(false);
+    }
+
+    fn frames(&self) -> Vec<HistoryFrame> {
+        (0..=self.last / FRAME_MS)
+            .filter_map(|i| {
+                let slot = BASE + i * FRAME_MS;
+                frame(&self.dir, slot).filter(|f| align(f.ts, 0, FRAME_MS) == slot)
+            })
+            .collect()
+    }
+
+    /// What the program wrote from `from` to `to`.
+    fn written(&self, name: &str, from: i64, to: i64) -> u64 {
+        table(&self.dir, BASE + from, BASE + to, "cpu", 0)
+            .processes
+            .iter()
+            .filter(|p| p.name == name)
+            .map(|p| {
+                assert_eq!(Some(p.io), p.disk_write);
+                p.io
+            })
+            .sum()
+    }
+}
+
+impl Drop for Recorded {
+    fn drop(&mut self) {
+        self.close();
+        let _ = fs::remove_dir_all(&self.dir);
+    }
+}
+
+fn of<'a>(frame: &'a HistoryFrame, name: &str) -> &'a FrameProcess {
+    frame.processes.iter().find(|p| p.name == name).unwrap()
+}
+
+#[test]
+fn the_moment_of_the_samples_does_not_change_what_is_recorded() {
+    // At 2 s a frame has three samples or two of them.
+    let mut seen = Vec::new();
+    for first in [1_200, 200] {
+        let mut run = Recorded::new(&format!("moment-{first}"));
+        for i in 0..8 {
+            let at = first + i * 2_000;
+            let mut processes = vec![busy(1, "steady", 1_000)];
+            if (5_000..10_000).contains(&at) {
+                processes.push(if at < 7_000 {
+                    busy(2, "brief", WRITTEN / 2)
+                } else {
+                    idle(2, "brief")
+                });
+            }
+            run.sample(at, processes);
+        }
+        run.close();
+        assert_eq!(run.written("brief", 5_000, 10_000), WRITTEN);
+        assert_eq!(run.written("brief", 0, 20_000), WRITTEN);
+        let frames = run.frames();
+        let brief = of(&frames[1], "brief");
+        seen.push((brief.cpu, brief.power, brief.disk_write));
+        // What goes on evenly is recorded evenly.
+        for frame in &frames {
+            let steady = of(frame, "steady");
+            assert_eq!((steady.cpu, steady.power), (50., Some(10.)));
+            if frame.ts + frame.span < BASE + run.last {
+                assert_eq!(steady.disk_write, Some(1_000.), "at {}", frame.ts - BASE);
+            }
+        }
+    }
+    // Two seconds of the five.
+    assert_eq!(seen[0], (20., Some(4.), Some(WRITTEN as f64 / 5.)));
+    assert_eq!(seen[0], seen[1]);
+}
+
+#[test]
+fn a_change_of_cadence_neither_adds_nor_loses() {
+    let every = |from: i64, step: i64, n: i64| (1..=n).map(move |i| (from + i * step, step));
+    let cadences: [(&str, Vec<(i64, i64)>); 6] = [
+        ("half", every(200, 500, 40).collect()),
+        ("one", every(200, 1_000, 20).collect()),
+        ("five", every(200, 5_000, 6).collect()),
+        (
+            "slower",
+            every(200, 1_000, 10)
+                .chain(every(10_200, 5_000, 4))
+                .collect(),
+        ),
+        (
+            "faster",
+            every(200, 5_000, 2)
+                .chain(every(10_200, 1_000, 15))
+                .collect(),
+        ),
+        // Samples on demand, and some that came late.
+        (
+            "uneven",
+            [
+                700, 300, 1_000, 1_000, 250, 750, 1_400, 600, 3_000, 1_000, 1_000,
+            ]
+            .into_iter()
+            .scan(200, |at, step| {
+                *at += step;
+                Some((*at, step))
+            })
+            .collect(),
+        ),
+    ];
+    for (name, steps) in cadences {
+        // The burst is in each of the samples once.
+        for (burst, live) in (0..steps.len()).flat_map(|i| [(i, false), (i, true)]) {
+            let mut run = Recorded::new(&format!("cadence-{name}-{burst}-{live}"));
+            run.rec.awake_all_along = live;
+            run.sample(200, vec![busy(1, "steady", 0)]);
+            let mut steady = 0;
+            for (i, &(at, step)) in steps.iter().enumerate() {
+                let mut processes = vec![busy(1, "steady", 4_000)];
+                steady += 4 * step as u64;
+                if i == burst {
+                    processes.push(busy(2, "brief", WRITTEN * 1_000 / step as u64));
+                }
+                run.sample(at, processes);
+            }
+            run.close();
+            let written = run.written("brief", 0, 40_000);
+            assert!(whole(written, steps[burst].1), "{name} {burst}: {written}");
+            assert_eq!(run.written("steady", 0, 40_000), steady, "{name}");
+            let frames = run.frames();
+            for (i, frame) in frames.iter().enumerate() {
+                let steady = of(frame, "steady");
+                assert_eq!((steady.cpu, steady.power), (50., Some(10.)), "{name}");
+                // Nothing is read after the last sample.
+                if live && i + 1 < frames.len() {
+                    assert_eq!(steady.disk_write, Some(4_000.), "{name} {i}");
+                }
+                if let Some(brief) = frame.processes.iter().find(|p| p.pid == 2) {
+                    assert!(brief.cpu <= 50., "{name} {burst}: {}", brief.cpu);
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn the_last_frame_has_all_that_was_read_before_argus_ended() {
+    for (steps, since_last) in [
+        (1_000, 5),
+        (1_000, 700),
+        (2_000, 300),
+        (5_000, 1_500),
+        // The next sample was not due before, as after the first two.
+        (500, 4_000),
+        (10_000, 8_000),
+        (30_000, 17_000),
+    ] {
+        let dir = temp_dir(&format!("last-{steps}-{since_last}"));
+        let mut rec = HistoryRecorder::new(dir.clone());
+        (rec.clock_is_live, rec.awake_all_along) = (true, true);
+        let last = unix_ms() - since_last;
+        for i in (0..5).rev() {
+            let mut processes = vec![busy(1, "steady", 1_000)];
+            if i == 0 {
+                processes.push(busy(2, "brief", WRITTEN * 1_000 / steps as u64));
+            }
+            rec.record(&snapshot(last - i * steps, 10., processes));
+        }
+        rec.stop(false);
+        let (from, to) = (last - 4 * steps, last + since_last + FRAME_MS);
+        let table = table(&dir, from, to, "cpu", 0);
+        let brief = table.processes.iter().find(|p| p.pid == 2).unwrap();
+        assert!(whole(brief.io, steps), "{steps}: {}", brief.io);
+        // It ends where the recording does.
+        let now = unix_ms();
+        let held = frame(&dir, now).unwrap();
+        let ends = held.ts + held.span;
+        assert!(
+            (now - 1_000..=now).contains(&ends),
+            "{steps}: {}",
+            now - ends
+        );
+        assert_eq!(of(&held, "steady").cpu, 50.);
+        assert!(gaps(&dir, from, now - 1_000).is_empty());
+        let _ = fs::remove_dir_all(dir);
+    }
+}
+
+#[test]
+fn frames_without_a_sample_have_what_the_next_one_reads_of_them() {
+    for step in [10_000, 30_000] {
+        let mut run = Recorded::new(&format!("between-{step}"));
+        run.rec.awake_all_along = true;
+        for i in 0..5 {
+            let mut steady = busy(1, "steady", 1_000);
+            if i == 2 {
+                steady.disk_read = Some(WRITTEN * 1_000 / step as u64);
+            }
+            run.sample(200 + i * step, vec![steady]);
+        }
+        let end = run.last - 200;
+        run.close();
+        let frames = run.frames();
+        assert_eq!(frames.len() as i64, end / FRAME_MS + 1);
+        assert!(gaps(&run.dir, BASE, BASE + end).is_empty());
+        let mut read = 0.;
+        // All but the last window, which nothing here tells how long to make.
+        for frame in frames.iter().filter(|f| f.ts < BASE + end) {
+            let steady = of(frame, "steady");
+            assert_eq!((steady.cpu, steady.disk_write), (50., Some(1_000.)));
+            let bytes = steady.disk_read.unwrap() * frame.span as f64 / 1_000.;
+            // Not before the second sample's window, nor after the third's.
+            let at = frame.ts - BASE;
+            assert_eq!(bytes > 0., (step..3 * step).contains(&at), "{at}");
+            read += bytes;
+        }
+        assert!(whole(read.round() as u64, step), "{step}: {read}");
+    }
+}
+
+#[test]
+fn the_system_is_read_for_as_long_as_a_sample_covers() {
+    for (first, step) in [
+        (200, 500),
+        (200, 1_000),
+        (1_200, 2_000),
+        (200, 2_000),
+        (1_700, 5_000),
+        (3_300, 10_000),
+    ] {
+        for burst in 1..8 {
+            let mut run = Recorded::new(&format!("system-{first}-{step}-{burst}"));
+            run.rec.awake_all_along = true;
+            for i in 0..12 {
+                let cpu = if i == burst { 80. } else { 0. };
+                run.rec
+                    .record(&snapshot(BASE + first + i * step, cpu, vec![]));
+                run.last = first + i * step;
+            }
+            run.close();
+            let used: f64 = run
+                .frames()
+                .iter()
+                .map(|f| f.system["cpu"].unwrap() * f.span as f64)
+                .sum();
+            let expected = 80. * step as f64;
+            assert!(
+                (used / expected - 1.).abs() < 1e-3,
+                "{first} {step}: {used}"
+            );
+        }
+    }
+}
+
+#[test]
+fn a_sleep_is_not_taken_for_time_that_was_sampled() {
+    let mut run = Recorded::new("asleep");
+    run.rec.clock_is_live = true;
+    let mut pace = Pace::default();
+    assert_eq!(pace.step(1_000, None, Some(50)).ms, None);
+    // Half a minute asleep, and two seconds awake.
+    let step = pace.step(33_000, Some(1_000), Some(2_050));
+    assert_eq!((step.ms, step.unbroken), (Some(2_000.), false));
+    let step = pace.step(38_000, Some(33_000), Some(7_060));
+    assert_eq!((step.ms, step.unbroken), (Some(5_000.), true));
+    // Handed over by a test, or too late to say anything.
+    let step = pace.step(43_000, Some(38_000), None);
+    assert_eq!((step.ms, step.unbroken), (Some(5_000.), false));
+    assert_eq!(pace.step(143_000, Some(43_000), None).ms, None);
+    // The recorder goes by the clock: these come without any time between.
+    for i in 0..3 {
+        run.sample(200 + i * 10_000, vec![busy(1, "steady", 1_000)]);
+    }
+    run.close();
+    assert_eq!(gaps(&run.dir, BASE, BASE + 20_000).len(), 2);
+}
+
+#[test]
+fn a_reading_counts_for_the_time_it_covers() {
+    let over = |ms: u64| Sampled {
+        counters_over: Some(Duration::from_millis(ms)),
+        traffic_over: Some(Duration::from_millis(ms)),
+        program: None,
+    };
+    let row = |cpu: f32, bytes: u64, ms: u64| ProcessRow {
+        cpu,
+        net_received: bytes,
+        sampled: over(ms),
+        ..busy(1, "late", bytes)
+    };
+    let mut run = Recorded::new("covers");
+    // What was before the recording counts no longer than it was.
+    run.sample(200, vec![row(50., 1_000, 1_000)]);
+    run.sample(1_200, vec![row(50., 1_000, 1_000)]);
+    // No answer in time: the rates are told once more, and the next
+    // reading is over both seconds.
+    run.sample(2_200, vec![row(50., 1_000, 0)]);
+    run.sample(3_200, vec![row(20., 4_000, 2_000)]);
+    let mut pending = row(0., 0, 0);
+    pending.counters_pending = true;
+    run.sample(4_200, vec![pending.clone()]);
+    run.sample(5_200, vec![pending]);
+    run.sample(6_200, vec![row(30., 2_000, 1_000)]);
+    run.close();
+    let frames = run.frames();
+    let first = of(&frames[0], "late");
+    // A second at 50 %, two at 20 %; the rest was not read.
+    assert!((first.cpu - 30.).abs() < 1e-3, "{}", first.cpu);
+    let bytes = 1_000. + 8_000.;
+    assert!((first.io - bytes / 4.8).abs() < 1e-6, "{}", first.io);
+    assert!((first.net - bytes / 4.8).abs() < 1e-6, "{}", first.net);
+    // Nothing is read after the last sample, which had more than the one
+    // before: that second counts as that did.
+    assert_eq!(of(&frames[1], "late").cpu, 25.);
+}
+
+#[test]
+fn a_program_run_by_another_has_its_own_row() {
+    let mut run = Recorded::new("exec");
+    let instance = |row: ProcessRow| ProcessRow {
+        instance_key: Some("7:1".into()),
+        ..row
+    };
+    for i in 0..5 {
+        run.sample(200 + i * 1_000, vec![instance(idle(7, "alpha"))]);
+    }
+    // `alpha` waits, `bravo` writes, and `alpha` is run once more.
+    let then = [
+        idle(7, "alpha"),
+        busy(7, "bravo", WRITTEN),
+        idle(7, "bravo"),
+        busy(7, "alpha", 5_000),
+        idle(7, "alpha"),
+        idle(7, "alpha"),
+    ];
+    for (i, row) in then.into_iter().enumerate() {
+        run.sample(5_200 + i as i64 * 1_000, vec![instance(row)]);
+    }
+    run.close();
+    let frames = run.frames();
+    let mut held: Vec<_> = frames[1]
+        .processes
+        .iter()
+        .map(|p| (&*p.name, p.pid, p.io * 5., p.cpu))
+        .collect();
+    held.sort_by_key(|row| row.0);
+    assert_eq!(
+        held,
+        [("alpha", 7, 5_000., 10.), ("bravo", 7, WRITTEN as f64, 10.)]
+    );
+    assert_eq!(frames[2].processes.len(), 1);
+    assert_eq!(run.written("bravo", 0, 20_000), WRITTEN);
+}
+
+#[test]
+fn what_began_before_the_frame_ended_is_in_it_from_then_on() {
+    let mut run = Recorded::new("began");
+    run.rec.awake_all_along = true;
+    let born = |at: i64| ProcessRow {
+        create_time: (BASE + at).into(),
+        ..busy(2, "late", 4_000)
+    };
+    let older = |name: &str, bytes: u64| ProcessRow {
+        instance_key: Some("7:1".into()),
+        ..busy(7, name, bytes)
+    };
+    for i in 0..5 {
+        run.sample(200 + i * 1_000, vec![older("alpha", 0)]);
+    }
+    // Out of sight, the next sample is a while after: `late` started at
+    // 5.2 s and uses the same all the time, and `bravo` runs instead of
+    // `alpha`, nothing tells since when.
+    let late = ProcessRow {
+        // Over the time since the last sample, as the sampler has it.
+        disk_write: Some(3_600),
+        io_write: 3_600,
+        cpu: 45.,
+        ..born(5_200)
+    };
+    run.sample(14_200, vec![late, older("bravo", 1_000)]);
+    for i in 0..7 {
+        run.sample(15_200 + i * 1_000, vec![born(5_200), older("bravo", 1_000)]);
+    }
+    run.close();
+    assert_eq!(run.written("late", 0, 30_000), 36_000 + 28_000);
+    assert_eq!(run.written("alpha", 0, 30_000), 0);
+    assert_eq!(run.written("bravo", 0, 30_000), 10_000 + 7_000);
+    // The window from 0.2 s to 10 s, and the frames after it.
+    let frames = run.frames();
+    let at = |name: &str, i: usize| of(&frames[i], name).disk_write.unwrap();
+    assert!(
+        (at("late", 1) - 4_000. * 4.8 / 9.8).abs() < 1.,
+        "{}",
+        at("late", 1)
+    );
+    for i in [2, 3] {
+        assert_eq!((at("late", i), at("bravo", i)), (4_000., 1_000.), "{i}");
+        assert_eq!(of(&frames[i], "late").cpu, 50.);
+    }
+    // What started after the frame is not in it.
+    let mut run = Recorded::new("began-after");
+    run.rec.awake_all_along = true;
+    run.sample(4_200, vec![]);
+    run.sample(5_200, vec![born(5_100)]);
+    run.sample(6_200, vec![born(5_100)]);
+    run.close();
+    assert!(run.frames()[0].processes.is_empty());
+    assert_eq!(run.written("late", 5_000, 10_000), 8_000);
+}
+
+#[test]
+fn a_burst_across_a_sample_is_all_in_the_frame_it_was_in() {
+    // A program started 0.3 s before a sample at 10 s, and used 0.78 s of
+    // the processor; each reading is over the ten seconds before it.
+    let mut run = Recorded::new("across");
+    run.rec.awake_all_along = true;
+    let late = |cpu: f32| ProcessRow {
+        create_time: (BASE + 16_200).into(),
+        ..ProcessRow {
+            cpu,
+            ..idle(2, "late")
+        }
+    };
+    for (at, processes) in [
+        (6_500, vec![]),
+        (16_500, vec![late(3.)]),
+        (26_500, vec![late(4.8)]),
+        (36_500, vec![]),
+    ] {
+        run.sample(at, processes);
+    }
+    run.close();
+    let used: f64 = run
+        .frames()
+        .iter()
+        .filter_map(|f| {
+            let late = f.processes.iter().find(|p| p.pid == 2)?;
+            Some(f64::from(late.cpu) * f.span as f64)
+        })
+        .sum();
+    assert!((used / 78_000. - 1.).abs() < 1e-6, "{used}");
+}
