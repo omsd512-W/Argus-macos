@@ -421,7 +421,7 @@ impl Window {
         groups: RecordGroups,
         adapters: &[(u64, u16)],
     ) {
-        if std::mem::replace(&mut self.covered.settled, true) {
+        if self.samples == 0 || std::mem::replace(&mut self.covered.settled, true) {
             return;
         }
         for process in self.procs.values_mut() {

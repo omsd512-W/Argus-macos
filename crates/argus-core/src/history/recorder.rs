@@ -543,6 +543,9 @@ impl HistoryRecorder {
     /// of its last part (`spent`).
     #[cfg(target_os = "macos")]
     fn complete(&mut self, s: &Snapshot, step: Step) {
+        if self.window.samples == 0 {
+            return;
+        }
         let groups = self.recording.groups;
         if step.live
             && let Some(reach) = self.window.reach(s, step)

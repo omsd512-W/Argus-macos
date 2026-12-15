@@ -493,3 +493,68 @@ fn a_burst_across_a_sample_is_all_in_the_frame_it_was_in() {
         .sum();
     assert!((used / 78_000. - 1.).abs() < 1e-6, "{used}");
 }
+
+/// A program started at `born`, which writes `bytes` a second, as read over
+/// the `over` milliseconds before.
+fn started(pid: u32, born: i64, bytes: u64, over: u64) -> ProcessRow {
+    ProcessRow {
+        create_time: born.into(),
+        io_write: bytes,
+        disk_read: Some(0),
+        disk_write: Some(bytes),
+        sampled: Sampled {
+            counters_over: Some(Duration::from_millis(over)),
+            traffic_over: Some(Duration::from_millis(over)),
+            program: None,
+        },
+        ..proc(pid, "started", 0., 1 << 20)
+    }
+}
+
+#[test]
+fn settings_given_before_the_first_sample_change_none_of_the_amounts() {
+    let network_off = RecordGroups {
+        process_network: false,
+        ..RecordGroups::default()
+    };
+    let settings = [
+        Recording::default(),
+        Recording {
+            processes: 40,
+            ..Recording::default()
+        },
+        Recording {
+            processes: 0,
+            ..Recording::default()
+        },
+        Recording {
+            groups: network_off,
+            ..Recording::default()
+        },
+    ];
+    for (i, recording) in settings.into_iter().enumerate() {
+        for (live, ends) in [(false, 12_500), (true, 12_500), (true, 2_500)] {
+            let mut run = Recorded::new(&format!("configured-{i}-{live}-{ends}"));
+            run.rec.awake_all_along = live;
+            run.rec.configure(recording);
+            // Each writes 16 MiB in its first second, then waits.
+            for at in (500..=ends).step_by(1_000) {
+                let processes = [(2, 1_600), (3, 6_600)]
+                    .into_iter()
+                    .filter(|&(_, born)| at > born)
+                    .map(|(pid, born)| {
+                        let first = at - born < 1_000;
+                        started(pid, BASE + born, if first { WRITTEN } else { 0 }, 1_000)
+                    })
+                    .collect();
+                run.sample(at, processes);
+            }
+            run.close();
+            let table = table(&run.dir, BASE, BASE + 20_000, "cpu", 0);
+            for p in &table.processes {
+                assert_eq!(Some(p.io), p.disk_write, "{i} {live} {ends}: {}", p.pid);
+                assert!(whole(p.io, 1_000), "{i} {live} {ends}: {} {}", p.pid, p.io);
+            }
+        }
+    }
+}
