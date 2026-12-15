@@ -13,12 +13,13 @@ use crate::native_runtime::Host;
 use crate::settings::{Settings, TaskbarMonitor, Theme};
 
 use argus_app::commands as app_commands;
-use argus_app::ports::{
-    PrivilegeRouter, PrivilegedOperation, PrivilegedReply, PrivilegedRoute, ShellPort,
-};
+#[cfg(windows)]
+use argus_app::ports::PrivilegedReply;
+use argus_app::ports::{PrivilegeRouter, PrivilegedOperation, PrivilegedRoute, ShellPort};
 use argus_core::actions::ActionError;
 use argus_core::handles::HandleReport;
 use argus_core::{os_message, tr};
+#[cfg(windows)]
 use argus_service::{Operation, Reply, Routed};
 
 pub use dispatch::{OnMain, execute, execute_on_main};
@@ -151,6 +152,7 @@ impl ShellPort for HostShellPort<'_> {
 
 pub(super) struct ServicePrivilegeRouter;
 
+#[cfg(windows)]
 fn to_service_operation(op: &PrivilegedOperation) -> Operation {
     match op {
         PrivilegedOperation::Terminate { pid, create_time } => Operation::Terminate {
@@ -238,10 +240,48 @@ impl PrivilegeRouter for ServicePrivilegeRouter {
         argus_service::is_own_service(name)
     }
 
+    // A local operation has no service protocol to encode. Retain the
+    // process-identity checks at the port where validation is requested.
+    #[cfg(target_os = "macos")]
+    fn validate_operation(&self, op: &PrivilegedOperation) -> Result<(), ActionError> {
+        use PrivilegedOperation::*;
+        match op {
+            IoPriority { priority, .. } if !priority.settable() => Err(ActionError::Refused),
+            Terminate { pid, create_time }
+            | Priority {
+                pid, create_time, ..
+            }
+            | Efficiency {
+                pid, create_time, ..
+            }
+            | MemoryPriority {
+                pid, create_time, ..
+            }
+            | IoPriority {
+                pid, create_time, ..
+            }
+            | Suspend {
+                pid, create_time, ..
+            } if !argus_core::actions::acts_on(*pid)
+                || !matches!(create_time.birth(), argus_core::BirthTime::Verified(_)) =>
+            {
+                Err(ActionError::Refused)
+            }
+            _ => Ok(()),
+        }
+    }
+
+    #[cfg(target_os = "macos")]
+    fn route(&self, _op: &PrivilegedOperation) -> Result<PrivilegedRoute, String> {
+        Ok(PrivilegedRoute::Absent)
+    }
+
+    #[cfg(windows)]
     fn validate_operation(&self, op: &PrivilegedOperation) -> Result<(), ActionError> {
         to_service_operation(op).validate()
     }
 
+    #[cfg(windows)]
     fn route(&self, op: &PrivilegedOperation) -> Result<PrivilegedRoute, String> {
         let routed = argus_service::route(to_service_operation(op))
             .map_err(|issue| crate::errors::format_service_issue(&issue))?;
@@ -252,8 +292,6 @@ impl PrivilegeRouter for ServicePrivilegeRouter {
                 Reply::Done => PrivilegedReply::Done,
                 Reply::Priority(p) => PrivilegedReply::Priority(p),
                 Reply::Error(e) => PrivilegedReply::Error(e),
-                // The stub service answers only the variants above.
-                #[cfg(windows)]
                 _ => PrivilegedReply::Error(ActionError::UnexpectedReply),
             })),
         })
@@ -357,6 +395,31 @@ mod tests {
     use crate::updater;
     use argus_core::history as core_history;
     use std::time::Duration;
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn local_routing_preserves_validation_and_runs_the_local_handler_once() {
+        let operation = |pid, created| PrivilegedOperation::Terminate {
+            pid,
+            create_time: argus_core::ProcessBirthMs::from_raw(created),
+        };
+        for (pid, born) in [(0, 1), (1, 1), (std::process::id(), 1), (42, 0), (42, -1)] {
+            assert!(matches!(
+                ServicePrivilegeRouter.validate_operation(&operation(pid, born)),
+                Err(ActionError::Refused)
+            ));
+        }
+        let valid = operation(std::process::id() + 1, 1000);
+        assert!(ServicePrivilegeRouter.validate_operation(&valid).is_ok());
+        let result = app_commands::privileged(
+            false,
+            &ServicePrivilegeRouter,
+            valid,
+            |_| panic!("unexpected service reply"),
+            || Ok(17),
+        );
+        assert_eq!(result.unwrap(), 17);
+    }
 
     fn unwrap_series(reply: AppReply) -> core_history::HistorySeries {
         match reply {

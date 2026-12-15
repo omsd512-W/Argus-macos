@@ -1,16 +1,10 @@
-//! The Windows privileged service, as macOS sees it: nothing is installed
-//! and no operation can succeed.
+//! The Windows-only status and settings types the shared interface still needs.
 //!
-//! This crate exists so the shared host and interface compile and run on
-//! macOS without carrying the Win32 service implementation. Its data types
-//! mirror the Windows service's wire types (`crates/argus-service`) so the
-//! shared interface reads them unchanged; every operation reports that the
-//! service is not available, and nothing here pretends to have succeeded.
+//! The host routes operations directly to the local implementation on the Mac.
+//! Only the Windows host translates application requests to service messages.
+//! The process rule worker and disk details run locally.
 use std::borrow::Cow;
 
-use argus_core::actions::{ActionError, IoPriority, MemoryPriority, Priority};
-use argus_core::services::{ServiceAction, StartType};
-use argus_core::{BirthTime, ProcessBirthMs};
 use serde::{Deserialize, Serialize};
 
 pub const SERVICE_NAME: &str = if cfg!(debug_assertions) {
@@ -293,151 +287,6 @@ pub fn manage(_action: ManageServiceAction) -> Result<ServiceStatus, ServiceIssu
     Err(ServiceIssue::Text {
         message: "the privileged service is not available on macOS".into(),
     })
-}
-
-// ---- Privileged operations ------------------------------------------------
-
-#[derive(Debug, Serialize, Deserialize)]
-#[serde(tag = "op", rename_all = "camelCase", deny_unknown_fields)]
-pub enum Operation {
-    Ping,
-    RestoreTaskManager,
-    NetworkSnapshot,
-    SensorSnapshot {},
-    DiskSnapshot {},
-    DiskDetails {
-        index: u32,
-    },
-    FindHandles {
-        paths: Vec<String>,
-    },
-    ApplyRule {
-        pid: u32,
-        create_time: ProcessBirthMs,
-        priority: Option<Priority>,
-        efficiency: Option<bool>,
-    },
-    Terminate {
-        pid: u32,
-        create_time: ProcessBirthMs,
-    },
-    Priority {
-        pid: u32,
-        create_time: ProcessBirthMs,
-        priority: Priority,
-    },
-    Efficiency {
-        pid: u32,
-        create_time: ProcessBirthMs,
-        on: bool,
-    },
-    IoPriority {
-        pid: u32,
-        create_time: ProcessBirthMs,
-        priority: IoPriority,
-    },
-    MemoryPriority {
-        pid: u32,
-        create_time: ProcessBirthMs,
-        priority: MemoryPriority,
-    },
-    Suspend {
-        pid: u32,
-        create_time: ProcessBirthMs,
-        suspend: bool,
-    },
-    ControlService {
-        name: String,
-        action: ServiceAction,
-    },
-    ServiceStartType {
-        name: String,
-        start_type: StartType,
-    },
-    DeleteService {
-        name: String,
-    },
-    ServiceStartTypeRegistry {
-        name: String,
-        start_type: StartType,
-    },
-    CloseConnection {
-        local_address: String,
-        local_port: u16,
-        remote_address: String,
-        remote_port: u16,
-    },
-}
-
-impl Operation {
-    pub fn validate(&self) -> Result<(), ActionError> {
-        match self {
-            Self::DiskDetails { index } => {
-                if *index > 4095 {
-                    return Err(ActionError::Refused);
-                }
-            }
-            Self::FindHandles { .. } => {} // handle scans are not available here
-            Self::ApplyRule {
-                pid, create_time, ..
-            }
-            | Self::Terminate { pid, create_time }
-            | Self::Priority {
-                pid, create_time, ..
-            }
-            | Self::Efficiency {
-                pid, create_time, ..
-            }
-            | Self::MemoryPriority {
-                pid, create_time, ..
-            }
-            | Self::Suspend {
-                pid, create_time, ..
-            } => {
-                if *pid <= 1
-                    || *pid == std::process::id()
-                    || !matches!(create_time.birth(), BirthTime::Verified(_))
-                {
-                    return Err(ActionError::Refused);
-                }
-            }
-            Self::IoPriority {
-                pid,
-                create_time,
-                priority,
-            } => {
-                if *pid <= 1
-                    || *pid == std::process::id()
-                    || !matches!(create_time.birth(), BirthTime::Verified(_))
-                    || !priority.settable()
-                {
-                    return Err(ActionError::Refused);
-                }
-            }
-            _ => {}
-        }
-        Ok(())
-    }
-}
-
-#[derive(Debug, Serialize, Deserialize)]
-#[serde(tag = "kind", content = "value", rename_all = "camelCase")]
-pub enum Reply {
-    Done,
-    Priority(Priority),
-    Error(ActionError),
-}
-
-/// How the privileged service took an operation of the host.
-pub enum Routed {
-    Absent,
-    Outdated,
-    Replied(Box<Reply>),
-}
-
-/// No service runs, so the host acts with its own rights.
-pub fn route(_operation: Operation) -> Result<Routed, ServiceIssue> {
-    Ok(Routed::Absent)
 }
 
 // ---- Administrator start (not a macOS concept) ----------------------------
@@ -1284,6 +1133,7 @@ pub const MAX_SENSOR_POLL: u32 = 0;
 #[cfg(test)]
 mod tests {
     use super::*;
+    use argus_core::actions::ActionError;
     use argus_core::filelock::LockReport;
 
     #[test]
