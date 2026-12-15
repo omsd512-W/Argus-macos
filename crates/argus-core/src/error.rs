@@ -33,6 +33,8 @@ pub enum ActionError {
     DebuggerUnregistered,
     /// The service did not reach the stopped state within 20 seconds.
     ServiceStopTimeout,
+    /// The service is turned off: launchd starts it only once it is on.
+    ServiceDisabled,
     /// The packaged startup task is managed by the application.
     StartupManaged,
     /// The packaged startup task state cannot be confirmed.
@@ -47,6 +49,9 @@ pub enum ActionError {
     /// `SHFileOperationW` failed with a code of its own (`DE_*`), which is no
     /// Win32 error and has no system message.
     Shell { code: u32 },
+    /// `launchctl` failed: the status it ended with, an `errno` up to 106 and
+    /// a code of launchd's own above.
+    Launchd { code: i32 },
     /// The window took no part of the operation and gave no error code; also
     /// when Windows kept another application in front instead of the window.
     WindowRejected,
@@ -119,6 +124,7 @@ impl ActionError {
             Self::Ipv4Only => "IPv4 TCP connections only".into(),
             Self::DebuggerUnregistered => "no debugger registered".into(),
             Self::ServiceStopTimeout => "service did not stop within 20s".into(),
+            Self::ServiceDisabled => "service is disabled".into(),
             Self::StartupManaged => "startup task managed by app".into(),
             Self::StartupUnavailable => "startup task state unavailable".into(),
             Self::StartupChanged => "startup task state changed".into(),
@@ -129,6 +135,7 @@ impl ActionError {
             }
             Self::Os { code } => crate::diagnostics::code(*code).into(),
             Self::Shell { code } => format!("SHFileOperation {code:#x}").into(),
+            Self::Launchd { code } => format!("launchctl exit={code}").into(),
             Self::WindowRejected => "window operation rejected".into(),
             Self::DesktopShell => "desktop shell is not ended as a process".into(),
             Self::UnexpectedReply => "unexpected privileged service reply".into(),

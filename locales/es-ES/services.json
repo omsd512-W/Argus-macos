@@ -91,6 +91,7 @@
     "accessDenied@mac": "Permiso denegado. Los servicios del sistema requieren root y los incluidos en macOS están protegidos.",
     "notFound": "No se encontró el servicio.",
     "refused": "Argus no permite esta operación en el servicio.",
+    "serviceDisabled": "El servicio está deshabilitado. Habilítelo primero.",
     "serviceOutdated": "Acceso denegado. La versión del servicio privilegiado no es compatible; actualice el servicio e inténtelo de nuevo.",
     "accessDeniedPrivileged": "Windows ha rechazado la operación. Es posible que Windows o un programa de seguridad protejan este servicio.",
     "accessDeniedPrivileged@mac": "macOS ha rechazado esta acción. Es posible que el sistema proteja este servicio."

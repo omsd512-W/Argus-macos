@@ -44,6 +44,7 @@ pub(crate) fn format_action_error(error: &ActionError) -> Option<String> {
         ActionError::HandleScan(issue) => Some(format_handle_scan_issue(issue)),
         ActionError::Os { code } => Some(hresult_message(*code)),
         ActionError::Shell { code } => Some(shell_message(*code)),
+        ActionError::Launchd { code } => Some(launchd_message(*code)),
         ActionError::DesktopShell => Some(tr!("host.desktopShellTerminate")),
         ActionError::UnexpectedReply => Some(tr!("host.serviceReply")),
         ActionError::AccessDenied
@@ -54,6 +55,7 @@ pub(crate) fn format_action_error(error: &ActionError) -> Option<String> {
         | ActionError::StillSuspended
         | ActionError::UnsupportedPlatform
         | ActionError::WindowRejected
+        | ActionError::ServiceDisabled
         | ActionError::Failed => None,
     }
 }
@@ -69,6 +71,23 @@ pub(crate) fn hresult_message(code: u32) -> String {
 /// A code of `SHFileOperationW`'s own, for which the system has no message.
 fn shell_message(code: u32) -> String {
     format!("SHFileOperation 0x{code:X}")
+}
+
+/// The system's words for what `launchctl` ended with, and the code; the
+/// code alone where it is one of launchd's own, for which only `launchctl`
+/// has words.
+fn launchd_message(code: i32) -> String {
+    /// The last `errno`; `strerror` calls what follows unknown.
+    const ERRNO_LAST: i32 = 106;
+    let shown = format!("launchctl {code}");
+    if !(1..=ERRNO_LAST).contains(&code) {
+        return tr!("app.osCode", code = shown);
+    }
+    let text = std::io::Error::from_raw_os_error(code).to_string();
+    let text = text
+        .strip_suffix(&format!(" (os error {code})"))
+        .unwrap_or(&text);
+    tr!("app.osError", error = text, code = shown)
 }
 
 pub(crate) fn format_handle_failure(failure: &HandleFailure) -> String {

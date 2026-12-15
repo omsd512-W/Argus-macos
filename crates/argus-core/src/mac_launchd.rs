@@ -8,8 +8,8 @@
 use std::{
     collections::HashMap,
     path::{Path, PathBuf},
-    process::Command,
-    time::Duration,
+    process::{Command, Output},
+    time::{Duration, Instant},
 };
 
 use plist::{Dictionary, Value};
@@ -260,6 +260,118 @@ impl Loaded {
     }
 }
 
+/// Where a job stands with its domain.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Standing {
+    Unloaded,
+    /// Told to end and not gone yet. Its domain still lists it, with its
+    /// process, but starts nothing for it and refuses to load it again.
+    Ending,
+    Loaded,
+}
+
+impl Standing {
+    /// How long a job may take to end, as for a service of Windows. launchd
+    /// kills one that ignores its signal after 5 s, unless the definition
+    /// gives it longer.
+    const ENDS_WITHIN: Duration = Duration::from_secs(20);
+
+    fn read(domain: Domain, label: &str) -> Result<Self, ActionError> {
+        let output = run(&["print", &domain.target(label)])?;
+        match output.status.code() {
+            Some(0) => Ok(Self::of(&String::from_utf8_lossy(&output.stdout))),
+            // An answer here, no failure to take note of.
+            Some(NO_SUCH_SERVICE) => Ok(Self::Unloaded),
+            _ => Err(failed("print", &output)),
+        }
+    }
+
+    fn of(text: &str) -> Self {
+        // `SIGTERMed`, then `SIGKILLed`.
+        if field(text, "state").is_some_and(|state| state.starts_with("SIG")) {
+            Self::Ending
+        } else {
+            Self::Loaded
+        }
+    }
+
+    /// Where a job stands once it is not about to end.
+    pub(crate) fn settled(domain: Domain, label: &str) -> Result<Self, ActionError> {
+        Self::wait(
+            Self::ENDS_WITHIN,
+            || Self::read(domain, label),
+            |standing| standing != Self::Ending,
+        )
+    }
+
+    /// Asks `read` until `done` with what it says, `limit` long at most.
+    fn wait(
+        limit: Duration,
+        mut read: impl FnMut() -> Result<Self, ActionError>,
+        done: impl Fn(Self) -> bool,
+    ) -> Result<Self, ActionError> {
+        const LONGEST: Duration = Duration::from_millis(250);
+        let until = Instant::now() + limit;
+        // Most jobs end at once.
+        let mut pause = Duration::from_millis(10);
+        loop {
+            let standing = read()?;
+            if done(standing) {
+                return Ok(standing);
+            }
+            let left = until.saturating_duration_since(Instant::now());
+            if left.is_zero() {
+                return Err(ActionError::ServiceStopTimeout);
+            }
+            std::thread::sleep(pause.min(left));
+            pause = (pause * 2).min(LONGEST);
+        }
+    }
+}
+
+/// Loads a job from its definition; launchd starts it then if that says so.
+pub(crate) fn load(domain: Domain, job: &Job) -> Result<(), ActionError> {
+    // launchd says no more of a job that is off than of one it cannot read.
+    if !Loaded::read(domain)?.enabled(&job.label, job.disabled) {
+        return Err(ActionError::ServiceDisabled);
+    }
+    let file = job.file.to_str().ok_or(ActionError::Failed)?;
+    match launchctl(&["bootstrap", &domain.name(), file]) {
+        // Nor does it tell anyone but root why it loads nothing for them
+        // into the system's domain.
+        Err(ActionError::Launchd { code: 5 }) if domain == Domain::System => {
+            Err(ActionError::AccessDenied)
+        }
+        outcome => outcome.map(drop),
+    }
+}
+
+/// Ends a job and unloads it, and returns once it is gone: launchd itself
+/// answers before that (`Standing::Ending`).
+pub(crate) fn unload(domain: Domain, label: &str) -> Result<(), ActionError> {
+    /// `EINPROGRESS`: it was already on its way.
+    const IN_PROGRESS: i32 = 36;
+    match launchctl(&["bootout", &domain.target(label)]) {
+        Ok(_) | Err(ActionError::Launchd { code: IN_PROGRESS }) => Standing::wait(
+            Standing::ENDS_WITHIN,
+            || Standing::read(domain, label),
+            |standing| standing == Standing::Unloaded,
+        )
+        .map(drop),
+        Err(error) => Err(error),
+    }
+}
+
+/// The value of a job's own line `name = value` in what is printed of it;
+/// those of the blocks within are indented further.
+fn field<'a>(text: &'a str, name: &str) -> Option<&'a str> {
+    text.lines().find_map(|line| {
+        line.strip_prefix('\t')?
+            .strip_prefix(name)?
+            .strip_prefix(" = ")
+    })
+}
+
 /// A job an application registered for itself, which no folder defines.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Registered {
@@ -276,13 +388,7 @@ impl Registered {
     }
 
     fn of(text: &str) -> Option<Self> {
-        let field = |name: &str| {
-            text.lines().find_map(|line| {
-                line.strip_prefix('\t')?
-                    .strip_prefix(name)?
-                    .strip_prefix(" = ")
-            })
-        };
+        let field = |name| field(text, name);
         if field("managed_by")? != "com.apple.xpc.ServiceManagement" {
             return None;
         }
@@ -300,33 +406,52 @@ impl Registered {
 
 /// Runs `launchctl` and gives what it prints.
 pub(crate) fn launchctl(arguments: &[&str]) -> Result<String, ActionError> {
-    // It waits for a job it stops to end, which takes launchd 20 s at most.
-    let output = crate::mac_tools::output(
+    let output = run(arguments)?;
+    if output.status.success() {
+        return Ok(String::from_utf8_lossy(&output.stdout).into_owned());
+    }
+    Err(failed(arguments[0], &output))
+}
+
+fn run(arguments: &[&str]) -> Result<Output, ActionError> {
+    // `kickstart -k` waits for the job it starts again to end. Nothing else
+    // asked of it takes long.
+    crate::mac_tools::output(
         Command::new("/bin/launchctl")
             .args(arguments)
             .env("LC_ALL", "C"),
         Duration::from_secs(30),
     )
-    .map_err(|_| ActionError::Failed)?;
-    if output.status.success() {
-        return Ok(String::from_utf8_lossy(&output.stdout).into_owned());
-    }
-    let code = output.status.code().unwrap_or(-1);
-    crate::diagnostics::warn("launchctl", format!("verb={}; exit={code}", arguments[0]));
-    Err(failure(code, &String::from_utf8_lossy(&output.stderr)))
+    .map_err(|_| ActionError::Failed)
 }
 
-/// What a failure means; `launchctl error <code>` names the codes.
-fn failure(code: i32, message: &str) -> ActionError {
+/// Takes note of a failure. What was printed may name files of the user's:
+/// the code says as much.
+fn failed(verb: &str, output: &Output) -> ActionError {
+    let code = output.status.code();
+    crate::diagnostics::warn(
+        "launchctl",
+        format!("verb={verb}; exit={}", code.unwrap_or(-1)),
+    );
+    failure(code, &String::from_utf8_lossy(&output.stderr))
+}
+
+const NO_SUCH_SERVICE: i32 = 113;
+
+/// What a failure means; `launchctl error <code>` names the codes. None is
+/// that of a run that was cut short.
+fn failure(code: Option<i32>, message: &str) -> ActionError {
     match code {
         // Not permitted, as such and by System Integrity Protection.
-        1 | 13 | 150 => ActionError::AccessDenied,
+        Some(1 | 13 | 150) => ActionError::AccessDenied,
         // No such process, and no such service in the domain.
-        3 | 113 => ActionError::NotFound,
+        Some(3 | NO_SUCH_SERVICE) => ActionError::NotFound,
+        Some(119) => ActionError::ServiceDisabled,
         _ if message.contains("not permitted") || message.contains("not privileged") => {
             ActionError::AccessDenied
         }
-        _ => ActionError::Failed,
+        Some(code) => ActionError::Launchd { code },
+        None => ActionError::Failed,
     }
 }
 
@@ -474,16 +599,61 @@ mod tests {
 
     #[test]
     fn failures_are_told_by_code_then_message() {
-        assert!(matches!(failure(150, ""), ActionError::AccessDenied));
-        assert!(matches!(failure(113, ""), ActionError::NotFound));
-        assert!(matches!(
-            failure(125, "Boot-out failed: Operation not permitted"),
-            ActionError::AccessDenied
-        ));
-        assert!(matches!(
-            failure(5, "Input/output error"),
-            ActionError::Failed
-        ));
+        for (code, message, error) in [
+            (Some(150), "", ActionError::AccessDenied),
+            (Some(113), "", ActionError::NotFound),
+            (Some(119), "", ActionError::ServiceDisabled),
+            (
+                Some(125),
+                "Boot-out failed: Operation not permitted",
+                ActionError::AccessDenied,
+            ),
+            (
+                Some(5),
+                "Bootstrap failed: 5: Input/output error",
+                ActionError::Launchd { code: 5 },
+            ),
+            (None, "", ActionError::Failed),
+        ] {
+            assert_eq!(failure(code, message), error, "{code:?}");
+        }
+    }
+
+    #[test]
+    fn a_job_told_to_end_is_not_taken_for_a_loaded_one() {
+        let printed = |state: &str| {
+            format!(
+                "gui/501/a.b = {{\n\tactive count = 1\n\tstate = {state}\n\n\tendpoints = {{\n\t\tstate = SIGTERMed\n\t}}\n}}\n"
+            )
+        };
+        for (state, standing) in [
+            ("running", Standing::Loaded),
+            ("not running", Standing::Loaded),
+            ("spawn scheduled", Standing::Loaded),
+            ("SIGTERMed", Standing::Ending),
+            ("SIGKILLed", Standing::Ending),
+        ] {
+            assert_eq!(Standing::of(&printed(state)), standing, "{state}");
+        }
+    }
+
+    #[test]
+    fn a_job_is_waited_for_until_it_is_gone_or_the_time_is_up() {
+        use Standing::{Ending, Loaded, Unloaded};
+        let long = Duration::from_secs(60);
+        let mut told = [Ending, Ending, Unloaded, Loaded].into_iter();
+        let gone = Standing::wait(long, || Ok(told.next().unwrap()), |one| one == Unloaded);
+        assert_eq!(gone, Ok(Unloaded));
+        assert_eq!(told.next(), Some(Loaded), "asked no more than needed");
+
+        let stuck = Standing::wait(
+            Duration::from_millis(30),
+            || Ok(Ending),
+            |one| one != Ending,
+        );
+        assert_eq!(stuck, Err(ActionError::ServiceStopTimeout));
+        let denied = Standing::wait(long, || Err(ActionError::AccessDenied), |_| true);
+        assert_eq!(denied, Err(ActionError::AccessDenied));
     }
 
     #[test]

@@ -91,6 +91,7 @@
     "accessDenied@mac": "Keine Berechtigung. Systemdienste erfordern root, und die von macOS mitgelieferten sind vom System geschützt.",
     "notFound": "Der Dienst wurde nicht gefunden.",
     "refused": "Argus lässt diesen Vorgang für den Dienst nicht zu.",
+    "serviceDisabled": "Der Dienst ist deaktiviert. Aktivieren Sie ihn zuerst.",
     "serviceOutdated": "Zugriff verweigert. Die Version des privilegierten Dienstes ist nicht kompatibel; aktualisieren Sie den Dienst und versuchen Sie es erneut.",
     "accessDeniedPrivileged": "Windows hat den Vorgang abgelehnt. Möglicherweise schützt Windows oder eine Sicherheitssoftware diesen Dienst.",
     "accessDeniedPrivileged@mac": "macOS hat die Aktion abgelehnt. Der Dienst ist möglicherweise vom System geschützt."

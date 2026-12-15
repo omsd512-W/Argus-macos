@@ -91,6 +91,7 @@
     "accessDenied@mac": "没有权限。系统服务需要 root 权限，macOS 自带的服务受系统保护。",
     "notFound": "未找到该服务。",
     "refused": "Argus 不允许对该服务执行此操作。",
+    "serviceDisabled": "该服务已禁用，请先启用。",
     "serviceOutdated": "访问被拒绝。特权服务版本不兼容，请更新服务后重试。",
     "accessDeniedPrivileged": "Windows 拒绝了此操作。该服务可能受系统或安全软件保护。",
     "accessDeniedPrivileged@mac": "macOS 拒绝了此操作。该服务可能受系统保护。"

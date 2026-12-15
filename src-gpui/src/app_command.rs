@@ -148,12 +148,14 @@ impl HostActionError {
             Self::Action(ActionError::Ipv4Only) => "ipv4Only",
             Self::Action(ActionError::DebuggerUnregistered) => "debuggerUnregistered",
             Self::Action(ActionError::ServiceStopTimeout) => "serviceStopTimeout",
+            Self::Action(ActionError::ServiceDisabled) => "serviceDisabled",
             Self::Action(ActionError::StartupManaged) => "startupManaged",
             Self::Action(ActionError::StartupUnavailable) => "startupUnavailable",
             Self::Action(ActionError::StartupChanged) => "startupChanged",
             Self::Action(ActionError::HandleScan(_)) => "handleScan",
             Self::Action(ActionError::Os { .. }) => "os",
             Self::Action(ActionError::Shell { .. }) => "shell",
+            Self::Action(ActionError::Launchd { .. }) => "launchd",
             Self::Action(ActionError::WindowRejected) => "windowRejected",
             Self::Action(ActionError::DesktopShell) => "desktopShell",
             Self::Action(ActionError::UnexpectedReply) => "unexpectedReply",
@@ -214,6 +216,7 @@ impl HostActionError {
             Self::Action(
                 ActionError::Os { .. }
                 | ActionError::Shell { .. }
+                | ActionError::Launchd { .. }
                 | ActionError::DesktopShell
                 | ActionError::UnexpectedReply,
             )
@@ -1991,11 +1994,20 @@ mod tests {
                 .as_deref(),
             Some("SHFileOperation 0x7C")
         );
+        // An error number is shown with the system's words, a code of
+        // launchd's own alone.
+        for code in [5, 125] {
+            let launchd = HostActionError::Action(ActionError::Launchd { code });
+            let text = launchd.cause().unwrap_or_default().into_owned();
+            assert!(text.contains(&format!("launchctl {code}")), "{text}");
+            assert!(!text.contains("os error"), "{text}");
+        }
         assert!(HostActionError::Routing("x".into()).cause().is_some());
         // These have a text of their own for each action, or none.
         for error in [
             HostActionError::Action(ActionError::AccessDenied),
             HostActionError::Action(ActionError::WindowRejected),
+            HostActionError::Action(ActionError::ServiceDisabled),
             HostActionError::Action(ActionError::Failed),
             HostActionError::Message("x".into()),
             HostActionError::ServiceOutdated,

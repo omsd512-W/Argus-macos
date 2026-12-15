@@ -15,7 +15,7 @@ use std::{
 use super::{ServiceAction, ServiceInfo, StartType};
 use crate::{
     actions::ActionError,
-    mac_launchd::{Domain, Job, Loaded, folders, jobs, launchctl},
+    mac_launchd::{Domain, Job, Loaded, Standing, folders, jobs, launchctl, load, unload},
 };
 
 /// Some nine hundred property lists define the jobs. They are read again when
@@ -119,19 +119,8 @@ impl ServiceCatalog {
         let target = domain.target(label);
         match action {
             ServiceAction::Start | ServiceAction::Restart => {
-                // Stopping unloads a job, so starting has to load it again.
-                let loaded = Loaded::read(domain)?.jobs.contains_key(label);
-                if !loaded {
-                    let job = self.definition(domain, label);
-                    let file = job.ok_or(ActionError::NotFound)?.file;
-                    let file = file.to_str().ok_or(ActionError::Failed)?;
-                    launchctl(&["bootstrap", &domain.name(), file])?;
-                }
-                if loaded && action == ServiceAction::Restart {
-                    launchctl(&["kickstart", "-k", &target])?;
-                } else {
-                    launchctl(&["kickstart", &target])?;
-                }
+                let again = action == ServiceAction::Restart;
+                start(domain, label, again, || self.definition(domain, label))?;
             }
             // Ending its process instead would have launchd start the next one
             // for every job it keeps running. A job no file defines, though,
@@ -139,7 +128,7 @@ impl ServiceCatalog {
             // submitted it as it ran.
             ServiceAction::Stop => {
                 if self.definition(domain, label).is_some() {
-                    launchctl(&["bootout", &target])?;
+                    unload(domain, label)?;
                 } else {
                     launchctl(&["kill", "SIGTERM", &target])?;
                 }
@@ -158,6 +147,23 @@ impl ServiceCatalog {
         };
         launchctl(&[verb, &domain.target(label)]).map(drop)
     }
+}
+
+/// Starts a job, loading it first if it is not: stopping unloads it. With
+/// `again`, one that runs is ended before.
+fn start(
+    domain: Domain,
+    label: &str,
+    again: bool,
+    definition: impl FnOnce() -> Option<Job>,
+) -> Result<(), ActionError> {
+    let target = domain.target(label);
+    if Standing::settled(domain, label)? == Standing::Unloaded {
+        load(domain, &definition().ok_or(ActionError::NotFound)?)?;
+    } else if again {
+        return launchctl(&["kickstart", "-k", &target]).map(drop);
+    }
+    launchctl(&["kickstart", &target]).map(drop)
 }
 
 /// Nothing is kept beyond the catalog itself.
@@ -268,5 +274,85 @@ mod tests {
                 Err(ActionError::NotFound)
             ));
         }
+    }
+
+    /// A job of its own loaded into this session, and gone when this is.
+    struct OwnJob(Job);
+
+    impl OwnJob {
+        fn new(name: &str, command: &str) -> Self {
+            let label = format!("dev.argus.taskmanager.test.{name}.{}", std::process::id());
+            let file = std::env::temp_dir().join(format!("{label}.plist"));
+            let text = format!(
+                r#"<?xml version="1.0" encoding="UTF-8"?>
+<plist version="1.0"><dict>
+<key>Label</key><string>{label}</string>
+<key>ProgramArguments</key><array>
+<string>/bin/sh</string><string>-c</string><string>{command}</string>
+</array>
+<key>RunAtLoad</key><true/><key>KeepAlive</key><true/>
+</dict></plist>"#
+            );
+            std::fs::write(&file, text).unwrap();
+            Self(Job::read(&file).unwrap())
+        }
+
+        fn start(&self) -> Result<(), ActionError> {
+            start(Domain::gui(), &self.0.label, false, || Some(self.0.clone()))
+        }
+
+        fn pid(&self) -> Option<u32> {
+            let loaded = Loaded::read(Domain::gui()).unwrap();
+            loaded.jobs.get(&self.0.label).copied()
+        }
+    }
+
+    impl Drop for OwnJob {
+        fn drop(&mut self) {
+            let _ = unload(Domain::gui(), &self.0.label);
+            let _ = std::fs::remove_file(&self.0.file);
+        }
+    }
+
+    /// Stopped and started again at once, however long the job takes to end.
+    #[test]
+    #[ignore = "loads jobs into this session's launchd, and waits for them to end"]
+    fn a_stopped_job_starts_again() {
+        for (name, command) in [
+            ("prompt", "exec sleep 1000"),
+            (
+                "slow",
+                "trap 'sleep 1; exit 0' TERM; while :; do sleep 0.1; done",
+            ),
+            ("deaf", "trap '' TERM; while :; do sleep 1; done"),
+        ] {
+            let job = OwnJob::new(name, command);
+            let target = Domain::gui().target(&job.0.label);
+            job.start().unwrap();
+            std::thread::sleep(Duration::from_millis(500));
+            let first = job.pid().filter(|pid| *pid > 0).expect(name);
+
+            unload(Domain::gui(), &job.0.label).unwrap();
+            assert_eq!(job.pid(), None, "{name} is gone once stopped");
+            job.start().unwrap();
+            std::thread::sleep(Duration::from_millis(500));
+            let second = job.pid().filter(|pid| *pid > 0).expect(name);
+            assert_ne!(first, second, "{name}");
+
+            // Stopped by someone else, who does not wait for it to end.
+            launchctl(&["bootout", &target]).unwrap();
+            job.start().unwrap();
+            std::thread::sleep(Duration::from_millis(500));
+            let third = job.pid().filter(|pid| *pid > 0).expect(name);
+            assert_ne!(second, third, "{name}");
+        }
+    }
+
+    #[test]
+    fn a_job_that_is_off_is_told_from_one_that_fails() {
+        let mut job = OwnJob::new("off", "exec sleep 1000");
+        job.0.disabled = true;
+        assert_eq!(job.start(), Err(ActionError::ServiceDisabled));
+        assert_eq!(job.pid(), None);
     }
 }

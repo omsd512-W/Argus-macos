@@ -1762,6 +1762,10 @@ mod tests {
             json(ActionError::Shell { code: 0x7C }),
             r#"{"kind":"shell","message":{"code":124}}"#
         );
+        assert_eq!(
+            json(ActionError::Launchd { code: 5 }),
+            r#"{"kind":"launchd","message":{"code":5}}"#
+        );
         assert_eq!(json(ActionError::Failed), r#"{"kind":"failed"}"#);
         assert!(matches!(
             serde_json::from_str(r#"{"kind":"stillSuspended"}"#),

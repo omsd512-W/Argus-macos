@@ -444,6 +444,7 @@ mod tests {
                 "notFound",
                 "refused",
                 "serviceOutdated",
+                "serviceDisabled",
                 "accessDeniedPrivileged",
             ] {
                 let cause = format!("services.cause.{kind}");
