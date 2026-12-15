@@ -149,7 +149,7 @@ pub use gpu_shares::GpuAdapterUse;
 pub use index::{Gap, sweep_index_cache};
 pub use reading::{FrameProcess, HistoryFrame, ProgramCount, frame, range};
 pub use recorder::{HistoryRecorder, recent_memory};
-pub use series::{Column, HistorySeries, SERIES_BUCKETS_MS, series};
+pub use series::{Column, HistorySeries, SERIES_BUCKETS_MS, series, series_for_points};
 pub use table::{HistoryTable, TableProcess, TableSort, table, table_sorted};
 pub use usage::{Breakdown, HistoryEstimate, HistoryUsage, usage, usage_with};
 

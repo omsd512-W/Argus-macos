@@ -37,33 +37,45 @@ pub struct HistorySeries {
     pub settled: i64,
 }
 #[derive(Clone, Copy)]
-pub(super) struct Band {
+pub(super) struct Band<N = u32> {
     pub(super) sum: f64,
     pub(super) low: f64,
     pub(super) high: f64,
-    pub(super) n: u32,
+    pub(super) n: N,
 }
-impl Default for Band {
+impl<N: Default> Default for Band<N> {
     fn default() -> Self {
         Self {
             sum: 0.,
             low: f64::INFINITY,
             high: f64::NEG_INFINITY,
-            n: 0,
+            n: N::default(),
         }
     }
 }
-impl Band {
+impl<N: From<u32> + std::ops::AddAssign> Band<N> {
     pub(super) fn add(&mut self, v: f64) {
         self.add_over(v, 1);
     }
 
     pub(super) fn add_over(&mut self, v: f64, weight: u32) {
         if weight > 0 && v.is_finite() {
-            self.n = self.n.saturating_add(weight);
+            self.n += N::from(weight);
             self.sum += v * f64::from(weight);
             self.low = self.low.min(v);
             self.high = self.high.max(v);
+        }
+    }
+}
+// A stored minute or roll always fits a u32. A query can span 400 days
+// (34,560,000,000 ms) and part of a minute's valid coverage.
+impl Band<f64> {
+    fn fold(&mut self, v: &Band, scale: f64) {
+        if v.n > 0 {
+            self.n += f64::from(v.n) * scale;
+            self.sum += v.sum * scale;
+            self.low = self.low.min(v.low);
+            self.high = self.high.max(v.high);
         }
     }
 }
@@ -75,7 +87,7 @@ struct Bucket {
     frame: i64,
     peak: i64,
     max: f64,
-    bands: Vec<Band>,
+    bands: Vec<Band<f64>>,
 }
 impl Bucket {
     fn new(ts: i64, span: i64, n: usize) -> Self {
@@ -101,7 +113,7 @@ impl Bucket {
             b.add_over(v, weight);
         }
     }
-    fn emit(self, out: &mut HistorySeries) {
+    fn emit(self, out: &mut HistorySeries, extrema: bool) {
         // Raw samples and clock changes can produce more timestamps than aligned bins.
         if out.ts.len() >= MAX_BUCKETS || (out.ts.len() + 1) * self.bands.len() > MAX_QUERY_CELLS {
             return;
@@ -117,14 +129,15 @@ impl Bucket {
         for (b, (key, col)) in self.bands.into_iter().zip(&mut out.series) {
             // As in minute records, the peak of several intervals is the
             // highest of their peaks.
-            col.mean.push((b.n > 0).then(|| {
+            col.mean.push((b.n > 0.).then(|| {
                 if cfg!(target_os = "macos") && key == "cpuPeak" {
                     b.high
                 } else {
-                    b.sum / f64::from(b.n)
+                    b.sum / b.n
                 }
             }));
-            if out.bucket >= 10_000
+            if extrema
+                || out.bucket >= 10_000
                 || self.span >= MINUTE_MS
                 || !col.low.is_empty()
                 || (cfg!(target_os = "macos") && out.bucket >= FRAME_MS)
@@ -142,15 +155,19 @@ impl Bucket {
 
 impl Bucket {
     #[cfg(target_os = "macos")]
-    fn include(&mut self, r: &Reading<'_>, ids: &[usize], peak: usize, ms: u32) {
-        self.update(r.ts(), r.get(peak), ids.iter().map(|&j| r.get(j)), ms);
+    fn include(&mut self, r: &Reading<'_>, ids: &[usize], peak: usize, ms: u32, covered: i64) {
         if let Reading::Minute(_, bands) = r {
-            for (b, j) in self.bands.iter_mut().zip(ids) {
-                if let Some(v) = bands.get(*j).filter(|v| v.n > 0) {
-                    b.low = b.low.min(v.low);
-                    b.high = b.high.max(v.high);
+            self.update(r.ts(), r.get(peak), std::iter::empty(), 1);
+            // The minute knows each channel's own valid time. A sparse
+            // channel must not get the weight of every recorded interval.
+            let scale = f64::from(ms) / covered as f64;
+            for (b, &j) in self.bands.iter_mut().zip(ids) {
+                if let Some(v) = bands.get(j) {
+                    b.fold(v, scale);
                 }
             }
+        } else {
+            self.update(r.ts(), r.get(peak), ids.iter().map(|&j| r.get(j)), ms);
         }
     }
 
@@ -164,15 +181,14 @@ impl Bucket {
         }
         for (band, &id) in self.bands.iter_mut().zip(ids) {
             if let Some(b) = r.bands.get(id) {
-                let scale = if cfg!(target_os = "macos") {
-                    FRAME_MS as u32
-                } else {
-                    1
-                };
-                band.n = band.n.saturating_add(b.n.saturating_mul(scale));
-                band.sum += b.sum * f64::from(scale);
-                band.low = band.low.min(b.low);
-                band.high = band.high.max(b.high);
+                band.fold(
+                    b,
+                    if cfg!(target_os = "macos") {
+                        FRAME_MS as f64
+                    } else {
+                        1.
+                    },
+                );
             }
         }
     }
@@ -209,7 +225,7 @@ fn bucket_at<'a>(
     if acc.as_ref().is_some_and(|b| b.ts != ts)
         && let Some(b) = acc.take()
     {
-        b.emit(out);
+        b.emit(out, false);
     }
     acc.get_or_insert_with(|| Bucket::new(ts, span, n))
 }
@@ -294,6 +310,101 @@ pub fn series(
     origin: i64,
     keys: &[String],
 ) -> HistorySeries {
+    if !SERIES_BUCKETS_MS.contains(&bucket) {
+        return HistorySeries {
+            bucket,
+            settled: from,
+            ..Default::default()
+        };
+    }
+    read_series(dir, from, to, bucket, origin, keys)
+}
+
+/// A point-limited query uses the final width while the valid time of each
+/// channel is still known. A chart's six-hour preset is not a limit here.
+pub fn series_for_points(
+    dir: &Path,
+    from: i64,
+    to: i64,
+    points: usize,
+    keys: &[String],
+) -> HistorySeries {
+    if !(1..=MAX_BUCKETS).contains(&points) || from >= to || to.abs_diff(from) > 400 * DAY_MS as u64
+    {
+        return HistorySeries::default();
+    }
+    let wanted = to.abs_diff(from).div_ceil(points as u64);
+    let widths = &SERIES_BUCKETS_MS;
+    let index = widths.partition_point(|&ms| ms < wanted as i64);
+    let preset = widths[index.min(widths.len() - 1)];
+    let width = wanted.div_ceil(preset as u64) as i64 * preset;
+    let timed = cfg!(target_os = "macos") && preset >= FRAME_MS;
+    let bucket = if timed { width } else { preset };
+    let result = read_series(dir, from, to - i64::from(timed), bucket, from, keys);
+    if result.ts.len() <= points {
+        return result;
+    }
+    // Raw, subsecond samples can outnumber their bins. The end point
+    // belongs to the final group. Windows keeps its sample-count means.
+    let mut out = HistorySeries {
+        bucket: width,
+        series: keys
+            .iter()
+            .cloned()
+            .map(|k| (k, Column::default()))
+            .collect(),
+        gaps: result.gaps,
+        settled: result.settled,
+        merged_days: result.merged_days,
+        ..Default::default()
+    };
+    let mut acc: Option<Bucket> = None;
+    for (i, &ts) in result.ts.iter().enumerate() {
+        let group = ts.max(from).abs_diff(from) / width as u64;
+        let at = from + (group.min(points as u64 - 1) as i64) * width;
+        if acc.as_ref().is_some_and(|b| b.ts != at)
+            && let Some(b) = acc.take()
+        {
+            b.emit(&mut out, true);
+        }
+        let bin = acc.get_or_insert_with(|| Bucket::new(at, width, result.series.len()));
+        let peak = result
+            .series
+            .get("cpuPeak")
+            .and_then(|col| col.mean[i])
+            .unwrap_or(0.);
+        bin.update(
+            result.frame[i],
+            peak,
+            result
+                .series
+                .values()
+                .map(|c| c.mean[i].unwrap_or(f64::NAN)),
+            1,
+        );
+        for (b, c) in bin.bands.iter_mut().zip(result.series.values()) {
+            if let Some(high) = c.high.get(i).copied().flatten() {
+                b.high = b.high.max(high);
+            }
+            if let Some(low) = c.low.get(i).copied().flatten() {
+                b.low = b.low.min(low);
+            }
+        }
+    }
+    if let Some(b) = acc {
+        b.emit(&mut out, true);
+    }
+    out
+}
+
+fn read_series(
+    dir: &Path,
+    from: i64,
+    to: i64,
+    bucket: i64,
+    origin: i64,
+    keys: &[String],
+) -> HistorySeries {
     let _read = maintenance::PUBLICATION
         .read()
         .unwrap_or_else(|e| e.into_inner());
@@ -314,7 +425,7 @@ pub fn series(
             .collect(),
         ..Default::default()
     };
-    if to < from || !SERIES_BUCKETS_MS.contains(&bucket) {
+    if to < from {
         return out;
     }
     let first = align(from, origin, bucket);
@@ -398,19 +509,20 @@ pub fn series(
                     }
                     #[cfg(target_os = "macos")]
                     if !raw {
-                        let mut add = |a: i64, b: i64| {
+                        let mut add = |a: i64, b: i64, covered: i64| {
                             let span = a.max(first)..b.min(limit.saturating_add(1));
                             distribute(acc, out, origin, span, |bin, ms| {
-                                bin.include(&r, &ids, peak, ms)
+                                bin.include(&r, &ids, peak, ms, covered)
                             });
                         };
                         if idx.version == MINUTE_VERSION {
                             let Some(minute) = d.minute(i) else { continue };
+                            let covered = minute.intervals().map(|(a, b)| b - a).sum();
                             for (a, b) in minute.intervals() {
-                                add(a, b);
+                                add(a, b, covered);
                             }
                         } else {
-                            add(ts, ts + r.span());
+                            add(ts, ts + r.span(), r.span());
                         }
                         continue;
                     }
@@ -430,11 +542,8 @@ pub fn series(
                     if let Reading::Minute(_, bands) = &r {
                         bin.update(ts, r.get(peak), std::iter::empty(), 1);
                         for (b, j) in bin.bands.iter_mut().zip(&ids) {
-                            if let Some(v) = bands.get(*j).filter(|b| b.n > 0) {
-                                b.n = b.n.saturating_add(v.n);
-                                b.sum += v.sum;
-                                b.low = b.low.min(v.low);
-                                b.high = b.high.max(v.high);
+                            if let Some(v) = bands.get(*j) {
+                                b.fold(v, 1.);
                             }
                         }
                     } else {
@@ -522,7 +631,7 @@ pub fn series(
         bin.update(frame, get(peak), ids.iter().map(|&j| get(j)), 1);
     }
     if let Some(b) = acc {
-        b.emit(&mut out);
+        b.emit(&mut out, false);
     }
     out.gaps = if live.samples.front().is_some_and(|s| s.ts < from) {
         Vec::new()
@@ -543,6 +652,52 @@ pub fn series(
 mod tests {
     use super::*;
     use crate::history::tests::{snapshot, temp_dir};
+
+    #[test]
+    fn a_bucket_holds_four_hundred_days_of_milliseconds() {
+        let mut bucket = Bucket::new(0, 400 * DAY_MS, 1);
+        for day in 0..400 {
+            bucket.update(
+                day * DAY_MS,
+                80.,
+                [if day < 300 { 10. } else { 50. }].into_iter(),
+                DAY_MS as u32,
+            );
+        }
+        let mut result = HistorySeries {
+            series: [("cpu".to_string(), Column::default())].into(),
+            ..Default::default()
+        };
+        bucket.emit(&mut result, true);
+        assert_eq!(result.series["cpu"].mean, [Some(20.)]);
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn a_sparse_channel_keeps_its_weight_across_minutes() {
+        let dir = temp_dir("series-sparse");
+        let start = 20_737 * DAY_MS;
+        let mut rec = HistoryRecorder::new(dir.clone());
+        for frame in 0..=24 {
+            let mut s = snapshot(start + frame * FRAME_MS, 10., vec![]);
+            s.hardware.cpu_mhz = match frame {
+                0..6 => Some(1000),
+                12..24 => Some(2500),
+                _ => None,
+            };
+            rec.record(&s);
+        }
+        rec.stop(false);
+        let check = || {
+            let out = series_for_points(&dir, start, start + 120_000, 1, &["cpuClock".to_string()]);
+            assert_eq!(out.series["cpuClock"].mean, [Some(2000.)]);
+            assert_eq!(out.series["cpuClock"].high, [Some(2500.)]);
+        };
+        check();
+        minute::merge(&dir, start / DAY_MS, 20).unwrap();
+        check();
+        fs::remove_dir_all(dir).unwrap();
+    }
 
     #[test]
     fn live_cutover_owns_whole_buckets_and_alignment_survives_panning() {

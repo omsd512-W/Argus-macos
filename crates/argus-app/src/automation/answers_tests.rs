@@ -724,6 +724,30 @@ fn a_series_of_complete_frames_ends_before_the_next_frame() {
     assert_eq!(answer["series"]["cpu"]["max"], json!([10., 20.]));
 }
 
+#[cfg(target_os = "macos")]
+#[test]
+fn a_seven_hour_query_counts_each_recorded_second_once() {
+    let from = NOW - 7 * 3_600_000;
+    let answer = recorded_answer(
+        "seven-hours",
+        Query::HistorySeries {
+            keys: vec!["cpu".into(), "cpuPeak".into()],
+            from,
+            to: NOW,
+            points: 1,
+        },
+        |rec| {
+            for at in (from..=NOW).step_by(5000) {
+                record_cpu(rec, at, if at - from < 6 * 3_600_000 { 10. } else { 80. });
+            }
+            rec.stop(false);
+        },
+    );
+    assert_eq!(answer["series"]["cpu"]["mean"], json!([20.]));
+    assert_eq!(answer["series"]["cpu"]["max"], json!([80.]));
+    assert_eq!(answer["series"]["cpuPeak"]["mean"], json!([80.]));
+}
+
 #[test]
 fn long_series_combines_core_buckets_and_keeps_gaps() {
     let from = NOW - MAX_RANGE_MS;
