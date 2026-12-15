@@ -558,3 +558,104 @@ fn settings_given_before_the_first_sample_change_none_of_the_amounts() {
         }
     }
 }
+
+/// The machine's one disk writes `bytes` a second.
+fn writing(mut s: Snapshot, bytes: u64) -> Snapshot {
+    s.hardware.disks = vec![crate::hardware::DiskStats {
+        info: Arc::new(crate::hardware::DiskInfo {
+            index: 0,
+            history_id: "test".into(),
+            model: "Test".into(),
+            size: 1 << 40,
+            bus: "nvme",
+            ssd: Some(true),
+            removable: false,
+            volumes: Vec::new(),
+        }),
+        active: Some(0.),
+        read: Some(0),
+        write: Some(bytes),
+        response_ms: None,
+        temperature: None,
+        temperature_warning: None,
+        performance_volumes: None,
+    }];
+    s
+}
+
+/// Every frame from `from` to `to`, those that begin within a 5 s slot too.
+fn every_frame(dir: &Path, from: i64, to: i64) -> Vec<HistoryFrame> {
+    let mut frames: Vec<HistoryFrame> = Vec::new();
+    for at in (from..to).step_by(100) {
+        if let Some(found) = frame(dir, at)
+            && frames.iter().all(|f| f.ts != found.ts)
+        {
+            frames.push(found);
+        }
+    }
+    frames.sort_by_key(|f| f.ts);
+    frames
+}
+
+/// What the machine wrote in the frames, as they tell it.
+fn system_written(frames: &[HistoryFrame]) -> f64 {
+    frames
+        .iter()
+        .map(|f| f.system["diskWrite"].unwrap_or(0.) * f.span as f64 / 1_000.)
+        .sum()
+}
+
+/// What the process wrote in the frames that have it.
+fn process_written(frames: &[HistoryFrame], pid: u32) -> f64 {
+    frames
+        .iter()
+        .filter_map(|f| {
+            let p = f.processes.iter().find(|p| p.pid == pid)?;
+            Some(p.disk_write.unwrap_or(0.) * f.span as f64 / 1_000.)
+        })
+        .sum()
+}
+
+#[test]
+fn a_setting_changed_on_the_way_leaves_no_gap() {
+    // The sample at `burst` reads 16 MiB over the time since the one before.
+    for (step, burst, change) in [
+        (2_000, 6_500, None),
+        (2_000, 6_500, Some(4_500)),
+        (2_000, 6_500, Some(6_500)),
+        (2_000, 6_500, Some(8_500)),
+        (10_000, 20_500, Some(20_500)),
+        (10_000, 20_500, Some(30_500)),
+    ] {
+        let mut run = Recorded::new(&format!("changed-{step}-{change:?}"));
+        run.rec.awake_all_along = true;
+        let rate = WRITTEN * 1_000 / step as u64;
+        let end = burst + 3 * step;
+        for at in (500..=end).step_by(step as usize) {
+            if Some(at) == change {
+                run.rec.configure(Recording {
+                    processes: 40,
+                    ..Recording::default()
+                });
+            }
+            let rate = if at == burst { rate } else { 0 };
+            let s = snapshot(BASE + at, 10., vec![busy(1, "writer", rate)]);
+            run.rec.record(&writing(s, rate));
+            run.last = at;
+        }
+        run.close();
+        let what = format!("{step} {change:?}");
+        assert!(gaps(&run.dir, BASE, BASE + end).is_empty(), "{what}");
+        let frames = every_frame(&run.dir, BASE, BASE + end + FRAME_MS);
+        let system = system_written(&frames);
+        assert!(
+            (system / WRITTEN as f64 - 1.).abs() < 1e-3,
+            "{what}: {system}"
+        );
+        let written = process_written(&frames, 1);
+        assert!(
+            (written / WRITTEN as f64 - 1.).abs() < 1e-3,
+            "{what}: {written}"
+        );
+    }
+}

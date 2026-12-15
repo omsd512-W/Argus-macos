@@ -335,7 +335,16 @@ impl HistoryRecorder {
         #[cfg(target_os = "macos")]
         let step = self.step(s.timestamp);
         let changed = self.pending_recording.take();
-        if let Some(recording) = changed {
+        let slot = align(s.timestamp, 0, FRAME_MS);
+        // On macOS a change that comes with a sample of a later frame ends the
+        // window as any such sample does, and the next begins where it ends.
+        #[cfg(target_os = "macos")]
+        let crossing = self.window.samples > 0 && slot != align(self.window.start, 0, FRAME_MS);
+        #[cfg(not(target_os = "macos"))]
+        let crossing = false;
+        if let Some(recording) = changed
+            && !crossing
+        {
             self.window.interval = s
                 .timestamp
                 .saturating_sub(self.window.last)
@@ -346,7 +355,6 @@ impl HistoryRecorder {
             self.recording = recording;
             self.measurement = Measurement::default();
         }
-        let slot = align(s.timestamp, 0, FRAME_MS);
         if self.window.samples > 0 && slot != align(self.window.start, 0, FRAME_MS) {
             #[cfg(target_os = "macos")]
             {
@@ -361,7 +369,13 @@ impl HistoryRecorder {
             self.complete(s, step);
             self.flush_window();
         }
-        let first_sample = changed.is_some() || self.live.samples.is_empty();
+        if let Some(recording) = changed
+            && crossing
+        {
+            self.recording = recording;
+            self.measurement = Measurement::default();
+        }
+        let first_sample = (changed.is_some() && !crossing) || self.live.samples.is_empty();
         let boot = *self
             .boot
             .get_or_insert_with(|| s.timestamp.saturating_sub(s.system.uptime_ms as i64));
