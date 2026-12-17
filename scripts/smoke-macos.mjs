@@ -1,15 +1,16 @@
 // Exercise the native host on a Mac with a fixture and a private test identity.
-// Usage: node scripts/smoke-macos.mjs [path/to/argus]
+// Usage: node scripts/smoke-macos.mjs [path/to/argus] [--layout]
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { resolve } from "node:path";
 import { createInterface } from "node:readline";
 import { t } from "./lib/console-language.mjs";
 
 const root = resolve(import.meta.dirname, "..");
-const executable = resolve(process.argv[2] ?? resolve(root, "target/debug/argus"));
+const args = process.argv.slice(2);
+const executable = resolve(args.find(arg => arg !== "--layout") ?? resolve(root, "target/debug/argus"));
 const data = mkdtempSync("/private/tmp/argus-ui-");
 const fixture = resolve(root, "tools/window-probe/fixtures/desktop.json");
 const id = `dev.argus.taskmanager.test.ui-${process.pid}`;
@@ -45,6 +46,44 @@ async function inspect(control) {
   return waitFor("ui-layout", label);
 }
 
+async function audit(label) {
+  // The first frame lays out the new view. Inspect the next one with its
+  // measured bounds, like the window probe does after a visible view settles.
+  for (const pass of ["measure", "check"]) {
+    const id = label + "-" + pass;
+    send({ inspectText: id });
+    const frame = await waitFor("ui-text", id);
+    assert.equal(frame.missing, 0, id);
+    const main = frame.windows.find(w => w.main);
+    assert.ok(main?.texts > 0, id);
+    if (pass === "check") {
+      const problems = main.findings.filter(f => f.kind !== "truncated" ||
+        f.key?.startsWith("processes.featured.") || f.key === "settings.about.links.website.title");
+      assert.deepEqual(problems, [], id + " " + JSON.stringify(problems));
+    }
+  }
+}
+
+async function checkLayouts() {
+  const locales = resolve(root, "locales");
+  const languages = readdirSync(locales).filter(tag => /^[a-z]{2}-[A-Z]{2}$/.test(tag));
+  assert.ok(languages.includes("zh-CN") && languages.includes("en-US"));
+  for (const language of languages) {
+    const expected = JSON.parse(readFileSync(resolve(locales, language, "processes.json"), "utf8")).featured.title;
+    for (const [fontSize, theme] of [[13, "light"], [20, "dark"]]) {
+      const label = language + "-" + fontSize;
+      await inspect({ page: "processes", language, theme, fontSize, pointerOutside: true, query: "" });
+      assert.equal((await inspect({ dialog: "featured" })).dialog.title, expected, label);
+      await audit(label + "-featured");
+      const { dialog, height } = await inspect({ passive: true });
+      assert.ok(dialog.height > 0 && dialog.top >= 0 && dialog.top + dialog.height <= height + 1, label);
+      await inspect({ dismiss: true });
+      await inspect({ page: "about" });
+      await audit(label + "-about");
+    }
+  }
+}
+
 try {
   const processes = ["Contoso", "Contoso Helper", "Worker", "Finder"].map((name, i) => ({
     name, pid: i + 20, createTime: 100 + i, cpu: 6 - i, path: `/Applications/${name}.app/Contents/MacOS/${name}`,
@@ -66,11 +105,11 @@ try {
   await inspect({ dismiss: true });
   // Fixture mode suppresses all process actions. Use an impossible PID and a
   // fake birth time as well, including when testing immediate confirmation.
-  const args = { name: "Contoso", members: [{ pid: 3000000000, createTime: 1 }] };
-  assert.equal((await inspect({ dialog: "end", args })).dialog.kind, "end");
+  const target = { name: "Contoso", members: [{ pid: 3000000000, createTime: 1 }] };
+  assert.equal((await inspect({ dialog: "end", args: target })).dialog.kind, "end");
   await inspect({ dismiss: true });
-  assert.equal((await inspect({ preference: { confirmEndProcess: false }, dialog: "endTree", args })).dialog, null);
-  assert.equal((await inspect({ preference: { confirmEndProcess: true }, dialog: "endTree", args })).dialog.kind, "endTree");
+  assert.equal((await inspect({ preference: { confirmEndProcess: false }, dialog: "endTree", args: target })).dialog, null);
+  assert.equal((await inspect({ preference: { confirmEndProcess: true }, dialog: "endTree", args: target })).dialog.kind, "endTree");
   await inspect({ dismiss: true });
   const memory = await inspect({ page: "performance", deviceKind: "memory", preference: { memoryPage: "details" } });
   assert.equal(memory.performance.memoryPage, "details");
@@ -84,6 +123,7 @@ try {
   for (const page of ["performance", "history", "services", "startup", "network", "components", "settings", "about", "processes"]) {
     assert.equal((await inspect({ page })).page, page);
   }
+  if (args.includes("--layout")) await checkLayouts();
   send({ exit: true });
   const limit = setTimeout(() => child.kill(), 15000);
   try {

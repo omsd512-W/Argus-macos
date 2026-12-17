@@ -27,6 +27,14 @@ impl Desktop {
     ) {
         let main = window.window_handle();
         window.request_text_audit();
+        // A hidden Mac window receives no display frames. Draw the fixture
+        // after this view's update ends, without presenting or activating it.
+        #[cfg(target_os = "macos")]
+        if self.options.test && self.options.fixture.is_some() && !window.is_visible() {
+            window.defer(cx, |window, cx| {
+                window.draw(cx).clear(cx);
+            });
+        }
         let mut asked = vec![main];
         for other in cx.windows() {
             if other != main
