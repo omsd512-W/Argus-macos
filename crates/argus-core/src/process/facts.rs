@@ -15,6 +15,10 @@ use windows::Win32::Foundation::HANDLE;
 #[serde(rename_all = "camelCase")]
 pub struct Facts {
     pub command_line: Option<Arc<str>>,
+    /// A fixed role inferred once from this program's arguments, never a
+    /// browser page title or a name supplied in an argument.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub browser_role: Option<crate::WebViewRole>,
     /// `x64` | `x86` | `arm64` | `arm`
     pub architecture: Option<&'static str>,
     pub elevated: Option<bool>,
@@ -24,6 +28,7 @@ pub struct Facts {
 #[serde(default, rename_all = "camelCase")]
 struct FactsWire {
     command_line: Option<Arc<str>>,
+    browser_role: Option<crate::WebViewRole>,
     architecture: Option<String>,
     elevated: Option<bool>,
 }
@@ -33,6 +38,7 @@ impl<'de> serde::Deserialize<'de> for Facts {
         let w = FactsWire::deserialize(deserializer)?;
         Ok(Self {
             command_line: w.command_line,
+            browser_role: w.browser_role,
             architecture: w
                 .architecture
                 .map(|s| crate::serde_intern::intern(&s, crate::serde_intern::ARCHITECTURES)),
@@ -70,6 +76,7 @@ impl Facts {
     /// Takes what is still missing from `other`.
     #[cfg(any(windows, test))]
     pub(super) fn merge(&mut self, other: Facts) {
+        self.browser_role = self.browser_role.or(other.browser_role);
         self.fill_with(
             || other.command_line,
             || other.architecture,

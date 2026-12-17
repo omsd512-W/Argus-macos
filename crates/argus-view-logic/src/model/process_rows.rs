@@ -348,7 +348,18 @@ pub(super) fn group_rows(
         let p = &processes[idx as usize];
         let name = p.name.as_ref();
         let primary = service_title(p, options.hosted).unwrap_or_else(|| title(p));
-        let detail = if p.web_view.is_some() {
+        let detail = if p.facts.browser_role.is_some()
+            && let Some(role) = web_role(p)
+        {
+            if depth > 0 {
+                return Row::labeled(Arc::clone(snapshot), idx, depth, role, name.to_owned());
+            }
+            if primary == name {
+                role
+            } else {
+                format!("{name} · {role}")
+            }
+        } else if p.web_view.is_some() {
             process_detail(p)
         } else if primary != name {
             name.to_owned()
@@ -417,7 +428,15 @@ pub(super) fn group_rows(
                     None
                 };
                 if members.len() == 1 {
-                    let detail = if first.web_view.is_none() {
+                    let detail = if first.facts.browser_role.is_some()
+                        && let Some(role) = web_role(first)
+                    {
+                        if label == name {
+                            role
+                        } else {
+                            format!("{name} · {role}")
+                        }
+                    } else if first.web_view.is_none() {
                         detail
                     } else {
                         process_detail(first)
@@ -717,7 +736,9 @@ fn append_groups(
                     .map(|&idx| {
                         let p = &snapshot.processes[idx as usize];
                         let label = web_role(p).unwrap_or_else(|| p.name.as_ref().to_owned());
-                        let detail = if p.web_view.is_none() {
+                        let detail = if p.facts.browser_role.is_some() {
+                            p.name.to_string()
+                        } else if p.web_view.is_none() {
                             String::new()
                         } else {
                             title(p)
@@ -1188,6 +1209,32 @@ mod tests {
                 open: false,
             },
         )
+    }
+
+    #[test]
+    fn only_the_helpers_role_is_searchable_across_process_views() {
+        let snapshot = snapshot(&[
+            json!({"pid":10,"ppid":1,"createTime":10,"name":"Contoso","appId":"10:10","listedApp":true,"appWindow":true}),
+            json!({"pid":11,"ppid":10,"createTime":11,"name":"Helper","appId":"10:10","browserRole":"renderer","commandLine":"Helper --type=renderer --token=secret"}),
+        ]);
+        let role = super::web_role(&snapshot.processes[1]).unwrap();
+        let group = app_key(&snapshot.processes, &snapshot.processes[0]);
+        let open = HashSet::from([group.clone(), "10:10".into()]);
+        for mode in [ProcessView::Apps, ProcessView::Tree, ProcessView::List] {
+            let rows = listed(&snapshot, mode, ProcessColumn::Cpu, &open);
+            let helper = rows.iter().find(|r| r.key == "11:11").unwrap();
+            if mode == ProcessView::List {
+                assert_eq!(helper.title, "Helper");
+                assert_eq!(helper.detail, role);
+            } else {
+                assert_eq!(helper.title, role);
+                assert_eq!(helper.detail, "Helper");
+                assert_eq!(rows.first().unwrap().title, "Contoso");
+            }
+        }
+        let rows = searched(&snapshot, &format!("nothing|{role}"), &HashSet::new());
+        assert!(rows.iter().any(|r| r.key == "11:11"));
+        assert!(searched(&snapshot, "secret", &open).is_empty());
     }
 
     #[test]

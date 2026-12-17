@@ -42,7 +42,10 @@
       "storage": "Servicio de almacenamiento",
       "audio": "Servicio de audio",
       "utility": "Proceso de utilidad",
-      "crashpad": "Controlador de fallos"
+      "crashpad": "Controlador de fallos",
+      "extension": "Proceso de extensión",
+      "media": "Servicio de medios",
+      "plugin": "Proceso de complemento"
     }
   },
   "total": {

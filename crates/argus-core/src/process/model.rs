@@ -307,6 +307,7 @@ impl Clone for ProcessRow {
             facts:
                 Facts {
                     command_line,
+                    browser_role,
                     architecture,
                     elevated,
                 },
@@ -368,6 +369,7 @@ impl Clone for ProcessRow {
         clone_arc_opt(&mut self.company, company);
         clone_arc_opt(&mut self.version, version);
         clone_arc_opt(&mut self.facts.command_line, command_line);
+        self.facts.browser_role = *browser_role;
         self.facts.architecture = *architecture;
         self.facts.elevated = *elevated;
         self.icon = *icon;
@@ -847,6 +849,7 @@ mod tests {
             version: Some("1.2.3".into()),
             facts: Facts {
                 command_line: Some("contoso.exe --quiet".into()),
+                browser_role: Some(crate::WebViewRole::Renderer),
                 architecture: Some("x64"),
                 elevated: Some(true),
             },

@@ -42,7 +42,10 @@
       "storage": "Storage service",
       "audio": "Audio service",
       "utility": "Utility process",
-      "crashpad": "Crash handler"
+      "crashpad": "Crash handler",
+      "extension": "Extension process",
+      "media": "Media service",
+      "plugin": "Plugin process"
     }
   },
   "total": {

@@ -42,7 +42,10 @@
       "storage": "Speicherdienst",
       "audio": "Audiodienst",
       "utility": "Dienstprogrammprozess",
-      "crashpad": "Crash-Handler"
+      "crashpad": "Crash-Handler",
+      "extension": "Erweiterungsprozess",
+      "media": "Mediendienst",
+      "plugin": "Plugin-Prozess"
     }
   },
   "total": {

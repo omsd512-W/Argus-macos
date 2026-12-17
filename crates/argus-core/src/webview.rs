@@ -1,4 +1,4 @@
-//! Per-instance WebView2 identity. Executable metadata alone is shared by all hosts.
+//! Per-instance WebView2 identity and the roles of browser helpers.
 
 use std::sync::Arc;
 
@@ -17,6 +17,9 @@ pub enum WebViewRole {
     Audio,
     Utility,
     Crashpad,
+    Extension,
+    Media,
+    Plugin,
     #[default]
     Unknown,
 }
@@ -32,6 +35,9 @@ impl WebViewRole {
             Self::Audio => "audio",
             Self::Utility => "utility",
             Self::Crashpad => "crashpad",
+            Self::Extension => "extension",
+            Self::Media => "media",
+            Self::Plugin => "plugin",
             Self::Unknown => "unknown",
         }
     }

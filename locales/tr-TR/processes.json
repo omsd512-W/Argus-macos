@@ -42,7 +42,10 @@
       "storage": "Depolama hizmeti",
       "audio": "Ses hizmeti",
       "utility": "Yardımcı işlem",
-      "crashpad": "Çökme işleyicisi"
+      "crashpad": "Çökme işleyicisi",
+      "extension": "Uzantı işlemi",
+      "media": "Medya hizmeti",
+      "plugin": "Eklenti işlemi"
     }
   },
   "total": {

@@ -42,7 +42,10 @@
       "storage": "存储服务",
       "audio": "音频服务",
       "utility": "辅助进程",
-      "crashpad": "崩溃处理进程"
+      "crashpad": "崩溃处理进程",
+      "extension": "扩展进程",
+      "media": "媒体服务",
+      "plugin": "插件进程"
     }
   },
   "total": "{count} 个进程",

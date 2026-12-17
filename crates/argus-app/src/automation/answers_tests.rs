@@ -83,6 +83,8 @@ fn machine() -> Fake {
     let mut browser = row(100, 4, "browser.exe", 30., 900);
     browser.path = Some(format!(r"{HOME}\AppData\Local\Browser\browser.exe").into());
     browser.description = Some("Contoso Browser".into());
+    browser.facts.command_line = Some("browser --type=renderer --token=secret".into());
+    browser.facts.browser_role = Some(argus_core::WebViewRole::Renderer);
     snapshot.processes = vec![
         row(4, 0, "System", 1., 1),
         browser,
@@ -242,6 +244,7 @@ fn no_answer_names_the_account_its_folders_addresses_or_command_lines() {
                 ![
                     "command",
                     "commandline",
+                    "browserrole",
                     "arguments",
                     "account",
                     "user",

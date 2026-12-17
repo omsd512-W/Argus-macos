@@ -42,7 +42,10 @@
       "storage": "저장소 서비스",
       "audio": "오디오 서비스",
       "utility": "보조 프로세스",
-      "crashpad": "비정상 종료 처리 프로세스"
+      "crashpad": "비정상 종료 처리 프로세스",
+      "extension": "확장 프로그램 프로세스",
+      "media": "미디어 서비스",
+      "plugin": "플러그인 프로세스"
     }
   },
   "total": "프로세스 {count}개",

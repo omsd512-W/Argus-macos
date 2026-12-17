@@ -24,7 +24,10 @@
       "storage": "儲存服務",
       "audio": "音訊服務",
       "utility": "公用程式處理程序",
-      "crashpad": "損毀處理程序"
+      "crashpad": "損毀處理程序",
+      "extension": "擴充功能處理程序",
+      "media": "媒體服務",
+      "plugin": "外掛程式處理程序"
     }
   },
   "total": "{count} 個處理程序",

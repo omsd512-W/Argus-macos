@@ -591,6 +591,8 @@ impl Desktop {
                 process.name,
                 tr!("details.group.count", count = picked.members.len())
             )
+        } else if let Some(role) = model::web_role(process) {
+            format!("{} · {role}", process.name)
         } else {
             process.name.to_string()
         });
@@ -1067,7 +1069,12 @@ impl Desktop {
         let mut list = div().flex().flex_col().gap(px(2.)).font_features(tabular());
         for member in sorted {
             let pid = member.pid;
-            let tip = tr!("details.group.open", pid = pid);
+            let role = model::web_role(member);
+            let open = tr!("details.group.open", pid = pid);
+            let tip = match &role {
+                Some(role) => format!("{role} · {open}"),
+                None => open,
+            };
             let target = json!({"pid": pid, "createTime": member.create_time.0});
             list = list.child(
                 Button::new(SharedString::from(format!(
@@ -1090,7 +1097,17 @@ impl Desktop {
                         .flex_1()
                         .min_w_0()
                         .overflow_hidden()
-                        .child(format!("{} {pid}", label("processes.column.pid.label"))),
+                        .flex()
+                        .items_baseline()
+                        .gap(px(6.))
+                        .when_some(role, |d, role| {
+                            d.child(div().min_w_0().truncate().child(role))
+                        })
+                        .child(
+                            div()
+                                .flex_shrink_0()
+                                .child(format!("{} {pid}", label("processes.column.pid.label"))),
+                        ),
                 )
                 .child(
                     div()

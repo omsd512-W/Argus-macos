@@ -777,6 +777,8 @@ impl Desktop {
                 name,
                 tr!("details.group.count", count = picked.members.len()),
             ])
+        } else if let Some(role) = model::web_role(process) {
+            joined([name, role])
         } else {
             name
         };
@@ -812,6 +814,7 @@ impl Desktop {
                     .iter()
                     .map(|member| {
                         joined([
+                            model::web_role(member).unwrap_or_default(),
                             format!("{} {}", label("processes.column.pid.label"), member.pid),
                             columns::ProcessColumn::Cpu
                                 .process_metric(member)

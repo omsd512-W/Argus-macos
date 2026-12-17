@@ -6,6 +6,8 @@
 //! process alone accounts for, compressed or not. The resident size next to
 //! it counts shared pages and leaves out compressed ones.
 
+mod browser;
+
 use std::{
     collections::{HashMap, HashSet},
     ffi::{c_int, c_void},
@@ -338,6 +340,7 @@ struct Named {
     application: Option<Application>,
     /// What it was started with, of this account's processes.
     command_line: Option<Arc<str>>,
+    browser_role: Option<crate::WebViewRole>,
 }
 
 pub struct MacProcesses {
@@ -436,10 +439,8 @@ impl MacProcesses {
         let (pid, birth_ms) = (process.pid, process.birth_ms);
         let (name, path, meta) = self.names(process);
         let meta = meta.as_deref();
-        let application = self
-            .named
-            .get(&pid)
-            .and_then(|named| named.application.as_ref());
+        let named = self.named.get(&pid);
+        let application = named.and_then(|named| named.application.as_ref());
         // What the system runs for an application goes with it: hiding one
         // leaves no half of the other.
         let program = application.map_or(path.as_deref(), |application| Some(&*application.path));
@@ -477,10 +478,8 @@ impl MacProcesses {
                     .as_str(),
                 ),
                 elevated: Some(process.uid == 0),
-                command_line: self
-                    .named
-                    .get(&pid)
-                    .and_then(|named| named.command_line.clone()),
+                command_line: named.and_then(|named| named.command_line.clone()),
+                browser_role: named.and_then(|named| named.browser_role),
             },
             session_id: session_id(process.uid),
             // The interface names classes by the Windows base priorities;
@@ -491,7 +490,7 @@ impl MacProcesses {
             // Until its own counters are read.
             coverage: Coverage::MacOther,
             sampled: Sampled {
-                program: self.named.get(&pid).and_then(|named| named.version),
+                program: named.and_then(|named| named.version),
                 ..Sampled::default()
             },
             ..ProcessRow::default()
@@ -581,7 +580,9 @@ impl MacProcesses {
             }
             return (named.name.clone(), named.path.clone(), named.meta.clone());
         }
-        let started = process_started(process.pid);
+        let started = crate::mac_proc::own_account(process)
+            .then(|| process_started(process.pid))
+            .flatten();
         let path: Option<Arc<str>> = process_path(process.pid)
             .or_else(|| former_path(process, started.as_ref()?.program.as_str()))
             .map(Into::into);
@@ -594,6 +595,17 @@ impl MacProcesses {
         let meta = path
             .as_deref()
             .and_then(|path| self.meta.get_or_request(path));
+        // Recheck only a positive match. A PID may have been reused, or the
+        // program replaced via exec, between the process table and argv.
+        let browser_role = started
+            .as_ref()
+            .and_then(|s| browser::role(&name, &s.arguments))
+            .filter(|_| {
+                version.is_some()
+                    && process_version(process.pid) == version
+                    && crate::mac_proc::process_identity(process.pid)
+                        .is_some_and(|p| p.birth_ms == process.birth_ms && p.uid == process.uid)
+            });
         self.named.insert(
             process.pid,
             Named {
@@ -606,6 +618,7 @@ impl MacProcesses {
                 application: path
                     .as_deref()
                     .and_then(|path| application_of(process.pid, process.birth_ms, path)),
+                browser_role,
                 command_line: started.map(|found| line(&found.arguments).into()),
             },
         );
@@ -960,7 +973,7 @@ mod tests {
         // the shell again with something else to do, then another program.
         const SCRIPT: &str = "read x; exec /bin/sh -c 'read x; \
             ARGUS_TEST_PROGRAM_WAITS=1 exec \"$1\" \
-            --exact mac_proc::own_program::waits_to_be_ended' again \"$1\"";
+            --exact mac_proc::own_program::waits_to_be_ended' again \"$1\" --type=renderer --renderer-client-id=2";
         let folder = std::env::temp_dir().join(format!("argus-becomes-{}", std::process::id()));
         std::fs::create_dir_all(&folder).unwrap();
         let other = folder.canonicalize().unwrap().join("sh");
@@ -994,6 +1007,12 @@ mod tests {
             }
             let row = row_of(&mut processes, pid);
             assert_eq!(row.sampled.program, process_version(pid));
+            // Only the middle invocation has browser switches in its
+            // argument vector. The first has them in quoted shell text.
+            assert_eq!(
+                row.facts.browser_role,
+                (step == 1).then_some(crate::WebViewRole::Renderer)
+            );
             shown.push((row.create_time, row.path.clone(), row.facts.command_line));
             told.push((
                 row.create_time,

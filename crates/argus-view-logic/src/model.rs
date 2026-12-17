@@ -243,14 +243,18 @@ pub fn title(p: &ProcessRow) -> String {
         },
     )
 }
-pub(super) fn web_role(p: &ProcessRow) -> Option<String> {
-    let web = p.web_view.as_deref()?;
-    if matches!(web.role, WebViewRole::Unknown) {
+/// A stable, localized role. Browser helpers on macOS have no WebView2 host.
+pub fn web_role(p: &ProcessRow) -> Option<String> {
+    let role = p
+        .facts
+        .browser_role
+        .or_else(|| p.web_view.as_ref().map(|web| web.role))?;
+    if matches!(role, WebViewRole::Unknown) {
         return None;
     }
     Some(argus_core::i18n::text(&format!(
         "processes.webView.role.{}",
-        web.role.as_str()
+        role.as_str()
     )))
 }
 /// The text beside a process titled by its executable name or WebView2 host.
