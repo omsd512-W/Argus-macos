@@ -106,7 +106,8 @@ impl Desktop {
         } else {
             self.visible_side_nav_width(window)
         };
-        let narrow = f32::from(window.viewport_size().width) - side_width < 420.;
+        let content = f32::from(window.viewport_size().width) - side_width - 24. - scrollbar::SIZE;
+        let narrow = px(content) < theme::font(420.);
         let p = self.nav.palette;
         div()
             .size_full()
@@ -680,7 +681,7 @@ impl Desktop {
                     .rounded(px(1.))
                     .bg(tone),
                 lift.line.clone(),
-                Anchor::TopLeft,
+                Anchor::TopStart,
                 anchor(),
             ))
             .child(head)
