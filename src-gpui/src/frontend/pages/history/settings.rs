@@ -152,6 +152,28 @@ impl Desktop {
             self.history_record_card(usage, cx)
                 .folded("historyRecord", on),
         );
+        // This also controls new observations, independently of recording.
+        #[cfg(target_os = "macos")]
+        {
+            let toggle = self.toggle(
+                "historyCompression",
+                label("settings.data.history.compression.title"),
+                self.held.settings.history_compression,
+                self.awaits(&Answer::Settings),
+                |this, enabled, window, cx| {
+                    this.history_set(json!({"compression": enabled}), window, cx);
+                },
+                window,
+                cx,
+            );
+            cards.push(self.setting_text(
+                "historyCompression",
+                "StorageIcon",
+                "settings.data.history.compression.title",
+                "settings.data.history.compression.desc",
+                vec![toggle],
+            ));
+        }
         cards.push(self.history_limit_card(usage, cx));
         cards.push(self.history_detail_card(cx));
         cards.push(self.history_place_card(usage, cx));
