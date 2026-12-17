@@ -545,6 +545,7 @@ impl Desktop {
                 user_folds,
                 rows: Arc::new(vec![]),
                 rows_epoch: 0,
+                rows_deferred: false,
                 width_rows: None,
                 width_pending: false,
                 page_height: Rc::new(Cell::new(None)),
@@ -708,6 +709,13 @@ impl Desktop {
                     // After this update, which GPUI is in the middle of.
                     cx.spawn(async |_, _| crate::macos_native::release_modifiers())
                         .detach();
+                }
+            }));
+        let owner = cx.weak_entity();
+        this.subscriptions
+            .push(window.observe_window_visibility(move |visibility, _, cx| {
+                if visibility.is_visible() {
+                    let _ = owner.update(cx, |this, cx| this.resume_process_rows(cx));
                 }
             }));
         if let Some(path) = &options.fixture {
