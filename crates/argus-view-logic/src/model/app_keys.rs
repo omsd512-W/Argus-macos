@@ -87,9 +87,10 @@ impl AppKeys {
                     _ => break tree_key(&processes[top]),
                 }
             };
-            for &k in &chain {
+            for &k in &chain[1..] {
                 keys[k] = Some(key.clone());
             }
+            keys[i] = Some(key);
         }
         Self {
             keys: keys.into_iter().map(Option::unwrap_or_default).collect(),
@@ -158,7 +159,10 @@ fn own_key(p: &ProcessRow) -> Option<String> {
 
 /// The row of the process at the top of a same-name chain.
 fn tree_key(top: &ProcessRow) -> String {
-    format!("g:tree:{}", identity(top))
+    match top.instance_key.as_deref() {
+        Some(key) => format!("g:tree:{key}"),
+        None => format!("g:tree:{}", identity(top)),
+    }
 }
 
 #[cfg(test)]

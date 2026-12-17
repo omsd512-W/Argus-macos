@@ -203,6 +203,14 @@ impl Desktop {
         let selected = rail_view::selected_device(&devices, &shown, &self.perf.device);
         let mut hidden = self.hidden_devices().into_iter().collect::<Vec<_>>();
         hidden.sort();
+        // The listed devices whose rows show their names.
+        let nameless = self.nameless_devices();
+        let named = devices
+            .iter()
+            .zip(&shown)
+            .filter(|(device, shown)| **shown && Self::shown_model(device, &nameless).is_some())
+            .map(|(device, _)| device.id.as_str())
+            .collect::<Vec<_>>();
         let (room, shows) = self.perf.core_grid_size.get();
         let kinds = self
             .snapshot
@@ -217,6 +225,7 @@ impl Desktop {
                 .map(|(device, _)| device.id.as_str())
                 .collect::<Vec<_>>(),
             "hidden": hidden,
+            "named": named,
             "diskOrder": self.disk_order().key(),
             "arranged": self.prefs.get::<Vec<String>>(rail::ORDER, Vec::new()),
             "selected": devices.get(selected).map(|device| device.id.as_str()),
@@ -249,7 +258,9 @@ impl Desktop {
         model: Option<String>,
         controls: Option<AnyElement>,
     ) -> AnyElement {
-        // `.perf-head`: the model on the title's baseline.
+        // `.perf-head`: the model on the title's baseline. Short of room, the
+        // model gives way first, then the controls go on under the title,
+        // and a title too long for the row alone ends in an ellipsis.
         div()
             .flex()
             .flex_shrink_0()
@@ -260,23 +271,31 @@ impl Desktop {
             .child(
                 div()
                     .flex()
-                    .flex_none()
+                    .flex_wrap()
+                    .min_w_0()
                     .items_center()
-                    .gap(px(14.))
+                    .gap_x(px(14.))
+                    .gap_y(px(8.))
+                    // Cut across only: the large title's glyphs may reach
+                    // above and below its line.
                     .child(
                         div()
+                            .min_w_0()
+                            .overflow_x_hidden()
+                            .whitespace_nowrap()
+                            .text_ellipsis()
                             .font_family(theme::display_font())
                             .text_size(theme::font_dimension("pageTitleSize"))
                             .font_weight(theme::LABEL_WEIGHT)
-                            .whitespace_nowrap()
                             .child(title),
                     )
-                    .children(controls),
+                    .children(controls.map(|controls| div().flex_shrink_0().child(controls))),
             )
             .when_some(model.filter(|m| !m.is_empty()), |d, model| {
                 d.child(
                     div()
                         .min_w_0()
+                        .flex_shrink(1000.)
                         .truncate()
                         .text_size(theme::font(15.))
                         .text_color(self.nav.palette.muted)

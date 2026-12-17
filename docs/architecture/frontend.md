@@ -11,6 +11,7 @@
 - `columns` 的列定义与列偏好（`ProcessColumn`）
 - `visibility` 的筛选规则，以及 `selection` 的多选（Ctrl、Shift 与全选）
 - `history_series`（历史曲线分桶）与 `taskbar_layout`（任务栏监控排版）
+- `rate_scale`（磁盘、网络吞吐量图表的纵轴上限和单位标签）
 - `disk_health_sheet`（磁盘健康评估与多表响应式 `Sheet` 布局求解）
 - `monitor_projection`（桌面监控、任务栏监控与设备列表共用的仪表、曲线与设备键投影，以及读数在任务栏上的名称）与 `heat`（读数的偏高与严重等级及其持续判定）
 - `value_format`（任务栏监控的数值格式：预设，按格式写出的占比、温度与速率，以及数值平滑所用的最近几次采样）
@@ -95,12 +96,13 @@ System Informer 使用 Windows 签名，未启用签名查询时按 Microsoft �
 | `openedConnectionApps` | 按应用视图中展开的分组 |
 | `cpuKernelTime` | 性能页的 CPU 图表是否叠加内核时间，默认开启 |
 | `perfHiddenDevices` | 性能页设备列表中已隐藏设备的标识 |
+| `perfHiddenDeviceNames` | 性能页设备列表中不显示设备名称的设备标识，默认为空，即全部显示 |
 
 `openedConnectionApps` 以规范化的可执行文件路径记录分组，路径缺失时使用小写文件名。
 
 ### 隐藏设备的标识
 
-`perfHiddenDevices` 中的标识由 `argus-view-logic` 中 `monitor_projection::stable_key`（由 `performance/rail.rs` 重导出）生成：
+`perfHiddenDevices` 与 `perfHiddenDeviceNames` 中的标识由 `argus-view-logic` 中 `monitor_projection::stable_key`（由 `performance/rail.rs` 重导出）生成：
 
 - **磁盘**：总线、型号与容量。
 - **网络适配器**：适配器型号与连接名称。

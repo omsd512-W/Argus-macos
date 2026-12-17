@@ -86,6 +86,7 @@
   },
   "search": {
     "processes": "חפש לפי שם, PID, נתיב או שירות",
+    "short": "חיפוש",
     "clear": "נקה חיפוש"
   },
   "viewMode": {

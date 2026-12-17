@@ -86,6 +86,7 @@
   },
   "search": {
     "processes": "Rechercher un nom, PID, un chemin ou un service",
+    "short": "Rechercher",
     "clear": "Effacer la recherche"
   },
   "viewMode": {
