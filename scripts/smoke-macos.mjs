@@ -64,8 +64,20 @@ try {
   assert.deepEqual(peek.details, { mode: "closed", shown: true });
   assert.equal((await inspect({ dialog: "featured" })).dialog.kind, "featured");
   await inspect({ dismiss: true });
+  // Fixture mode suppresses all process actions. Use an impossible PID and a
+  // fake birth time as well, including when testing immediate confirmation.
+  const args = { name: "Contoso", members: [{ pid: 3000000000, createTime: 1 }] };
+  assert.equal((await inspect({ dialog: "end", args })).dialog.kind, "end");
+  await inspect({ dismiss: true });
+  assert.equal((await inspect({ preference: { confirmEndProcess: false }, dialog: "endTree", args })).dialog, null);
+  assert.equal((await inspect({ preference: { confirmEndProcess: true }, dialog: "endTree", args })).dialog.kind, "endTree");
+  await inspect({ dismiss: true });
   const memory = await inspect({ page: "performance", deviceKind: "memory", preference: { memoryPage: "details" } });
   assert.equal(memory.performance.memoryPage, "details");
+  assert.ok(memory.performance.named.includes("cpu"));
+  const cpuName = async (hidden) => (await inspect({ preference: { perfDeviceNameHidden: { key: "cpu", hidden } } })).performance;
+  assert.ok(!(await cpuName(true)).named.includes("cpu"));
+  assert.ok((await cpuName(false)).named.includes("cpu"));
   const gpu = await inspect({ deviceKind: "gpu", preference: { gpuPage: "details", memoryPage: "overview" } });
   assert.equal(gpu.performance.gpuPage, "details");
   assert.equal(gpu.performance.memoryPage, "overview");
