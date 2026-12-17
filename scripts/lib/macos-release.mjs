@@ -45,10 +45,11 @@ export function withVersion(files, packages, version) {
 }
 
 /** The notes as the update dialog reads them once their signature passes. */
-export function signedNotes(version, date, notes) {
+export function signedNotes(version, date, notes, entries = []) {
   // Installed Mac clients check the UTF-8 byte count after extracting the
   // signed JSON from the manifest (updater.rs, MAX_NOTES_BYTES).
-  const text = JSON.stringify({ version, releases: [{ version, date, notes }] });
+  const localized = entries.find((entry) => entry.version === version);
+  const text = JSON.stringify({ version, releases: [localized ?? { version, date, notes }] });
   if (Buffer.byteLength(text, "utf8") > 512 * 1024)
     throw Error(t("签名后的更新说明不能超过 512 KiB", "The signed release notes must not exceed 512 KiB"));
   return text;

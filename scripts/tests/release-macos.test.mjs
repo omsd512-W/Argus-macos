@@ -64,6 +64,19 @@ test("upstream's release workflow stays out of this repository", () => {
   assert.match(workflow, /verify:\n\s+(#.*\n\s+)*name: Verify tag\n(\s+#.*\n)*\s+if: github\.repository == 'Ray-lea\/Argus'/);
 });
 
+test("updates use the same localized notes as the installed Mac version", () => {
+  const releases = JSON.parse(read("resources/macos-releases.json"));
+  const versions = new Set();
+  for (const entry of releases) {
+    assert.ok(isVersion(entry.version) && !versions.has(entry.version));
+    versions.add(entry.version);
+    const encoded = signedNotes(entry.version, entry.date, "fallback", releases);
+    assert.deepEqual(JSON.parse(encoded).releases, [entry]);
+    assert.ok(entry.notes.trim() && Object.keys(entry.translations).length === 13);
+  }
+  assert.throws(() => signedNotes("1.2.3", "", "", [{ version: "1.2.3", notes: "字".repeat(200000) }]), /512 KiB/);
+});
+
 for (const version of ["1.2.3-mac.1", "1.2.3"]) {
   test(`only the verified build of this commit and these notes can be published (${version})`, (t) => {
     const root = mkdtempSync(join(tmpdir(), "argus-release-test-"));

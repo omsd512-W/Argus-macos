@@ -94,7 +94,8 @@ function build(notesFile) {
   const input = checkedOut(notesFile);
   const { version, notes } = input;
   // Fail before preparing a build or requesting the signing key.
-  signedNotes(version, new Date().toISOString().slice(0, 10), notes.trim());
+  const localized = JSON.parse(read("resources/macos-releases.json"));
+  signedNotes(version, new Date().toISOString().slice(0, 10), notes.trim(), localized);
   run("cargo", ["build", "--locked", "-p", "argus-update-signer"]);
   const key = signingKey();
   // A release shows its version alone (build-support/build-version.rs).
@@ -111,7 +112,7 @@ function build(notesFile) {
     run("ditto", ["-c", "-k", "--norsrc", "--noextattr", "--noqtn", "--keepParent", app, archive]);
     const published = new Date().toISOString();
     const notesText = join(temp, "release-notes.json");
-    writeFileSync(notesText, signedNotes(version, published.slice(0, 10), notes.trim()));
+    writeFileSync(notesText, signedNotes(version, published.slice(0, 10), notes.trim(), localized));
     const described = manifest({
       repository: `https://github.com/${REPOSITORY}`,
       version,

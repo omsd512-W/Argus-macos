@@ -86,7 +86,32 @@ pub(super) fn changelog() -> Vec<Release> {
     for release in &mut releases {
         release.notes = release.notes.trim().to_owned();
     }
+    #[cfg(target_os = "macos")]
+    {
+        // The port publishes on a separate schedule. Prefer its own notes
+        // when a Windows version has the same number.
+        let locale = argus_core::i18n::locale().tag();
+        let mac = mac_releases();
+        releases.retain(|r| !mac.iter().any(|entry| entry.version == r.version));
+        releases.splice(
+            0..0,
+            mac.iter().map(|entry| Release {
+                version: entry.version.clone(),
+                date: entry.date.clone(),
+                notes: notes_in(locale, entry).to_owned(),
+            }),
+        );
+    }
     releases
+}
+
+#[cfg(target_os = "macos")]
+fn mac_releases() -> &'static [ReleaseEntry] {
+    static ENTRIES: std::sync::OnceLock<Vec<ReleaseEntry>> = std::sync::OnceLock::new();
+    ENTRIES.get_or_init(|| {
+        serde_json::from_str(include_str!("../../../resources/macos-releases.json"))
+            .expect("Mac release notes")
+    })
 }
 
 fn version(text: &str) -> Option<semver::Version> {
@@ -108,8 +133,7 @@ fn between(releases: Vec<Release>, from: Option<&str>, to: &str) -> Vec<Release>
         .collect::<Vec<_>>();
     if from.is_none() {
         list.truncate(1);
-        // The changelog is upstream's: a version of the macOS port's own is
-        // not in it, and the one before is not what that version brought.
+        // A prerelease may have no embedded notes of its own.
         if cfg!(target_os = "macos") {
             list.retain(|r| version(&r.version) == to);
         }
@@ -435,6 +459,29 @@ mod tests {
                 .map(|(locale, notes)| ((*locale).to_owned(), (*notes).to_owned()))
                 .collect(),
         }
+    }
+
+    #[test]
+    #[cfg(target_os = "macos")]
+    fn mac_updates_use_their_own_localized_notes() {
+        for release in super::mac_releases() {
+            for locale in argus_core::i18n::Locale::ALL {
+                if locale != argus_core::i18n::Locale::ZhCn {
+                    assert!(!release.translations[locale.tag()].trim().is_empty());
+                }
+                let text = notes_in(locale.tag(), release);
+                let note = super::release_notes::parse(text);
+                assert!(note.changes() > 0);
+                assert!(
+                    note.groups
+                        .iter()
+                        .any(|g| g.kind == super::release_notes::Kind::Upgrade)
+                );
+            }
+        }
+        let updates = super::between(super::changelog(), Some("0.8.8-mac.4"), "0.9.1");
+        assert_eq!(updates.len(), 1);
+        assert_eq!(updates[0].version, "0.9.1");
     }
 
     #[test]
