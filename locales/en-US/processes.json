@@ -366,6 +366,11 @@
     "ioOtherOpsTotal": {
       "label": "Total other I/O ops",
       "title": "Total other I/O operations over the process lifetime."
+    },
+    "type": {
+      "label": "Type",
+      "title": "Task Manager's classification: app, background process or Windows process.",
+      "title@mac": "Classifies each row as an app, a background process or a macOS process."
     }
   },
   "noMatch": "No processes match “{query}”",
@@ -572,5 +577,18 @@
     "maximize": "Maximize",
     "close": "Close window",
     "copyTitle": "Copy title"
+  },
+  "type": {
+    "apps": "App",
+    "background": "Background process",
+    "windows": "Windows process",
+    "windows@mac": "macOS processes"
+  },
+  "appMark": {
+    "windows": {
+      "one": "App: {count} taskbar window",
+      "other": "App: {count} taskbar windows"
+    },
+    "suspended": "App: suspended by Windows"
   }
 }

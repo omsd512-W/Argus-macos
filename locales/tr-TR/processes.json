@@ -366,6 +366,11 @@
     "ioOtherOpsTotal": {
       "label": "Toplam diğer I/O işlemi",
       "title": "İşlem ömrü boyunca toplam diğer I/O işlemi."
+    },
+    "type": {
+      "label": "Tür",
+      "title": "Görev Yöneticisi'ndeki sınıf: uygulama, arka plan işlemi veya Windows işlemi.",
+      "title@mac": "Satırları uygulama, arka plan işlemi veya macOS işlemi olarak sınıflandırır."
     }
   },
   "noMatch": "“{query}” ile eşleşen işlem yok",
@@ -572,5 +577,18 @@
     "maximize": "Ekranı kapla",
     "close": "Pencereyi kapat",
     "copyTitle": "Başlığı kopyala"
+  },
+  "type": {
+    "apps": "Uygulama",
+    "background": "Arka plan işlemi",
+    "windows": "Windows işlemi",
+    "windows@mac": "macOS işlemleri"
+  },
+  "appMark": {
+    "windows": {
+      "one": "Uygulama: görev çubuğunda {count} pencere",
+      "other": "Uygulama: görev çubuğunda {count} pencere"
+    },
+    "suspended": "Uygulama: Windows tarafından askıya alındı"
   }
 }

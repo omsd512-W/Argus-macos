@@ -368,6 +368,11 @@
     "ioOtherOpsTotal": {
       "label": "Otras operaciones de I/O acumuladas",
       "title": "Total de otras operaciones de I/O durante la vida útil del proceso."
+    },
+    "type": {
+      "label": "Tipo",
+      "title": "Clasificación del Administrador de tareas: aplicación, proceso en segundo plano o proceso de Windows.",
+      "title@mac": "Clasifica cada fila como aplicación, proceso en segundo plano o proceso de macOS."
     }
   },
   "noMatch": "Ningún proceso coincide con “{query}”",
@@ -580,5 +585,19 @@
     "maximize": "Maximizar",
     "close": "Cerrar ventana",
     "copyTitle": "Copiar título"
+  },
+  "type": {
+    "apps": "Aplicación",
+    "background": "Proceso en segundo plano",
+    "windows": "Proceso de Windows",
+    "windows@mac": "Procesos de macOS"
+  },
+  "appMark": {
+    "windows": {
+      "one": "Aplicación: {count} ventana en la barra de tareas",
+      "many": "Aplicación: {count} ventanas en la barra de tareas",
+      "other": "Aplicación: {count} ventanas en la barra de tareas"
+    },
+    "suspended": "Aplicación: suspendida por Windows"
   }
 }

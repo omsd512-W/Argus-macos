@@ -366,6 +366,11 @@
     "ioOtherOpsTotal": {
       "label": "Sonstige I/O-Vorgänge gesamt",
       "title": "Während der Prozesslaufzeit insgesamt ausgeführte sonstige I/O-Vorgänge."
+    },
+    "type": {
+      "label": "Typ",
+      "title": "Einordnung im Task-Manager: App, Hintergrundprozess oder Windows-Prozess.",
+      "title@mac": "Unterscheidet Apps, Hintergrundprozesse und macOS-Prozesse."
     }
   },
   "noMatch": "Keine Prozesse stimmen mit „{query}“ überein.",
@@ -572,5 +577,18 @@
     "maximize": "Maximieren",
     "close": "Fenster schließen",
     "copyTitle": "Titel kopieren"
+  },
+  "type": {
+    "apps": "App",
+    "background": "Hintergrundprozess",
+    "windows": "Windows-Prozess",
+    "windows@mac": "macOS-Prozesse"
+  },
+  "appMark": {
+    "windows": {
+      "one": "App: {count} Fenster in der Taskleiste",
+      "other": "App: {count} Fenster in der Taskleiste"
+    },
+    "suspended": "App: von Windows angehalten"
   }
 }

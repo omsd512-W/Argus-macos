@@ -368,6 +368,11 @@
     "ioOtherOpsTotal": {
       "label": "Total de outras operações de I/O",
       "title": "Total de outras operações de I/O ao longo da vida do processo."
+    },
+    "type": {
+      "label": "Tipo",
+      "title": "Classificação do Gerenciador de Tarefas: aplicativo, processo em segundo plano ou processo do Windows.",
+      "title@mac": "Classifica cada item como app, processo em segundo plano ou processo do macOS."
     }
   },
   "noMatch": "Nenhum processo corresponde a “{query}”",
@@ -580,5 +585,19 @@
     "maximize": "Maximizar",
     "close": "Fechar janela",
     "copyTitle": "Copiar título"
+  },
+  "type": {
+    "apps": "Aplicativo",
+    "background": "Processo em segundo plano",
+    "windows": "Processo do Windows",
+    "windows@mac": "Processos do macOS"
+  },
+  "appMark": {
+    "windows": {
+      "one": "Aplicativo: {count} janela na barra de tarefas",
+      "many": "Aplicativo: {count} janelas na barra de tarefas",
+      "other": "Aplicativo: {count} janelas na barra de tarefas"
+    },
+    "suspended": "Aplicativo: suspenso pelo Windows"
   }
 }

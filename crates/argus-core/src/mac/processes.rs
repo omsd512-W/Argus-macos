@@ -443,6 +443,9 @@ impl MacProcesses {
         // What the system runs for an application goes with it: hiding one
         // leaves no half of the other.
         let program = application.map_or(path.as_deref(), |application| Some(&*application.path));
+        // Keep the type column, section headings and the visibility filter
+        // in agreement, including helpers running for a third-party app.
+        let system = pid == 0 || program.is_some_and(system_program);
         ProcessRow {
             listed_by_roster: true,
             // The kernel numbers no processes in the order they start: their
@@ -452,7 +455,8 @@ impl MacProcesses {
             pid,
             ppid: process.ppid,
             create_time: birth_ms.into(),
-            windows_process: pid == 0 || program.is_some_and(system_program),
+            windows_process: system,
+            windows_core: system,
             app_id: application.map(|application| application.id.clone()),
             listed_app: application.is_some_and(|application| application.main),
             name,
@@ -851,6 +855,8 @@ mod tests {
         assert!(!rows.is_empty());
         assert!(rows.iter().all(|row| row.sequence_number.is_none()));
         assert!(rows.iter().all(|row| row.create_time.is_known()));
+        assert!(rows.iter().all(|row| row.windows_core == row.windows_process));
+        assert!(rows.iter().any(|row| row.pid == 0 && row.windows_core));
     }
 
     fn at(pid: u32, birth_ms: i64) -> ProcessInfo {
