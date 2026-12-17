@@ -420,6 +420,8 @@
       "other": "其他"
     },
     "transfer": "传输模式",
+    "usbLink": "USB 连接",
+    "tunnel": "外部连接",
     "linkMaximum": "{current}（最高 {maximum}）",
     "standard": "标准",
     "sectors": "扇区大小",

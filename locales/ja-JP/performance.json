@@ -430,6 +430,8 @@
       "other": "その他"
     },
     "transfer": "転送モード",
+    "usbLink": "USB 接続",
+    "tunnel": "外部接続",
     "linkMaximum": "{current}（{maximum}まで）",
     "standard": "規格",
     "sectors": "セクターサイズ",

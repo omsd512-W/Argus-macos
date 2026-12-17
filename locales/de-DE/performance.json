@@ -435,6 +435,8 @@
       "other": "Sonstiges"
     },
     "transfer": "Übertragungsmodus",
+    "usbLink": "USB-Verbindung",
+    "tunnel": "Externe Verbindung",
     "linkMaximum": "{current} (bis {maximum})",
     "standard": "Standard",
     "sectors": "Sektorgröße",

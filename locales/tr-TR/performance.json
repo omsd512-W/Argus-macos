@@ -432,6 +432,8 @@
       "other": "Diğer"
     },
     "transfer": "Aktarım modu",
+    "usbLink": "USB bağlantısı",
+    "tunnel": "Harici bağlantı",
     "linkMaximum": "{current} (en fazla {maximum})",
     "standard": "Standart",
     "sectors": "Sektör boyutu",

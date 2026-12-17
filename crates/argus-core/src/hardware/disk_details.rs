@@ -42,6 +42,15 @@ impl Serialize for DiskCounter {
     }
 }
 
+/// The connection outside an enclosure, distinct from the drive's own bus.
+/// An external PCIe tunnel does not tell us which generation or cable speed.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum ExternalLink {
+    UsbBps(u64),
+    ThunderboltOrUsb4,
+}
+
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct DiskDetails {
@@ -57,6 +66,8 @@ pub struct DiskDetails {
     /// The system's TRIM support for the drive, independent of the NVMe capability bit.
     pub trim_enabled: Option<bool>,
     pub pcie_link: Option<PcieLink>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub external_link: Option<ExternalLink>,
     pub nvme_identity: Option<NvmeIdentity>,
     pub nvme_health: Option<NvmeHealth>,
     pub ata_identity: Option<AtaIdentity>,

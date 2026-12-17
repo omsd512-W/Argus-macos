@@ -12,13 +12,13 @@ use std::{
 };
 
 use super::{
-    CFTypeRef, IORegistryEntryGetParentEntry, IoObject, boolean, c_string, dictionary,
-    dictionary_of, drives, property_boolean, property_number, release, release_object, string,
-    volumes,
+    CFTypeRef, IOObjectConformsTo, IORegistryEntryGetParentEntry, IoObject, boolean, c_string,
+    dictionary, dictionary_of, drives, property_boolean, property_number, release, release_object,
+    string, volumes,
 };
 use crate::hardware::disk_details::{
-    DiskDetails, DiskIdentity, DiskQuery, DiskQueryState, DiskQueryStatus, nvme_health,
-    nvme_identify,
+    DiskDetails, DiskIdentity, DiskQuery, DiskQueryState, DiskQueryStatus, ExternalLink,
+    nvme_health, nvme_identify,
 };
 
 #[repr(C)]
@@ -159,7 +159,7 @@ impl Drop for Smart {
     }
 }
 
-/// The device a block storage driver serves.
+/// An owned reference to an ancestor of the block storage driver.
 struct Device(IoObject);
 
 impl Device {
@@ -172,6 +172,54 @@ impl Device {
 
     fn block_size(&self, name: &str) -> Option<u32> {
         u32::try_from(property_number(self.0, name)?).ok()
+    }
+
+    fn conforms_to(&self, class: &str) -> bool {
+        // SAFETY: this reference owns the service throughout the call.
+        unsafe { IOObjectConformsTo(self.0, c_string(class).as_ptr()) != 0 }
+    }
+
+    /// Walk only as far as this device's own USB node or PCI endpoint.
+    /// A faster upstream hub, dock or host controller describes a different
+    /// link. Neither the USB specification version nor PCI tunnel capability
+    /// is evidence of the negotiated connection.
+    fn external_link(&self, usb_disk: bool) -> Option<ExternalLink> {
+        let mut ancestor = Self::of(self.0)?;
+        loop {
+            if ancestor.conforms_to("IOUSBHostDevice") {
+                return usb_bps(
+                    property_number(ancestor.0, "UsbLinkSpeed"),
+                    property_number(ancestor.0, "USBSpeed"),
+                )
+                .map(ExternalLink::UsbBps);
+            }
+            if ancestor.conforms_to("IOPCIDevice") {
+                return (!usb_disk
+                    && (property_boolean(ancestor.0, "IOPCITunnelled") == Some(true)
+                        || property_number(ancestor.0, "Thunderbolt Entry ID")
+                            .is_some_and(|v| v > 0)))
+                .then_some(ExternalLink::ThunderboltOrUsb4);
+            }
+            ancestor = Self::of(ancestor.0)?;
+        }
+    }
+}
+
+/// IOUSBHostFamilyDefinitions.h: kUSBHostPropertyLinkSpeed is bits/s;
+/// kUSBHostMatchingPropertySpeed is a tIOUSBHostConnectionSpeed, not the
+/// legacy USBDeviceSpeed enum. Prefer the actual rate, never a port limit.
+fn usb_bps(link: Option<i64>, speed: Option<i64>) -> Option<u64> {
+    match link {
+        Some(rate) if rate > 0 => Some(rate as u64),
+        _ => match speed? {
+            1 => Some(12_000_000),
+            2 => Some(1_500_000),
+            3 => Some(480_000_000),
+            4 => Some(5_000_000_000),
+            5 => Some(10_000_000_000),
+            6 => Some(20_000_000_000),
+            _ => None,
+        },
     }
 }
 
@@ -231,6 +279,9 @@ pub fn query(index: u32) -> DiskDetails {
     details.nvme_identity = identity;
     details.nvme_health = health;
     if let Some(device) = Device::of(*driver) {
+        if !drive.built_in {
+            details.external_link = device.external_link(drive.bus == "usb");
+        }
         details.logical_sector_bytes = device.block_size("Logical Block Size");
         details.physical_sector_bytes = device.block_size("Physical Block Size");
         if let Some(features) = dictionary_of(device.0, "IOStorageFeatures") {
@@ -258,6 +309,24 @@ pub fn query(index: u32) -> DiskDetails {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn usb_link_is_negotiated_and_unknown_speeds_stay_absent() {
+        assert_eq!(usb_bps(Some(480_000_000), Some(5)), Some(480_000_000));
+        for (speed, bps) in [
+            (1, 12_000_000),
+            (2, 1_500_000),
+            (3, 480_000_000),
+            (4, 5_000_000_000),
+            (5, 10_000_000_000),
+            (6, 20_000_000_000),
+        ] {
+            assert_eq!(usb_bps(None, Some(speed)), Some(bps));
+        }
+        assert_eq!(usb_bps(None, None), None);
+        assert_eq!(usb_bps(Some(-1), Some(0)), None);
+        assert_eq!(usb_bps(Some(0), Some(7)), None);
+    }
 
     /// On a virtual machine no drive answers; the Mac's own one always does.
     #[test]

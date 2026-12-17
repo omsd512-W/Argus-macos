@@ -436,6 +436,8 @@
       "other": "אחר"
     },
     "transfer": "מצב העברה",
+    "usbLink": "חיבור USB",
+    "tunnel": "חיבור חיצוני",
     "linkMaximum": "{current} (עד {maximum})",
     "standard": "תקן",
     "sectors": "גודל סקטור",

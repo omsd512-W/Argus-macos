@@ -440,6 +440,8 @@
       "other": "Autre"
     },
     "transfer": "Mode de transfert",
+    "usbLink": "Liaison USB",
+    "tunnel": "Connexion externe",
     "linkMaximum": "{current} (jusqu’à {maximum})",
     "standard": "Norme",
     "sectors": "Taille du secteur",

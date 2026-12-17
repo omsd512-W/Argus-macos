@@ -448,6 +448,8 @@
       "other": "أخرى"
     },
     "transfer": "وضع النقل",
+    "usbLink": "اتصال USB",
+    "tunnel": "الاتصال الخارجي",
     "linkMaximum": "{current} (حتى {maximum})",
     "standard": "المعيار",
     "sectors": "حجم القطاع",

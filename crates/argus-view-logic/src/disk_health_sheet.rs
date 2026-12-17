@@ -173,6 +173,21 @@ pub fn sata_link(speed: Option<f32>) -> Option<String> {
     speed.map(|speed| format!("SATA {} Gb/s", f64::from(speed)))
 }
 
+/// A negotiated USB link. Ten gigabits can also be two five-gigabit
+/// lanes, so no lane mode is inferred at that rate.
+pub fn usb_link(bits_per_second: u64) -> Option<String> {
+    Some(match bits_per_second {
+        0 => return None,
+        1_500_000 => format!("USB 1.1 · {} Mbps", regional::number!("{:.1}", 1.5)),
+        12_000_000 => "USB 1.1 · 12 Mbps".into(),
+        480_000_000 => "USB 2.0 · 480 Mbps".into(),
+        5_000_000_000 => "USB 3.2 Gen 1 · 5 Gbps".into(),
+        10_000_000_000 => "USB 3.2 · 10 Gbps".into(),
+        20_000_000_000 => "USB 3.2 Gen 2×2 · 20 Gbps".into(),
+        rate => format!("USB · {rate} bps"),
+    })
+}
+
 pub fn udma_link(mode: Option<u8>) -> Option<String> {
     let rate = [16, 25, 33, 44, 66, 100, 133].get(usize::from(mode?))?;
     Some(format!("UDMA/{rate}"))
@@ -970,6 +985,15 @@ mod tests {
         );
         assert_eq!(solved.tables, 1);
         assert!(!solved.stacked);
+    }
+
+    #[test]
+    fn usb_speeds_name_only_unambiguous_lane_modes() {
+        assert!(usb_link(0).is_none());
+        assert!(usb_link(480_000_000).unwrap().contains("480 Mbps"));
+        assert!(usb_link(5_000_000_000).unwrap().contains("Gen 1"));
+        assert!(!usb_link(10_000_000_000).unwrap().contains("Gen"));
+        assert!(usb_link(20_000_000_000).unwrap().contains("2×2"));
     }
 
     #[test]

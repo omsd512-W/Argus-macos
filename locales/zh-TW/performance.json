@@ -417,6 +417,8 @@
       "other": "其他"
     },
     "transfer": "傳輸模式",
+    "usbLink": "USB 連線",
+    "tunnel": "外部連線",
     "linkMaximum": "{current}（最高 {maximum}）",
     "standard": "標準",
     "sectors": "磁區大小",

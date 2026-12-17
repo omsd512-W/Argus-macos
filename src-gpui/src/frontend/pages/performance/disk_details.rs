@@ -4,13 +4,14 @@
 //! instead (`disk_reads`).
 use super::*;
 use argus_core::hardware::disk_details::{
-    DiskCounter, DiskDetails, DiskQuery, DiskQueryState, DiskQueryStatus, NvmeHealth, SmartHealth,
+    DiskCounter, DiskDetails, DiskQuery, DiskQueryState, DiskQueryStatus, ExternalLink, NvmeHealth,
+    SmartHealth,
 };
 use argus_view_logic::disk_health_sheet::{
     Arrangement, Attribute, CELL_GAP, Condition, GROUP_GAP, IdentityText, SPLIT_ROWS, SPLIT_TABLES,
     Sheet, arrange, assess, assess_legacy, ata_name, ata_standard, attributes, band_rows, counter,
     grouped, grouped_known, identity_text, interface, link, missing, raw_bytes, reason_list,
-    sata_link, sector, source, temperature_condition, time_of_day, udma_link,
+    sata_link, sector, source, temperature_condition, time_of_day, udma_link, usb_link,
 };
 use widgets::ButtonExt as _;
 mod legacy;
@@ -778,6 +779,18 @@ impl Desktop {
             (None, maximum) => maximum,
         } {
             link_rows.push((label("performance.disk.transfer"), plain(transfer)));
+        }
+        match details.external_link {
+            Some(ExternalLink::UsbBps(bps)) => {
+                if let Some(link) = usb_link(bps) {
+                    link_rows.push((label("performance.disk.usbLink"), plain(link)));
+                }
+            }
+            Some(ExternalLink::ThunderboltOrUsb4) => link_rows.push((
+                label("performance.disk.tunnel"),
+                plain("Thunderbolt / USB4".into()),
+            )),
+            None => {}
         }
         if let Some(version) = nvme.and_then(|nvme| nvme.version) {
             let (major, minor, tertiary) = (version.major, version.minor, version.tertiary);

@@ -445,6 +445,8 @@
       "other": "Другое"
     },
     "transfer": "Режим передачи",
+    "usbLink": "Подключение USB",
+    "tunnel": "Внешнее подключение",
     "linkMaximum": "{current} (до {maximum})",
     "standard": "Стандарт",
     "sectors": "Размер сектора",

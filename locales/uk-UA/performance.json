@@ -440,6 +440,8 @@
       "other": "Інше"
     },
     "transfer": "Режим передавання",
+    "usbLink": "Підключення USB",
+    "tunnel": "Зовнішнє підключення",
     "linkMaximum": "{current} (до {maximum})",
     "standard": "Стандарт",
     "sectors": "Розмір сектора",
