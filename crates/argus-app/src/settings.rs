@@ -479,11 +479,10 @@ impl Settings {
         self.thresholds = std::mem::take(&mut self.thresholds).sanitized();
     }
 
-    /// Whether the Dock icon goes while the window is in the menu bar: asked
-    /// for, a close keeps Argus there, and the menu bar item shows to bring
-    /// the window back.
+    /// macOS checks the actual menu bar item before hiding the Dock icon.
+    /// An imported Windows tray preference says nothing about that item.
     pub fn hides_dock_icon(&self) -> bool {
-        self.hide_dock_icon && self.close_to_tray && self.tray_visible
+        self.hide_dock_icon && self.close_to_tray
     }
 
     /// The sampler's cadences while minimized and while in the tray.
@@ -509,20 +508,23 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_dock_icon_goes_only_while_the_menu_bar_item_keeps_argus() {
-        let settings = Settings::default();
-        assert!(settings.hides_dock_icon());
-        let old: Settings = serde_json::from_str(r#"{"closeToTray": true}"#).unwrap();
+    fn hiding_the_dock_icon_depends_only_on_the_two_mac_switches() {
+        assert!(Settings::default().hides_dock_icon());
+        let old: Settings =
+            serde_json::from_str(r#"{"closeToTray":true,"trayVisible":false}"#).unwrap();
         assert!(old.hides_dock_icon());
-        for edit in [
-            |s: &mut Settings| s.hide_dock_icon = false,
-            |s: &mut Settings| s.close_to_tray = false,
-            |s: &mut Settings| s.tray_visible = false,
-        ] {
-            let mut settings = Settings::default();
-            edit(&mut settings);
-            assert!(!settings.hides_dock_icon());
-        }
+        let mut settings = Settings {
+            close_to_tray: false,
+            ..Settings::default()
+        };
+        assert!(!settings.hides_dock_icon());
+        assert!(settings.hide_dock_icon);
+        settings.hide_dock_icon = false;
+        let saved = store::saved_value(&settings).unwrap();
+        assert_eq!(saved["hideDockIcon"], false);
+        let mut restored: Settings = serde_json::from_value(saved).unwrap();
+        restored.close_to_tray = true;
+        assert!(!restored.hides_dock_icon());
     }
 
     #[test]

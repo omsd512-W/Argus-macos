@@ -358,12 +358,15 @@ pub(crate) fn leave_dock() {
     let Some(marker) = objc2::MainThreadMarker::new() else {
         return;
     };
+    // If AppKit couldn't create the menu bar button, keep a way back.
+    if !STATUS_ITEM.with(|slot| slot.borrow().as_ref().is_some_and(|s| s.item.isVisible())) {
+        return;
+    }
     let app = NSApplication::sharedApplication(marker);
     if app.activationPolicy() == NSApplicationActivationPolicy::Accessory {
         return;
     }
-    app.setActivationPolicy(NSApplicationActivationPolicy::Accessory);
-    if app.isActive() {
+    if app.setActivationPolicy(NSApplicationActivationPolicy::Accessory) && app.isActive() {
         app.hide(None);
     }
 }

@@ -359,26 +359,6 @@ impl Desktop {
             window,
             cx,
         );
-        // The Dock icon goes only while a close keeps Argus in the menu bar:
-        // with closes quitting, the switch stays as it was, out of reach.
-        #[cfg(target_os = "macos")]
-        let dock = self.toggle(
-            "hideDockIcon",
-            label("settings.startup.hideDockIcon.title"),
-            self.held.settings.hide_dock_icon,
-            !close,
-            |this, enabled, window, cx| {
-                this.request(
-                    crate::app_command::AppCommand::SetHideDockIcon { enabled },
-                    Some(Answer::Settings),
-                    crate::app_command::RequestMeta::default(),
-                    window,
-                    cx,
-                );
-            },
-            window,
-            cx,
-        );
         let close = self.setting_toggle(
             "closeToTray",
             "settings.startup.closeToTray.title",
@@ -417,18 +397,6 @@ impl Desktop {
             [shown_title, shown_desc],
         )
         .named("trayVisible");
-        // Without the menu bar item nothing would be left to bring the
-        // window back by: the Dock icon stays, and its setting folds away.
-        #[cfg(target_os = "macos")]
-        let dock = self
-            .setting_text(
-                "hideDockIcon",
-                "EyeOffIcon",
-                "settings.startup.hideDockIcon.title",
-                "settings.startup.hideDockIcon.desc",
-                vec![dock],
-            )
-            .folded("hideDockIcon", visible);
         // The icon's look, its hover card and its right click fold away
         // with it.
         let mut cards = vec![
@@ -467,9 +435,44 @@ impl Desktop {
             ),
         ];
         #[cfg(target_os = "macos")]
-        cards.push(dock);
+        cards.push(self.dock_icon_setting(window, cx));
         cards.extend([self.tray_page_setting(cx), interval]);
         cards
+    }
+
+    /// Closing to quit disables the switch but keeps its saved choice.
+    #[cfg(target_os = "macos")]
+    fn dock_icon_setting(&self, window: &mut Window, cx: &mut Context<Self>) -> SectionCard {
+        let disabled = !self.held.settings.close_to_tray;
+        let toggle = self.toggle(
+            "hideDockIcon",
+            label("settings.startup.hideDockIcon.title"),
+            self.held.settings.hide_dock_icon,
+            disabled,
+            |this, enabled, window, cx| {
+                this.request(
+                    crate::app_command::AppCommand::SetHideDockIcon { enabled },
+                    Some(Answer::Settings),
+                    crate::app_command::RequestMeta::default(),
+                    window,
+                    cx,
+                );
+            },
+            window,
+            cx,
+        );
+        let toggle = if disabled {
+            div().opacity(0.5).child(toggle).into_any_element()
+        } else {
+            toggle
+        };
+        self.setting_text(
+            "hideDockIcon",
+            "EyeOffIcon",
+            "settings.startup.hideDockIcon.title",
+            "settings.startup.hideDockIcon.desc",
+            vec![toggle],
+        )
     }
 
     /// The rows of options for one kind of reading, from the sample: one row
