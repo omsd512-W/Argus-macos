@@ -64,9 +64,12 @@ struct Away {
 impl Away {
     /// The stay goes on when the window is put away once more.
     fn begin(away: &mut Option<Self>, now: Instant, first_show: bool) {
-        away.get_or_insert(Self {
-            since: now,
-            first_show,
+        away.get_or_insert_with(|| {
+            crate::sampler::begin_away(WindowState::Hidden);
+            Self {
+                since: now,
+                first_show,
+            }
         });
     }
 
@@ -75,6 +78,7 @@ impl Away {
         Some(RestoredInfo {
             from: "tray".into(),
             away_ms: now.saturating_duration_since(stay.since).as_millis() as u64,
+            background_interval_ms: crate::sampler::end_away(),
             first_show: Some(stay.first_show),
         })
     }

@@ -38,6 +38,8 @@ const REST: f64 = 0.4;
 static LOCKED: AtomicBool = AtomicBool::new(false);
 /// The monitor's window while it exists (0 for none).
 static WINDOW: AtomicIsize = AtomicIsize::new(0);
+// Automatic relocation must not overwrite the last user-selected position.
+static PREFERRED: Mutex<Option<[i32; 2]>> = Mutex::new(None);
 /// Where the groups lie, as last drawn.
 static SPOTS: Mutex<Vec<Spot>> = Mutex::new(Vec::new());
 /// What the pointer rests on, while it stays on the window.
@@ -147,6 +149,7 @@ define_class!(
                 Some(press) if press.moved => {
                     if let Some(window) = self.window() {
                         let [x, y, ..] = panel::rect(&window);
+                        *PREFERRED.lock().unwrap() = Some([x, y]);
                         emit(DesktopMonitorEvent::Moved([x, y]));
                     }
                 }
@@ -215,7 +218,12 @@ define_class!(
             };
             let [left, top, right, bottom] = panel::rect(&window);
             let (width, height) = (right - left, bottom - top);
-            let (x, y) = resized(left, top, width, width, height);
+            let positions = panel::screens();
+            let Some((x, y)) = restored_position(
+                &positions, *PREFERRED.lock().unwrap(), [left, top], width, height,
+            ) else {
+                return;
+            };
             if (x, y) != (left, top) {
                 panel::move_to(&window, x, y);
             }
@@ -500,17 +508,48 @@ fn placed(window: [i32; 4], spot: &Spot) -> Placed {
 /// display, or else `margin` inside the top-right corner of the primary
 /// display's work area.
 pub fn origin(position: Option<[i32; 2]>, width: i32, height: i32, margin: i32) -> (i32, i32) {
+    *PREFERRED.lock().unwrap() = position;
     let screens = panel::screens();
     if let Some([x, y]) = position
         && screens.iter().any(|screen| {
             let [left, top, right, bottom] = screen.frame;
-            x < right && x + width.max(1) > left && y < bottom && y + height.max(1) > top
+            x < right
+                && x.saturating_add(width.max(1)) > left
+                && y < bottom
+                && y.saturating_add(height.max(1)) > top
         })
     {
         return (x, y);
     }
     let [_, top, right, _] = screens.first().map_or([0; 4], |screen| screen.work);
     (right - width - margin, top + margin)
+}
+
+fn restored_position(
+    screens: &[panel::Screen],
+    preferred: Option<[i32; 2]>,
+    current: [i32; 2],
+    width: i32,
+    height: i32,
+) -> Option<(i32, i32)> {
+    let on_screen = |[x, y]: [i32; 2]| {
+        let center = (x.saturating_add(width / 2), y.saturating_add(height / 2));
+        screens
+            .iter()
+            .find(|s| {
+                (s.frame[0]..s.frame[2]).contains(&center.0)
+                    && (s.frame[1]..s.frame[3]).contains(&center.1)
+            })
+            .map(|s| (x, y, s.work))
+    };
+    let (x, y, work) = preferred
+        .and_then(on_screen)
+        .or_else(|| on_screen(current))
+        .or_else(|| {
+            panel::nearest(screens, current[0], current[1])
+                .map(|s| (current[0], current[1], s.work))
+        })?;
+    (work[0] < work[2] && work[1] < work[3]).then(|| inside(x, y, width, height, work))
 }
 
 /// The width of the work area of the display at `at`, or the primary
@@ -603,6 +642,35 @@ pub(crate) fn visible(window: WindowHandle) -> bool {
 #[cfg(test)]
 mod tests {
     use super::{Spot, inside, placed};
+
+    #[test]
+    fn a_reconnected_display_recovers_the_preferred_position_until_dragged() {
+        use super::{panel::Screen, restored_position};
+        let main = Screen {
+            frame: [0, 0, 1440, 900],
+            work: WORK,
+            scale: 2.,
+        };
+        let other = Screen {
+            frame: [-1200, 0, 0, 900],
+            work: [-1200, 30, 0, 860],
+            scale: 1.,
+        };
+        let saved = Some([-700, 80]);
+        assert_eq!(restored_position(&[], saved, [0, 80], 300, 200), None);
+        assert_eq!(
+            restored_position(&[main], saved, [-700, 80], 300, 200),
+            Some((0, 80))
+        );
+        assert_eq!(
+            restored_position(&[main, other], saved, [0, 80], 300, 200),
+            Some((-700, 80))
+        );
+        assert_eq!(
+            restored_position(&[main, other], Some([20, 60]), [20, 60], 300, 200),
+            Some((20, 60))
+        );
+    }
 
     const WORK: [i32; 4] = [0, 25, 1440, 820];
 

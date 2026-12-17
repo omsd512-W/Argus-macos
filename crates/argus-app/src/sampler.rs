@@ -48,6 +48,11 @@ pub enum WindowState {
 
 type Probe = Box<dyn Fn() -> WindowState + Send>;
 
+#[cfg(any(windows, test, target_os = "macos"))]
+mod away;
+#[cfg(any(windows, test, target_os = "macos"))]
+pub use away::{begin_away, end_away};
+
 /// Publish an action's refresh once a native process query that started after
 /// it is accepted. Cached rows and late pre-action replies
 /// must not consume it, even when their enclosing snapshot is newly built.
@@ -627,6 +632,7 @@ impl Sampler {
                         power.apply(&mut snapshot.processes, logical_cpus, Instant::now());
                     }
                     let snapshot = builder.seal();
+                    away::sample(tick_started, state, paused, period);
                     rules.observe(&snapshot.processes);
                     if let Some(recorder) = &mut history {
                         recorder.record(&snapshot);
