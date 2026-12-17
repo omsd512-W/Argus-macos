@@ -236,7 +236,7 @@ fn user_rows(
     for (idx, process) in snapshot.processes.iter().enumerate() {
         parts[users.group_of(process)].push(idx as u32);
     }
-    let searching = !options.query.trim().is_empty();
+    let searching = !crate::search_fold::Query::parse(options.query).is_empty();
     let mut out = Vec::with_capacity(snapshot.processes.len() + users.groups.len());
     for (group, part) in users.groups.iter().zip(parts) {
         if part.is_empty() {
@@ -308,22 +308,17 @@ pub(super) fn group_rows(
     user: Option<&UserGroup>,
 ) -> Listed {
     let processes = &snapshot.processes;
-    let visible = |idx: u32| {
-        options
-            .visibility
-            .is_none_or(|rules| !rules.hides_process(&processes[idx as usize]))
-    };
+    let visible = |idx: u32| super::shown_process(options, &processes[idx as usize]);
     // Inside a user's group, keys shared between groups name the group too.
     let scoped = |key: String| match user {
         Some(group) => scoped_key(&key, &group.id),
         None => key,
     };
-    let query = crate::search_fold::fold(options.query.trim());
-    let numeric = !query.is_empty() && query.bytes().all(|b| b.is_ascii_digit());
+    let query = crate::search_fold::Query::parse(options.query);
     let matches = |p: &ProcessRow| {
-        let contains = |value: &str| super::contains_folded(value, &query);
+        let contains = |value: &str| query.finds(value);
         query.is_empty()
-            || (numeric && super::pid_starts_with(p.pid, &query))
+            || query.finds_pid(p.pid)
             || contains(&p.name)
             || p.description.as_deref().is_some_and(contains)
             || p.company.as_deref().is_some_and(contains)
@@ -343,9 +338,10 @@ pub(super) fn group_rows(
     let titled = |idx: u32| {
         !query.is_empty()
             && windows.is_some_and(|windows| {
-                windows.of_process(idx).iter().any(|&window| {
-                    super::contains_folded(&snapshot.windows[window as usize].title, &query)
-                })
+                windows
+                    .of_process(idx)
+                    .iter()
+                    .any(|&window| query.finds(&snapshot.windows[window as usize].title))
             })
     };
     let named_process = |idx: u32, depth: usize| {
@@ -407,10 +403,7 @@ pub(super) fn group_rows(
                     String::new()
                 };
                 // A search that names the app shows all of it; otherwise only the matches.
-                let shown = if !query.is_empty()
-                    && !super::contains_folded(&label, &query)
-                    && !super::contains_folded(name, &query)
-                {
+                let shown = if !query.is_empty() && !query.finds(&label) && !query.finds(name) {
                     let shown: Vec<u32> = members
                         .iter()
                         .copied()
@@ -802,6 +795,7 @@ mod tests {
                 sections: &none,
                 hosted: &hosted,
                 visibility: None,
+                featured: None,
                 users,
                 user_folds: &none,
                 open: false,
@@ -1188,11 +1182,53 @@ mod tests {
                 sections: &none,
                 hosted: &hosted,
                 visibility: None,
+                featured: None,
                 users: None,
                 user_folds: &none,
                 open: false,
             },
         )
+    }
+
+    #[test]
+    fn a_featured_apps_helpers_still_filter_by_name_and_pid() {
+        let snapshot = snapshot(&[
+            json!({"pid":10,"ppid":1,"createTime":10,"name":"Contoso","appId":"10:10","listedApp":true,"appWindow":true}),
+            json!({"pid":11,"ppid":1,"createTime":11,"name":"Contoso Helper","appId":"10:10"}),
+            json!({"pid":12,"ppid":1,"createTime":12,"name":"Other"}),
+            json!({"pid":20,"ppid":1,"createTime":20,"name":"Notes"}),
+        ]);
+        let featured = crate::featured::Featured::new(vec!["contoso".into(), "Notes".into()]);
+        let empty = HashSet::new();
+        let hosted = HashMap::new();
+        let listed = |mode, query| {
+            process_rows(
+                &snapshot,
+                ProcessOptions {
+                    mode,
+                    query,
+                    sort: ProcessColumn::Pid,
+                    descending: false,
+                    expanded: &empty,
+                    tree_expanded: &empty,
+                    sections: &empty,
+                    hosted: &hosted,
+                    visibility: None,
+                    featured: Some(&featured),
+                    users: None,
+                    user_folds: &empty,
+                    open: false,
+                },
+            )
+        };
+        let apps = listed(ProcessView::Apps, " | ");
+        assert_eq!(apps.len(), 2);
+        assert_eq!(apps[0].member_count(), 2);
+        assert_eq!(apps[0].column_text(ProcessColumn::Type), Some("apps"));
+        for mode in [ProcessView::List, ProcessView::Tree] {
+            let rows = listed(mode, " helper || 20 | other ");
+            assert_eq!(keys(&rows), ["11:11", "20:20"]);
+        }
     }
 
     #[test]
@@ -1408,6 +1444,7 @@ mod tests {
                 sections: &none,
                 hosted: &hosted,
                 visibility: None,
+                featured: None,
                 users: None,
                 user_folds: &none,
                 open: true,

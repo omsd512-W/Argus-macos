@@ -121,7 +121,7 @@ pub(super) fn tree_rows(
     snapshot: &Arc<Snapshot>,
     indices: &[u32],
     options: &ProcessOptions<'_>,
-    query: &str,
+    query: &crate::search_fold::Query,
     matches: &impl Fn(&ProcessRow) -> bool,
     named: &impl Fn(u32, usize) -> Row,
     totals: bool,
@@ -130,11 +130,7 @@ pub(super) fn tree_rows(
     let visible_indices: Vec<u32> = indices
         .iter()
         .copied()
-        .filter(|&idx| {
-            options
-                .visibility
-                .is_none_or(|rules| !rules.hides_process(&processes[idx as usize]))
-        })
+        .filter(|&idx| super::shown_process(options, &processes[idx as usize]))
         .collect();
     let by_pid = index_by_pid(processes, visible_indices.iter().copied());
     // A parent must predate its child; otherwise the parent PID was reused.
@@ -270,6 +266,7 @@ mod tests {
                 sections: &empty,
                 hosted: &hosted,
                 visibility: None,
+                featured: None,
                 users: None,
                 user_folds: &empty,
                 open: true,

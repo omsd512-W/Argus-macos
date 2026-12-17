@@ -1204,7 +1204,7 @@ impl NativeTable {
             .tone(row_index)
             .map_or(p.accent, |tone| tone.color(p));
         if let Some(user) = row.user {
-            let locked = app.is_some_and(|desktop| !desktop.process.query.trim().is_empty());
+            let locked = app.is_some_and(|desktop| desktop.process.searching());
             return element
                 .pl(px(6.))
                 .gap_2()
@@ -1261,7 +1261,7 @@ impl NativeTable {
                 );
         }
         if let Some(section) = &row.section {
-            let locked = app.is_some_and(|desktop| !desktop.process.query.trim().is_empty());
+            let locked = app.is_some_and(|desktop| desktop.process.searching());
             let _ = section;
             return element
                 .pl(px(6. + inset))
