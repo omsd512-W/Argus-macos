@@ -1926,7 +1926,15 @@ impl Desktop {
             && (chords::removes(key, &m) || (m.alt && !m.shift && key == "e"))
         {
             self.open_selected_action("end", window, cx);
-            if chords::removes(key, &m) && m.shift {
+            // Shift bypasses the prompt only if this action opened one.
+            if chords::removes(key, &m)
+                && m.shift
+                && self
+                    .overlay
+                    .modal
+                    .as_ref()
+                    .is_some_and(|modal| modal.kind == ModalKind::End)
+            {
                 self.confirm_dialog(window, cx);
             }
             return;

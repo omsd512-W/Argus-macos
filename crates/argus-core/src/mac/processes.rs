@@ -855,7 +855,10 @@ mod tests {
         assert!(!rows.is_empty());
         assert!(rows.iter().all(|row| row.sequence_number.is_none()));
         assert!(rows.iter().all(|row| row.create_time.is_known()));
-        assert!(rows.iter().all(|row| row.windows_core == row.windows_process));
+        assert!(
+            rows.iter()
+                .all(|row| row.windows_core == row.windows_process)
+        );
         assert!(rows.iter().any(|row| row.pid == 0 && row.windows_core));
     }
 

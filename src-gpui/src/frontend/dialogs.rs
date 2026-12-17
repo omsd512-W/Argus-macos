@@ -31,6 +31,10 @@ use gpui_kit::component::dialog::Dialog;
 use widgets::{ButtonExt, Field, Tone};
 pub(super) use widgets::{Handler, ToastKind};
 
+/// The preference that asks before ending a process (on by default); off,
+/// ending one takes effect at once (issue #414).
+pub(in crate::frontend) const CONFIRM_END: &str = "confirmEndProcess";
+
 impl Desktop {
     pub(in crate::frontend) fn open_selected_action(
         &mut self,
@@ -148,8 +152,9 @@ impl Desktop {
         };
         // Process actions that apply at once, or ask first.
         match kind {
-            // There is nothing to ask: the answer tells that it is refused.
-            "end" | "endTree" if refused() => {
+            // Skip only the UI prompt. The same batch checks identity and
+            // criticality whether or not the user chose to be asked.
+            "end" | "endTree" if refused() || !self.prefs.get(CONFIRM_END, true) => {
                 self.process_batch(kind, &args, window, cx);
                 return;
             }
