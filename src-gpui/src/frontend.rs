@@ -23,6 +23,8 @@ mod layout;
 mod leaks;
 mod list_copy;
 mod lists;
+#[cfg(target_os = "macos")]
+mod memory_log;
 mod menus;
 mod mirror;
 mod model;
@@ -390,6 +392,8 @@ struct Desktop {
     extra_counters: RefCell<argus_core::ExtraCounters>,
     snapshot_pending: bool,
     last_poll: Instant,
+    #[cfg(target_os = "macos")]
+    memory_log: memory_log::Schedule,
     last_privilege: Instant,
     /// Since when the window has been hidden or minimized, and whether its
     /// memory was given back since (`memory.releaseHidden`).
@@ -522,6 +526,8 @@ impl Desktop {
             extra_counters: RefCell::default(),
             snapshot_pending: false,
             last_poll: Instant::now() - Duration::from_secs(10),
+            #[cfg(target_os = "macos")]
+            memory_log: memory_log::Schedule::default(),
             last_privilege: Instant::now() - Duration::from_secs(60),
             hidden_since: None,
             first_frame: false,

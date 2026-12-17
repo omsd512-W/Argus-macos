@@ -242,6 +242,10 @@ impl Desktop {
     /// waited their turn, each sent as the one before answered. Asked again
     /// until then (`notifications` and the tick), for `QUIT_WAIT` at most.
     pub(in crate::frontend) fn quit_when_settled(&mut self, cx: &mut Context<Self>) {
+        #[cfg(target_os = "macos")]
+        if self.quit_asked.is_none() {
+            self.log_memory(true, cx);
+        }
         let asked = *self.quit_asked.get_or_insert_with(Instant::now);
         let in_flight = self.awaits(&Answer::Settings);
         let waiting = self.settings_queue.waiting();
@@ -848,6 +852,8 @@ impl Desktop {
         self.charts.sensor_layout.observe(&snapshot.hardware);
         self.work.timeline_us += start.elapsed().as_micros() as u64;
         let previous = self.snapshot.replace(snapshot);
+        #[cfg(target_os = "macos")]
+        self.log_memory(false, cx);
         self.refresh_device_picker_after_snapshot(previous.as_deref());
         self.process.leaks = Arc::new(leaks);
         self.notice_service_stop(

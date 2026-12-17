@@ -20,11 +20,18 @@ use objc2_app_kit::{
     NSEventModifierFlags, NSEventType, NSFloatingWindowLevel, NSFont, NSFontWeightRegular, NSMenu,
     NSMenuItem, NSNormalWindowLevel, NSScreen, NSStatusBar, NSStatusBarButton, NSStatusItem,
     NSSystemColorsDidChangeNotification, NSView, NSWindow, NSWindowStyleMask, NSWorkspace,
+    NSWorkspaceDidWakeNotification, NSWorkspaceWillSleepNotification,
 };
 use objc2_foundation::{
     NSNotificationCenter, NSObject, NSObjectProtocol, NSPoint, NSRect, NSSize, NSString,
 };
 use raw_window_handle::{HasWindowHandle, RawWindowHandle};
+
+static JUST_WOKE: AtomicBool = AtomicBool::new(false);
+
+pub(crate) fn take_wake() -> bool {
+    JUST_WOKE.swap(false, Ordering::Relaxed)
+}
 
 thread_local! {
     /// The main window, kept for its level, hiding it and its frame. GPUI
@@ -92,6 +99,16 @@ define_class!(
                     changed();
                 }
             });
+        }
+
+        #[unsafe(method(workspaceSleeping:))]
+        fn workspace_sleeping(&self, _notification: &NSObject) {
+            log::info!("workspace will sleep");
+        }
+
+        #[unsafe(method(workspaceWoke:))]
+        fn workspace_woke(&self, _notification: &NSObject) {
+            JUST_WOKE.store(true, Ordering::Relaxed);
         }
     }
 );
@@ -190,6 +207,19 @@ pub(crate) fn on_system_colors(changed: Box<dyn Fn()>) {
                     &observer,
                     sel!(systemColorsChanged:),
                     Some(NSSystemColorsDidChangeNotification),
+                    None,
+                );
+                let center = NSWorkspace::sharedWorkspace().notificationCenter();
+                center.addObserver_selector_name_object(
+                    &observer,
+                    sel!(workspaceSleeping:),
+                    Some(NSWorkspaceWillSleepNotification),
+                    None,
+                );
+                center.addObserver_selector_name_object(
+                    &observer,
+                    sel!(workspaceWoke:),
+                    Some(NSWorkspaceDidWakeNotification),
                     None,
                 );
             }
