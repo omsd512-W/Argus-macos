@@ -208,6 +208,7 @@ impl DiskDetails {
             physical_sector_bytes: None,
             trim_enabled: None,
             pcie_link: None,
+            external_link: None,
             nvme_identity: None,
             nvme_health: None,
             ata_identity: None,
