@@ -180,7 +180,17 @@ pub fn show_main(app: &Host) {
 pub fn hide_main(window: &crate::native_runtime::NativeWindow) {
     hotkey::resume_if_suspended(window.app_handle());
     macos_native::hide_main_window();
+    leave_dock(window.app_handle());
     Away::begin(&mut away(), Instant::now(), false);
+}
+
+/// Takes the Dock icon away while the window is in the menu bar, when the
+/// settings ask for it (`Settings::hides_dock_icon`); showing the window
+/// brings it back.
+pub(crate) fn leave_dock(app: &Host) {
+    if app.settings().get().hides_dock_icon() {
+        macos_native::leave_dock();
+    }
 }
 
 /// Told once when the main window, about to be shown, was in the menu bar

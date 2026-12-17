@@ -83,6 +83,10 @@
       "title@mac": "Mantener en la barra de menús al cerrar",
       "desc": "Mientras está oculto, sigue registrando el historial y aplicando las reglas.",
       "error": "No se pudo guardar la configuración: {error}"
+    },
+    "hideDockIcon": {
+      "title": "Ocultar el icono del Dock al cerrar",
+      "desc": "Mientras la ventana está en la barra de menús, Argus no aparece en el Dock ni en el selector de ⌘Tab. Vuelve al abrir la ventana."
     }
   },
   "shortcuts": {

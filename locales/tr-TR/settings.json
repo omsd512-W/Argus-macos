@@ -83,6 +83,10 @@
       "title@mac": "Kapatıldığında menü çubuğunda tut",
       "desc": "Gizliyken geçmiş ve kurallar çalışmaya devam eder.",
       "error": "Ayar kaydedilemedi: {error}"
+    },
+    "hideDockIcon": {
+      "title": "Kapatıldığında Dock simgesini gizle",
+      "desc": "Pencere menü çubuğundayken Argus, Dock'ta ve ⌘Tab geçişinde görünmez. Pencere açıldığında geri gelir."
     }
   },
   "shortcuts": {

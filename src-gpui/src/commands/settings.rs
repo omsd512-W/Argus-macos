@@ -170,6 +170,13 @@ pub fn set_close_to_tray(app: &Host, value: bool) -> Result<SettingsView, String
     Ok(settings_view(app))
 }
 
+/// The Dock icon follows it the next time the window goes to the menu bar:
+/// while the window shows, it is in the Dock either way.
+pub fn set_hide_dock_icon(app: &Host, value: bool) -> Result<SettingsView, String> {
+    app_commands::set_hide_dock_icon(app.settings(), value)?;
+    Ok(settings_view(app))
+}
+
 /// Turns AI access on or off: the pipe opens or closes at once.
 pub fn set_ai_access(app: &Host, value: bool) -> Result<SettingsView, String> {
     app_commands::set_ai_access(app.settings(), value, |on| {

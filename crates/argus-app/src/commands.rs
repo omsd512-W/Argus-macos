@@ -864,6 +864,13 @@ pub fn set_close_to_tray(store: &SettingsStore, value: bool) -> Result<(), Strin
     Ok(())
 }
 
+pub fn set_hide_dock_icon(store: &SettingsStore, value: bool) -> Result<(), String> {
+    store
+        .update(|s| s.hide_dock_icon = value)
+        .map_err(|e| os_message::io_error(&e))?;
+    Ok(())
+}
+
 /// Exports current in-memory settings and preferences to `path`.
 pub fn export_config(
     store: &SettingsStore,

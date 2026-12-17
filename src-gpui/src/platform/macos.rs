@@ -107,6 +107,11 @@ pub(crate) fn attach_window(host: &Host, options: &Options, window: &mut Window,
     }
     if options.hidden {
         crate::shell::started_hidden(host.app().task_manager_start);
+        // A test instance keeps its Dock icon: the probes show its window
+        // without going through `show_main`.
+        if !options.test {
+            crate::shell::leave_dock(host);
+        }
     }
 }
 

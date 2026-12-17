@@ -61,6 +61,10 @@
       "desc@mac": "透過選單列或快速鍵重新開啟視窗時生效。",
       "current": "保留目前頁面",
       "default": "開啟預設頁面"
+    },
+    "hideDockIcon": {
+      "title": "關閉視窗後隱藏 Dock 圖示",
+      "desc": "視窗隱藏到選單列期間，Dock 與 ⌘Tab 切換中不顯示 Argus，開啟視窗後恢復。"
     }
   },
   "shortcuts": {

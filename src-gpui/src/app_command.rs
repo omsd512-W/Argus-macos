@@ -654,6 +654,9 @@ pub enum AppCommand {
     SetCloseToTray {
         enabled: bool,
     },
+    SetHideDockIcon {
+        enabled: bool,
+    },
     SetAiAccess {
         enabled: bool,
     },
@@ -1039,6 +1042,7 @@ impl AppReply {
             | "set_graphics_adapter"
             | "note_version_seen"
             | "set_close_to_tray"
+            | "set_hide_dock_icon"
             | "set_ai_access"
             | "set_tray"
             | "set_desktop_monitor"
@@ -1168,6 +1172,7 @@ impl AppCommand {
             Self::SetGraphicsAdapter { .. } => "set_graphics_adapter",
             Self::NoteVersionSeen => "note_version_seen",
             Self::SetCloseToTray { .. } => "set_close_to_tray",
+            Self::SetHideDockIcon { .. } => "set_hide_dock_icon",
             Self::SetAiAccess { .. } => "set_ai_access",
             Self::AiAccessStatus => "ai_access_status",
             Self::SetTray(_) => "set_tray",
@@ -1630,6 +1635,7 @@ impl AppCommand {
             Self::SetWhatsNew { enabled }
             | Self::SetUpdateNotify { enabled }
             | Self::SetCloseToTray { enabled }
+            | Self::SetHideDockIcon { enabled }
             | Self::SetAiAccess { enabled }
             | Self::SetHotkeyEnabled { enabled }
             | Self::SetAutostart { enabled }

@@ -47,9 +47,9 @@ pub use settings::{
     manage_privileged_service, note_version_seen, privileged_service_status, read_config_import,
     resume_hotkey, rule_stats, save_change, set_administrator_mode, set_ai_access, set_autostart,
     set_background_intervals, set_close_to_tray, set_desktop_monitor, set_graphics_adapter,
-    set_hardware_acceleration, set_hotkey, set_hotkey_enabled, set_kernel_sensors, set_language,
-    set_rules, set_taskbar_monitor, set_theme, set_thresholds, set_tray, set_update_notify,
-    set_whats_new, suspend_hotkey,
+    set_hardware_acceleration, set_hide_dock_icon, set_hotkey, set_hotkey_enabled,
+    set_kernel_sensors, set_language, set_rules, set_taskbar_monitor, set_theme, set_thresholds,
+    set_tray, set_update_notify, set_whats_new, suspend_hotkey,
 };
 pub use updates::{
     check_update, install_update, open_channel, open_community, open_download_page, open_help,

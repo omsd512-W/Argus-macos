@@ -83,6 +83,10 @@
       "title@mac": "Beim Schließen in der Menüleiste behalten",
       "desc": "Im ausgeblendeten Zustand bleiben Verlauf und Regeln aktiv.",
       "error": "Die Einstellung konnte nicht gespeichert werden: {error}"
+    },
+    "hideDockIcon": {
+      "title": "Dock-Symbol beim Schließen ausblenden",
+      "desc": "Solange das Fenster in der Menüleiste ist, erscheint Argus weder im Dock noch im ⌘Tab-Umschalter. Beim Öffnen des Fensters kehrt es zurück."
     }
   },
   "shortcuts": {

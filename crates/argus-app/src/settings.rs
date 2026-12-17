@@ -229,6 +229,9 @@ pub struct Settings {
     pub seen_version: String,
     /// Closing the window keeps Argus running in the tray.
     pub close_to_tray: bool,
+    /// macOS only: while the window is in the menu bar, its Dock icon goes
+    /// too (`Settings::hides_dock_icon`). Other systems ignore it.
+    pub hide_dock_icon: bool,
     /// Whether the tray icon shows. Off, Argus still runs in the
     /// background; its hover card, quick panel, menu and Windows
     /// notifications go with the icon.
@@ -304,6 +307,7 @@ impl Default for Settings {
             onboarding: 0,
             seen_version: String::new(),
             close_to_tray: true,
+            hide_dock_icon: true,
             tray_visible: true,
             tray_icon: TrayIcon::default(),
             tray_card: true,
@@ -475,6 +479,13 @@ impl Settings {
         self.thresholds = std::mem::take(&mut self.thresholds).sanitized();
     }
 
+    /// Whether the Dock icon goes while the window is in the menu bar: asked
+    /// for, a close keeps Argus there, and the menu bar item shows to bring
+    /// the window back.
+    pub fn hides_dock_icon(&self) -> bool {
+        self.hide_dock_icon && self.close_to_tray && self.tray_visible
+    }
+
     /// The sampler's cadences while minimized and while in the tray.
     pub fn background_intervals(&self) -> crate::sampler::Control {
         crate::sampler::Control::SetBackgroundIntervals {
@@ -496,6 +507,23 @@ fn lenient_hotkey<'de, D: serde::Deserializer<'de>>(d: D) -> Result<String, D::E
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_dock_icon_goes_only_while_the_menu_bar_item_keeps_argus() {
+        let settings = Settings::default();
+        assert!(settings.hides_dock_icon());
+        let old: Settings = serde_json::from_str(r#"{"closeToTray": true}"#).unwrap();
+        assert!(old.hides_dock_icon());
+        for edit in [
+            |s: &mut Settings| s.hide_dock_icon = false,
+            |s: &mut Settings| s.close_to_tray = false,
+            |s: &mut Settings| s.tray_visible = false,
+        ] {
+            let mut settings = Settings::default();
+            edit(&mut settings);
+            assert!(!settings.hides_dock_icon());
+        }
+    }
 
     #[test]
     fn failed_save_does_not_enable_kernel_sensors_in_memory() {

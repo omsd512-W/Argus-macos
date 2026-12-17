@@ -83,6 +83,10 @@
       "title@mac": "Keep in the menu bar when closed",
       "desc": "While hidden, history and rules keep working.",
       "error": "Couldn't save the setting: {error}"
+    },
+    "hideDockIcon": {
+      "title": "Hide the Dock icon when closed",
+      "desc": "While the window is in the menu bar, Argus stays out of the Dock and the ⌘Tab switcher. It returns when the window opens."
     }
   },
   "shortcuts": {

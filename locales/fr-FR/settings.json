@@ -83,6 +83,10 @@
       "title@mac": "Conserver dans la barre des menus à la fermeture",
       "desc": "Lorsqu’il est masqué, Argus continue d’enregistrer l’historique et d’appliquer les règles.",
       "error": "Impossible d’enregistrer le paramètre : {error}"
+    },
+    "hideDockIcon": {
+      "title": "Masquer l’icône du Dock à la fermeture",
+      "desc": "Tant que la fenêtre est dans la barre des menus, Argus n’apparaît ni dans le Dock ni dans le sélecteur ⌘Tab. Il revient à l’ouverture de la fenêtre."
     }
   },
   "shortcuts": {

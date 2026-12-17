@@ -397,7 +397,7 @@ impl Desktop {
                 ToastKind::Error,
                 wrapped("settings.startup.autostart.error"),
             ),
-            "set_close_to_tray" => self.notify_toast(
+            "set_close_to_tray" | "set_hide_dock_icon" => self.notify_toast(
                 ToastKind::Error,
                 wrapped("settings.startup.closeToTray.error"),
             ),

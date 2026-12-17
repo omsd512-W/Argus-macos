@@ -1,6 +1,7 @@
 //! AppKit bindings for the parts of the macOS host GPUI does not expose:
 //! the menu bar item, the window level, hiding and restoring the main
-//! window, the window frame and the system's Reduce Motion setting.
+//! window and the Dock icon, the window frame and the system's Reduce Motion
+//! setting.
 //!
 //! This is a leaf module: it knows nothing about the shell or the host, so
 //! the shell, the platform and the runtime may all reach it without making a
@@ -15,10 +16,10 @@ use gpui_kit::gpui::Window;
 use objc2::rc::Retained;
 use objc2::{AllocAnyThread, DefinedClass, define_class, msg_send, sel};
 use objc2_app_kit::{
-    NSApplication, NSColor, NSColorSpace, NSEvent, NSEventMask, NSEventModifierFlags, NSEventType,
-    NSFloatingWindowLevel, NSFont, NSFontWeightRegular, NSMenu, NSMenuItem, NSNormalWindowLevel,
-    NSScreen, NSStatusBar, NSStatusBarButton, NSStatusItem, NSSystemColorsDidChangeNotification,
-    NSView, NSWindow, NSWindowStyleMask, NSWorkspace,
+    NSApplication, NSApplicationActivationPolicy, NSColor, NSColorSpace, NSEvent, NSEventMask,
+    NSEventModifierFlags, NSEventType, NSFloatingWindowLevel, NSFont, NSFontWeightRegular, NSMenu,
+    NSMenuItem, NSNormalWindowLevel, NSScreen, NSStatusBar, NSStatusBarButton, NSStatusItem,
+    NSSystemColorsDidChangeNotification, NSView, NSWindow, NSWindowStyleMask, NSWorkspace,
 };
 use objc2_foundation::{
     NSNotificationCenter, NSObject, NSObjectProtocol, NSPoint, NSRect, NSSize, NSString,
@@ -348,14 +349,38 @@ pub(crate) fn hide_main_window() {
     });
 }
 
+/// Takes Argus out of the Dock and the ⌘Tab switcher while its window is in
+/// the menu bar, as an application of the menu bar alone (`Accessory`).
+/// Such an application shows no menus, so an active one gives the keyboard
+/// back to the program used before it. Showing the main window puts it back
+/// (`show_main_window`).
+pub(crate) fn leave_dock() {
+    let Some(marker) = objc2::MainThreadMarker::new() else {
+        return;
+    };
+    let app = NSApplication::sharedApplication(marker);
+    if app.activationPolicy() == NSApplicationActivationPolicy::Accessory {
+        return;
+    }
+    app.setActivationPolicy(NSApplicationActivationPolicy::Accessory);
+    if app.isActive() {
+        app.hide(None);
+    }
+}
+
 /// Unhides the application, restores the main window from the Dock and
 /// brings it to the front. GPUI's `activate_window` covers the ordinary
 /// case; this also handles a hidden application and a miniaturized window.
+/// Argus comes back to the Dock first (`leave_dock`); the caller activates
+/// it afterwards, which brings its menus back too.
 pub(crate) fn show_main_window() {
     let Some(marker) = objc2::MainThreadMarker::new() else {
         return;
     };
     let app = NSApplication::sharedApplication(marker);
+    if app.activationPolicy() != NSApplicationActivationPolicy::Regular {
+        app.setActivationPolicy(NSApplicationActivationPolicy::Regular);
+    }
     app.unhide(None);
     MAIN_WINDOW.with(|slot| {
         if let Some(window) = slot.borrow().as_ref() {

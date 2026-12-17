@@ -83,6 +83,10 @@
       "title@mac": "关闭窗口时保留在菜单栏",
       "desc": "隐藏期间历史记录与规则照常运行。",
       "error": "无法保存设置：{error}"
+    },
+    "hideDockIcon": {
+      "title": "关闭窗口后隐藏 Dock 图标",
+      "desc": "窗口隐藏到菜单栏期间，Dock（程序坞）与 ⌘Tab 切换中不显示 Argus，打开窗口后恢复。"
     }
   },
   "shortcuts": {
