@@ -93,6 +93,8 @@ function sign(version, file, key) {
 function build(notesFile) {
   const input = checkedOut(notesFile);
   const { version, notes } = input;
+  // Fail before preparing a build or requesting the signing key.
+  signedNotes(version, new Date().toISOString().slice(0, 10), notes.trim());
   run("cargo", ["build", "--locked", "-p", "argus-update-signer"]);
   const key = signingKey();
   // A release shows its version alone (build-support/build-version.rs).

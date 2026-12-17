@@ -50,6 +50,15 @@ test("the manifest names the archive as the updater looks for it", () => {
   assert.deepEqual(JSON.parse(made.argus.releaseNotes).releases, [{ version: "1.2.3", date: "2026-12-14", notes: "notes" }]);
 });
 
+test("installed Mac clients can read the complete signed notes, counting UTF-8 and JSON escapes", () => {
+  const encode = (text) => signedNotes("0.9.1", "2026-12-17", text);
+  const room = 512 * 1024 - Buffer.byteLength(encode(""));
+  const full = "字".repeat(Math.floor(room / 3)) + ".".repeat(room % 3);
+  assert.equal(Buffer.byteLength(encode(full)), 512 * 1024);
+  assert.throws(() => encode(full + "."), /512 KiB/);
+  assert.throws(() => encode('"'.repeat(Math.ceil(room / 2) + 1)), /512 KiB/);
+});
+
 test("upstream's release workflow stays out of this repository", () => {
   const workflow = read(".github/workflows/release.yml");
   assert.match(workflow, /verify:\n\s+(#.*\n\s+)*name: Verify tag\n(\s+#.*\n)*\s+if: github\.repository == 'Ray-lea\/Argus'/);
