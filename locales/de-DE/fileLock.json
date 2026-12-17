@@ -10,7 +10,7 @@
     "notFound": "Die Datei oder der Ordner konnte nicht gefunden werden.",
     "failed": "Prüfung fehlgeschlagen: {error}"
   },
-  "none": "Die Abfrage hat keine zugänglichen Prozesse gefunden, die diese Dateien oder Ordner verwenden.",
+  "none": "Kein Prozess verwendet diesen Pfad.",
   "found": {
     "one": "{count} Prozess verwendet diese Dateien oder Ordner.",
     "other": "{count} Prozesse verwenden diese Dateien oder Ordner."

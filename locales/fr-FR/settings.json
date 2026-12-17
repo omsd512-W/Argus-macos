@@ -344,7 +344,8 @@
       "desc@mac": "Un intervalle plus long réduit la consommation en arrière-plan, mais peut retarder l’application des règles aux nouveaux programmes d’un intervalle au maximum. Au-delà de 5 secondes, l’historique est aussi enregistré moins souvent. Tant que le moniteur de bureau est affiché, l’échantillonnage suit la fréquence d’actualisation."
     },
     "background": {
-      "error": "Impossible d’enregistrer le taux de rafraîchissement : {error}"
+      "error": "Impossible d’enregistrer le taux de rafraîchissement : {error}",
+      "fastHint": "Les intervalles inférieurs à 5 secondes augmentent l’utilisation du CPU et la consommation en arrière-plan."
     },
     "releaseHidden": {
       "title": "Libérer la mémoire lorsque la fenêtre est masquée",

@@ -10,7 +10,7 @@
     "notFound": "Não foi possível encontrar o arquivo ou a pasta.",
     "failed": "Falha na verificação: {error}"
   },
-  "none": "Nenhum processo acessível foi encontrado usando estes arquivos ou pastas.",
+  "none": "Nenhum processo encontrado usando este caminho.",
   "found": {
     "one": "{count} processo encontrado usando estes arquivos ou pastas.",
     "many": "{count} processos encontrados usando estes arquivos ou pastas.",

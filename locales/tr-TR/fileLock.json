@@ -10,7 +10,7 @@
     "notFound": "Dosya veya klasör bulunamadı.",
     "failed": "Denetim başarısız: {error}"
   },
-  "none": "Bu dosyaları kullanan erişilebilir bir işlem bulunamadı.",
+  "none": "Bu yolu kullanan işlem bulunamadı.",
   "found": {
     "one": "Bu dosyaları veya klasörleri kullanan {count} işlem bulundu.",
     "other": "Bu dosyaları veya klasörleri kullanan {count} işlem bulundu."

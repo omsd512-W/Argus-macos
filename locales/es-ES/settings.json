@@ -344,7 +344,8 @@
       "desc@mac": "Un intervalo mayor reduce el consumo en segundo plano, pero puede retrasar hasta un intervalo la aplicación de reglas a programas nuevos. Si supera los 5 segundos, los registros del historial quedan más espaciados. Mientras se muestra el monitor de escritorio, el muestreo sigue la frecuencia de actualización."
     },
     "background": {
-      "error": "No se pudo guardar la frecuencia de actualización: {error}"
+      "error": "No se pudo guardar la frecuencia de actualización: {error}",
+      "fastHint": "Los intervalos menores de 5 segundos aumentan el uso de CPU y el consumo en segundo plano."
     },
     "releaseHidden": {
       "title": "Liberar memoria al ocultar la ventana",

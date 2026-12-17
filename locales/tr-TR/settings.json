@@ -344,7 +344,8 @@
       "desc@mac": "Uzun aralıklar arka planda daha az maliyetlidir; ancak kuralların yeni başlatılan programlara uygulanması bir aralık kadar sürebilir ve 5 saniyenin üzerinde geçmiş daha seyrek kaydedilir. Masaüstü izleyicisi gösterilirken örnekleme yenileme hızını izler."
     },
     "background": {
-      "error": "Yenileme hızı kaydedilemedi: {error}"
+      "error": "Yenileme hızı kaydedilemedi: {error}",
+      "fastHint": "5 saniyeden kısa aralıklar arka planda CPU kullanımını ve güç tüketimini artırır."
     },
     "releaseHidden": {
       "title": "Gizliyken belleği boşalt",

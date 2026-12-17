@@ -344,7 +344,8 @@
       "desc@mac": "Intervalos mais longos reduzem o consumo em segundo plano, mas as regras podem levar até um intervalo para entrar em vigor em programas recém-iniciados; acima de 5 segundos, o histórico também fica mais esparso. Enquanto o monitor da área de trabalho estiver visível, a amostragem segue a taxa de atualização."
     },
     "background": {
-      "error": "Não foi possível salvar a taxa de atualização: {error}"
+      "error": "Não foi possível salvar a taxa de atualização: {error}",
+      "fastHint": "Intervalos menores que 5 segundos aumentam o uso de CPU e o consumo de energia em segundo plano."
     },
     "releaseHidden": {
       "title": "Liberar memória quando oculto",

@@ -344,7 +344,8 @@
       "desc@mac": "Longer intervals cost less in the background, but rules can take up to one interval to apply to newly started programs, and above 5 seconds history is recorded more sparsely. While the desktop monitor is shown, sampling follows the refresh rate."
     },
     "background": {
-      "error": "Couldn't save the refresh rate: {error}"
+      "error": "Couldn't save the refresh rate: {error}",
+      "fastHint": "Intervals shorter than 5 seconds increase background CPU usage and power draw."
     },
     "releaseHidden": {
       "title": "Free memory when hidden",

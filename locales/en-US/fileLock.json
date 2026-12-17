@@ -10,7 +10,7 @@
     "notFound": "Couldn't find the file or folder.",
     "failed": "Check failed: {error}"
   },
-  "none": "No accessible process was found using these files.",
+  "none": "No processes found using this path.",
   "found": {
     "one": "Found {count} process using these files or folders.",
     "other": "Found {count} processes using these files or folders."
