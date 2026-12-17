@@ -1,5 +1,5 @@
 //! Measures live recording and optionally replays real snapshots into 30 full UTC days.
-//! cargo +stable-x86_64-pc-windows-msvc run -p argus-core --example history --release -- 60 [--month | --merge-day]
+//! cargo run -p argus-core --example history --release -- 60 [--month | --merge-day] [--compressed]
 use argus_core::{
     Collector, MetaStore, Snapshot,
     history::{self, FRAME_MS, HistoryRecorder},
@@ -26,7 +26,12 @@ fn measure<T>(run: impl Fn() -> T) -> T {
     );
     last.unwrap()
 }
-fn replay(root: &Path, mut snapshots: Vec<Snapshot>, merge_day: bool) -> io::Result<()> {
+fn replay(
+    root: &Path,
+    mut snapshots: Vec<Snapshot>,
+    merge_day: bool,
+    compression: bool,
+) -> io::Result<()> {
     use argus_core::hardware::{BatteryInfo, BatteryStats, CpuFanReading, CpuSensors};
     let Some(first) = snapshots.first() else {
         return Err(io::Error::other("no replay samples"));
@@ -103,6 +108,7 @@ fn replay(root: &Path, mut snapshots: Vec<Snapshot>, merge_day: bool) -> io::Res
                     let work = dir.join(format!("day-{day}"));
                     history::prepare_directory(&work, None)?;
                     let mut rec = HistoryRecorder::new(work.clone());
+                    rec.set_compression(compression);
                     for i in 0..DAY / FRAME_MS {
                         let n = samples.len();
                         let s = &mut samples[i as usize % n];
@@ -232,6 +238,9 @@ fn main() -> io::Result<()> {
     let dir = history::prepare_directory(&root.join("live"), None)?;
     let mut collector = Collector::new(MetaStore::new());
     let mut rec = HistoryRecorder::new(dir.clone());
+    let compression = !cfg!(target_os = "macos") || std::env::args().any(|a| a == "--compressed");
+    rec.set_compression(compression);
+    println!("compression: {compression}");
     let mut times = Vec::new();
     let mut snaps = Vec::new();
     let mut last = 0;
@@ -308,7 +317,9 @@ fn main() -> io::Result<()> {
     {
         println!(
             "live steady frame growth {:.3} decimal MB/day",
-            (history::usage(&dir).bytes - bytes) as f64 * DAY as f64 / (b - a) as f64 / 1e6
+            history::usage(&dir).bytes.saturating_sub(bytes) as f64 * DAY as f64
+                / (b - a) as f64
+                / 1e6
         );
     }
     print!("incremental live (5 seconds): ");
@@ -323,7 +334,7 @@ fn main() -> io::Result<()> {
     );
     let merge_day = std::env::args().any(|a| a == "--merge-day");
     if merge_day || std::env::args().any(|a| a == "--month") {
-        replay(&root, snaps, merge_day)?;
+        replay(&root, snaps, merge_day, compression)?;
     }
     fs::remove_dir_all(root)
 }

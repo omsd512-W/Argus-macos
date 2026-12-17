@@ -42,7 +42,8 @@ struct Recorded {
 impl Recorded {
     fn new(tag: &str) -> Self {
         let dir = temp_dir(tag);
-        let rec = HistoryRecorder::new(dir.clone());
+        let mut rec = HistoryRecorder::new(dir.clone());
+        rec.set_compression(false);
         Self { dir, rec, last: 0 }
     }
 
@@ -210,6 +211,7 @@ fn the_last_frame_has_all_that_was_read_before_argus_ended() {
     ] {
         let dir = temp_dir(&format!("last-{steps}-{since_last}"));
         let mut rec = HistoryRecorder::new(dir.clone());
+        rec.set_compression(false);
         (rec.clock_is_live, rec.awake_all_along) = (true, true);
         let last = unix_ms() - since_last;
         for i in (0..5).rev() {
@@ -1016,7 +1018,14 @@ fn a_change_of_settings_does_not_reweight_the_chart() {
 
 #[test]
 fn split_frames_keep_their_weight_in_a_roll_and_a_sealed_minute() {
+    for compression in [false, true] {
+        check_split_frames(compression);
+    }
+}
+
+fn check_split_frames(compression: bool) {
     let mut run = Recorded::new("split-roll");
+    run.rec.set_compression(compression);
     run.rec.awake_all_along = true;
     for at in (0..=ROLL_MS).step_by(1_000) {
         if at == 7_000 {
@@ -1074,11 +1083,18 @@ fn a_baseline_is_not_a_frame_and_keeps_no_rates_from_before_enabling() {
 /// A repeated CPU result has no bearing on a fresh GPU interval and vice versa.
 #[test]
 fn independent_counter_intervals_survive_a_frame_boundary() {
+    for compression in [false, true] {
+        check_counter_intervals(compression);
+    }
+}
+
+fn check_counter_intervals(compression: bool) {
     for step in [500, 1_000, 2_000, 5_000, 10_000, 30_000] {
         for offset in [0, 200] {
             for rate in [0., 25., 100.] {
                 for late in [false, true] {
                     let mut run = Recorded::new("counter-clock");
+                    run.rec.set_compression(compression);
                     run.rec.awake_all_along = true;
                     let edge = step.max(5_000) * 2;
                     let end = edge * 2;

@@ -392,13 +392,20 @@ impl ProcAcc {
         };
         self.cpu = level(0, 0).min(100.);
         self.gpu = level(1, 1).min(100.);
-        self.gpu_shares = if spent.gpu > 0. {
+        let shares = if spent.gpu > 0. {
             let mut shares = spent.shares;
             shares.scale(self.gpu / spent.gpu);
             shares
         } else {
             GpuShares::untold(self.gpu)
         };
+        if shares.iter().next().is_some() {
+            self.gpu_untold = 0.;
+            self.gpu_shares = Some(Box::new(shares));
+        } else {
+            self.gpu_untold = shares.untold;
+            self.gpu_shares = None;
+        }
         if spent.power {
             self.power = Mean {
                 sum: level(2, 0),

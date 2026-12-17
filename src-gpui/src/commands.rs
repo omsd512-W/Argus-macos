@@ -593,6 +593,13 @@ mod tests {
 
     #[test]
     fn history_settings_move_clear_and_reset_through_sampler_and_dispatch() {
+        if cfg!(target_os = "macos") {
+            history_transaction(false);
+        }
+        history_transaction(true);
+    }
+
+    fn history_transaction(compression: bool) {
         use serde_json::json;
         use std::sync::{Arc, mpsc};
         let root = std::env::temp_dir().join(format!(
@@ -642,12 +649,13 @@ mod tests {
             },
         );
         let ask = |cmd: AppCommand| execute(&host, cmd).unwrap();
-        ask(AppCommand::SetHistoryEnabled { enabled: true });
         let options: crate::settings::HistoryOptionsPatch = serde_json::from_value(
-            json!({"keepDays":null,"keepBytes":null,"record":{"cpuExtra":false},"processes":40}),
+            json!({"keepDays":null,"keepBytes":null,"record":{"cpuExtra":false},"processes":40,"compression":compression}),
         )
         .unwrap();
         let v = unwrap_settings(ask(AppCommand::SetHistoryOptions { options }));
+        ask(AppCommand::SetHistoryEnabled { enabled: true });
+        assert_eq!(v.settings.history_compression, compression);
         assert_eq!(v.settings.history_processes, 40);
         assert!(!v.settings.history_record.cpu_extra);
         assert!(v.settings.history_dir.is_none() && v.settings.history_keep_days.is_none());
@@ -699,7 +707,7 @@ mod tests {
             1
         );
         assert_eq!(std::fs::read(other.join(&existing)).unwrap(), b"existing");
-        std::fs::remove_file(other.join(existing)).unwrap();
+        std::fs::remove_file(other.join(&existing)).unwrap();
         // The move barrier flushes the just-observed frame and closes its writer.
         let v = ask(AppCommand::HistoryMove {
             dir: other.display().to_string(),
@@ -714,7 +722,14 @@ mod tests {
             .into_value()["liveRuns"],
             1
         );
-        assert!(other.join("program-watch.v1.bin").is_file());
+        let observation = if compression {
+            "program-watch.v2.bin"
+        } else {
+            "program-watch.v1.bin"
+        };
+        assert!(other.join(observation).is_file());
+        let header = std::fs::read(other.join(&existing)).unwrap();
+        assert_eq!(header[4], if compression { 5 } else { 3 });
         // The folder's marker, and on macOS what its lock is held on.
         let kept = if cfg!(windows) { 1 } else { 2 };
         assert_eq!(std::fs::read_dir(&default).unwrap().count(), kept);

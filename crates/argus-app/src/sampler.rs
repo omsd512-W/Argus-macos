@@ -227,6 +227,7 @@ type SuspendedWatch = Box<dyn FnOnce(PathBuf) -> Result<WatchRecorder, WatchErro
 #[cfg(any(windows, test, target_os = "macos"))]
 #[derive(Default)]
 pub(crate) struct WatchSlot {
+    compression: bool,
     watch: Option<WatchRecorder>,
     suspended: Option<SuspendedWatch>,
     active_dir: Option<PathBuf>,
@@ -259,6 +260,9 @@ impl WatchSlot {
                     )
                 })
                 .ok();
+            if let Some(rec) = &mut self.watch {
+                rec.set_compression(self.compression);
+            }
         }
     }
 
@@ -281,12 +285,14 @@ impl WatchSlot {
             self.active_dir.get_or_insert(dir.clone());
             WatchRecorder::delete_saved(&dir).map(|()| None)
         } else {
-            WatchRecorder::open(dir.clone()).and_then(|mut recorder| {
-                let result = recorder.action(action);
-                self.active_dir.get_or_insert(dir);
-                self.watch = Some(recorder);
-                result
-            })
+            WatchRecorder::open_with_compression(dir.clone(), self.compression).and_then(
+                |mut recorder| {
+                    let result = recorder.action(action);
+                    self.active_dir.get_or_insert(dir);
+                    self.watch = Some(recorder);
+                    result
+                },
+            )
         }
     }
 
@@ -518,6 +524,7 @@ impl Sampler {
                         }
                         Ok(Control::Shutdown(reply)) => {
                             drop(history);
+                            drop(watch);
                             let _ = reply.send(());
                             return;
                         }
@@ -529,7 +536,12 @@ impl Sampler {
                         Ok(Control::SetHistoryOptions(dir, options)) => {
                             history_options = options;
                             if let Some(rec) = &mut history {
+                                rec.set_compression(options.compression);
                                 rec.configure(options.recording);
+                            }
+                            watch.compression = options.compression;
+                            if let Some(rec) = &mut watch.watch {
+                                rec.set_compression(options.compression);
                             }
                             watch.set_active_dir(dir.clone());
                             maintenance.dir = Some(dir);
@@ -568,7 +580,10 @@ impl Sampler {
                                     // that starts just afterwards belongs to the recording.
                                     #[cfg(target_os = "macos")]
                                     let baseline = subscriber.as_ref().map(|_| collector.sample());
-                                    let mut rec = HistoryRecorder::start(p);
+                                    let mut rec = HistoryRecorder::start_with_compression(
+                                        p,
+                                        history_options.compression,
+                                    );
                                     rec.configure(history_options.recording);
                                     #[cfg(target_os = "macos")]
                                     if let Some(sample) = baseline {
@@ -893,6 +908,7 @@ mod tests {
             .max()
             .unwrap();
         assert!(longest <= argus_service::MAX_SENSOR_POLL);
+        assert!(longest.as_millis() as i64 + history::FRAME_MS <= history::MAX_CADENCE_MS);
     }
 
     #[test]

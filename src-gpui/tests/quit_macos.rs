@@ -48,7 +48,7 @@ fn socket(data: &Path, file: &str) -> PathBuf {
 }
 
 /// Why and when the recordings in the folder began (1) and ended (2 turned
-/// off, 3 quit): the packets with tag 5 of the day files (`argus_core::history`).
+/// off, 3 quit): the marker packets of the day files (`argus_core::history`).
 /// None while there is no folder, or a packet that is being written.
 fn marks(history: &Path) -> Option<Vec<(u8, i64)>> {
     let mut days: Vec<_> = std::fs::read_dir(history)
@@ -60,13 +60,41 @@ fn marks(history: &Path) -> Option<Vec<(u8, i64)>> {
     let mut marks = Vec::new();
     for day in days {
         let bytes = std::fs::read(day).ok()?;
-        let mut rest = bytes.strip_prefix(b"ARGH\x03")?;
+        let (&version, mut rest) = bytes.strip_prefix(b"ARGH")?.split_first()?;
         while !rest.is_empty() {
-            let (head, tail) = rest.split_first_chunk::<5>()?;
-            let length = u32::from_le_bytes(head[1..].try_into().unwrap()) as usize;
-            let (packet, tail) = tail.split_at_checked(length)?;
-            if head[0] == 5 {
-                let at = i64::from_le_bytes(packet[1..9].try_into().unwrap());
+            let (marker, packet, tail) = match version {
+                3 => {
+                    let (head, tail) = rest.split_first_chunk::<5>()?;
+                    let length = u32::from_le_bytes(head[1..].try_into().ok()?) as usize;
+                    let (packet, tail) = tail.split_at_checked(length)?;
+                    (head[0] == 5, packet, tail)
+                }
+                5 => {
+                    let (&head, mut data) = rest.split_first()?;
+                    let tag = head >> 4;
+                    let mut length = usize::from(head & 15);
+                    if length == 15 {
+                        // A v5 day is at most 128 MiB, so four varint bytes suffice.
+                        for shift in [0, 7, 14, 21] {
+                            let (&part, more) = data.split_first()?;
+                            data = more;
+                            length += usize::from(part & 127) << shift;
+                            if part & 128 == 0 {
+                                break;
+                            }
+                            if shift == 21 {
+                                return None;
+                            }
+                        }
+                    }
+                    let (packet, tail) = data.split_at_checked(length)?;
+                    let crc_len = if tag == 15 { 2 } else { 4 };
+                    (tag == 4, packet, tail.get(crc_len..)?)
+                }
+                _ => return None,
+            };
+            if marker {
+                let at = i64::from_le_bytes(packet.get(1..9)?.try_into().ok()?);
                 marks.push((packet[0], at));
             }
             rest = tail;
@@ -114,7 +142,7 @@ impl Drop for Instance {
 
 /// Runs an instance with its data under `root` for as long as each of
 /// `sessions` says, in seconds.
-fn quits(root: &Path, in_data_folder: bool, sessions: &[u64]) {
+fn quits(root: &Path, in_data_folder: bool, compression: bool, sessions: &[u64]) {
     let identifier = format!("dev.argus.taskmanager.test.quit-{}", std::process::id());
     let settings = root.join("APPDATA").join(&identifier);
     let data = root.join("LOCALAPPDATA").join(&identifier);
@@ -122,7 +150,7 @@ fn quits(root: &Path, in_data_folder: bool, sessions: &[u64]) {
     std::fs::create_dir_all(&settings).unwrap();
     std::fs::write(
         settings.join("settings.json"),
-        r#"{"onboarding":99,"updateCheck":false,"hotkeyEnabled":false,"trayInterval":1000,"history":true,"aiAccess":true}"#,
+        serde_json::json!({"onboarding":99,"updateCheck":false,"hotkeyEnabled":false,"trayInterval":1000,"history":true,"historyCompression":compression,"aiAccess":true}).to_string(),
     )
     .unwrap();
     let sockets = ["instance.sock", "ai-access.sock"].map(|file| socket(&data, file));
@@ -165,8 +193,8 @@ fn quitting_keeps_the_last_samples_and_leaves_no_socket() {
     let short = PathBuf::from(format!("/tmp/argus-quit-{id}"));
     let long = std::env::temp_dir().join(format!("argus-{}-{id}", "quit".repeat(12)));
     // Shorter than the five seconds a frame covers, and into a second one.
-    quits(&short, true, &[2, 6]);
-    quits(&long, false, &[1]);
+    quits(&short, true, false, &[2, 6]);
+    quits(&long, false, true, &[1, 6]);
     for root in [short, long] {
         std::fs::remove_dir_all(root).unwrap();
     }

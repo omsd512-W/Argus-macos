@@ -9,6 +9,12 @@ authors.workspace = true
 repository.workspace = true
 homepage.workspace = true
 
+[features]
+# Seal stage timings for the `history` example (`--features seal-breakdown --breakdown`).
+seal-breakdown = []
+# Builds the `watch_bench` test target (run command in its header).
+watch-bench = []
+
 [dependencies]
 arc-swap = "1.9.5"
 log = "0.4.35"
@@ -23,3 +29,7 @@ windows = { workspace = true }
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2 = "0.6"
 plist = { version = "1", default-features = false }
+
+[[test]]
+name = "watch_bench"
+required-features = ["watch-bench"]

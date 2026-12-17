@@ -4,7 +4,7 @@ use super::{
     chunks::CompactPoint,
     identity::{Instance, program_version},
     series::RecentRun,
-    store::{self, Metadata, Store},
+    store::{self, Archive, Metadata, Saved},
 };
 use crate::identity::{BirthTime, ProcessBirthMs, UnixBirthMs};
 use crate::{Snapshot, process::Coverage};
@@ -22,12 +22,12 @@ const PREVIEW_RUNS: usize = 256;
 
 #[derive(Clone)]
 pub(super) struct WatchSnapshot {
-    pub entries: store::EntryRing,
+    pub entries: Saved,
     pub recent: Arc<HashMap<Key, RecentRun>>,
 }
 
 pub(super) struct ProgramWatch {
-    store: Store,
+    store: Archive,
     handles: HashMap<Key, Instance>,
     recent: Arc<HashMap<Key, RecentRun>>,
     recent_generation: u64,
@@ -45,18 +45,29 @@ pub(super) struct ProgramWatch {
 }
 
 impl ProgramWatch {
+    #[cfg(test)]
     pub fn start(
         dir: &Path,
         pid: u32,
         created: UnixBirthMs,
         name: String,
     ) -> Result<Self, WatchError> {
+        Self::start_with_compression(dir, pid, created, name, !cfg!(target_os = "macos"))
+    }
+
+    pub fn start_with_compression(
+        dir: &Path,
+        pid: u32,
+        created: UnixBirthMs,
+        name: String,
+        compression: bool,
+    ) -> Result<Self, WatchError> {
         let instance = Instance::open(pid, created)?;
         let created = created.get();
         // Image identity is optional: without it, only this live instance is observed.
         let program = instance.program().ok();
         std::fs::create_dir_all(dir).map_err(|_| WatchError::Storage)?;
-        let store = Store::create(&dir.join(store::FILE_NAME), Metadata { program, name })?;
+        let store = Archive::create(dir, Metadata { program, name }, compression)?;
         Ok(Self {
             store,
             handles: HashMap::from([((pid, created), instance)]),
@@ -96,7 +107,7 @@ impl ProgramWatch {
         } = self;
         drop(store);
         move |dir| {
-            let store = Store::open(&dir.join(store::FILE_NAME), super::now_ms())?;
+            let store = Archive::open_dir(dir, super::now_ms())?.ok_or(WatchError::Storage)?;
             Ok(Self {
                 store,
                 handles,
@@ -115,16 +126,15 @@ impl ProgramWatch {
             })
         }
     }
-    pub fn open(dir: &Path) -> Result<Self, WatchError> {
-        let store = Store::open(&dir.join(store::FILE_NAME), super::now_ms())?;
+    pub(super) fn from_store(store: Archive) -> Self {
         // Restarting Argus never silently resumes an observation.
-        let state = match store.entries.back().map(|e| e.point.state) {
+        let state = match store.back().map(|e| e.point.state) {
             Some(WatchState::Stopped) => WatchState::Stopped,
             Some(WatchState::Limit) => WatchState::Limit,
-            Some(WatchState::Exited) if store.meta.program.is_none() => WatchState::Exited,
+            Some(WatchState::Exited) if store.meta().program.is_none() => WatchState::Exited,
             _ => WatchState::Interrupted,
         };
-        Ok(Self {
+        Self {
             store,
             handles: HashMap::new(),
             recent: Arc::new(HashMap::new()),
@@ -139,17 +149,19 @@ impl ProgramWatch {
             last: None,
             last_ts: None,
             prune_retry_at: None,
-        })
+        }
+    }
+
+    #[cfg(all(test, windows))]
+    pub fn open(dir: &Path) -> Result<Self, WatchError> {
+        let store = Archive::open_dir(dir, super::now_ms())?.ok_or(WatchError::Storage)?;
+        Ok(Self::from_store(store))
     }
 
     pub fn select(&mut self, pid: u32, created: ProcessBirthMs) -> Result<(), WatchError> {
         let created = created.raw();
         if !self.handles.contains_key(&(pid, created))
-            && !self
-                .store
-                .entries
-                .iter()
-                .any(|e| (e.pid, e.created) == (pid, created))
+            && !self.store.saved().has_run((pid, created))
         {
             return Err(WatchError::Missing);
         }
@@ -163,9 +175,8 @@ impl ProgramWatch {
             let view = self.view();
             if !self
                 .store
-                .entries
-                .iter()
-                .any(|e| e.seq < before && (e.pid, e.created) == (view.pid, view.create_time.raw()))
+                .saved()
+                .has_run_before((view.pid, view.create_time.raw()), before)
             {
                 return Err(WatchError::Missing);
             }
@@ -178,9 +189,26 @@ impl ProgramWatch {
         self.run_offset = offset.min(store::CAPACITY - 1);
     }
 
-    #[cfg(test)]
-    pub(super) fn clear_sample_timer_for_test(&mut self) {
+    #[cfg(any(test, feature = "watch-bench"))]
+    pub(super) fn clear_sample_timer(&mut self) {
         self.last = None;
+    }
+
+    #[cfg(all(windows, any(test, feature = "watch-bench")))]
+    pub(super) fn seed_bench_instances(&mut self, keys: &[(u32, ProcessBirthMs)]) {
+        use crate::util::OwnedHandle;
+        use windows::Win32::System::Threading::CreateEventW;
+        self.handles.clear();
+        self.seen.clear();
+        self.unconfirmed.clear();
+        for &(pid, created) in keys.iter().take(MAX_ACTIVE) {
+            let h = unsafe { CreateEventW(None, true, false, None) }.unwrap();
+            let key = (pid, created.raw());
+            self.handles
+                .insert(key, Instance::from_handle(OwnedHandle(h)));
+            self.seen.insert(key);
+        }
+        self.selected = keys.first().map(|&(pid, c)| (pid, c.raw()));
     }
 
     fn terminal(&mut self, key: Key, state: WatchState, ts: i64) -> Result<(), WatchError> {
@@ -206,7 +234,7 @@ impl ProgramWatch {
             self.terminal(key, state, ts)?;
         }
         // Preserve a durable stop marker even while waiting between launches.
-        if let Some(entry) = self.store.entries.back()
+        if let Some(entry) = self.store.back()
             && entry.point.state != state
         {
             self.terminal((entry.pid, entry.created), state, ts)?;
@@ -273,7 +301,7 @@ impl ProgramWatch {
             self.handles.remove(&key);
             ended_state = Some(state);
         }
-        if let Some(target_program) = self.store.meta.program.clone() {
+        if let Some(target_program) = self.store.meta().program.clone() {
             let present: HashSet<_> = snapshot
                 .processes
                 .iter()
@@ -325,7 +353,7 @@ impl ProgramWatch {
                 self.handles.insert(key, instance);
             }
         }
-        if self.store.meta.program.is_none() && self.handles.is_empty() {
+        if self.store.meta().program.is_none() && self.handles.is_empty() {
             self.active = false;
             self.state = ended_state.unwrap_or(WatchState::Exited);
             return self.store.flush();
@@ -350,7 +378,6 @@ impl ProgramWatch {
             let gap_start = previous.saturating_add(expected);
             let gap_ts = self
                 .store
-                .entries
                 .back()
                 .map_or(gap_start, |e| e.point.ts.max(gap_start));
             for key in keys {
@@ -369,6 +396,7 @@ impl ProgramWatch {
         let net_enabled = snapshot.process_network;
         if !self.handles.is_empty() {
             let recent = Arc::make_mut(&mut self.recent);
+            let mut to_save = Vec::with_capacity(if save { self.handles.len() } else { 0 });
             for key in self.handles.keys() {
                 let row = rows
                     .get(key)
@@ -395,14 +423,15 @@ impl ProgramWatch {
                     },
                     None => WatchPoint::marker(snapshot.timestamp, WatchState::Gap),
                 };
+                let compact = CompactPoint::from_watch_point(&point);
                 // The first sample of a short-lived instance also survives a restart.
                 if save || !recent.contains_key(key) {
-                    self.store.push(key.0, key.1, &point)?;
+                    to_save.push((key.0, key.1, point));
                 }
-                recent
-                    .entry(*key)
-                    .or_default()
-                    .push(CompactPoint::from_watch_point(&point), span);
+                recent.entry(*key).or_default().push(compact, span);
+            }
+            if !to_save.is_empty() {
+                self.store.push_batch(&to_save)?;
             }
             self.recent_generation = self.recent_generation.wrapping_add(1);
         }
@@ -416,12 +445,12 @@ impl ProgramWatch {
     }
 
     pub(super) fn snapshot_generation(&self) -> (u64, u64) {
-        (self.store.generation, self.recent_generation)
+        (self.store.generation(), self.recent_generation)
     }
 
     pub(super) fn snapshot(&self) -> WatchSnapshot {
         WatchSnapshot {
-            entries: self.store.entries.clone(),
+            entries: self.store.saved(),
             recent: Arc::clone(&self.recent),
         }
     }
@@ -429,30 +458,13 @@ impl ProgramWatch {
     /// One run's readings over a window (`SeriesQuery`), from its records.
     pub fn series(&self, query: &super::SeriesQuery) -> crate::history::HistorySeries {
         let key = (query.pid, query.create_time.raw());
-        super::series::series_from_entries(&self.store.entries, self.recent.get(&key), query)
+        self.store.saved().series(self.recent.get(&key), query)
     }
 
     pub fn view(&self) -> WatchView {
         let mut runs: BTreeMap<Key, WatchRun> = BTreeMap::new();
-        for entry in &self.store.entries {
-            let run = runs.entry((entry.pid, entry.created)).or_insert(WatchRun {
-                pid: entry.pid,
-                create_time: ProcessBirthMs::from_raw(entry.created),
-                first_ts: entry.point.ts,
-                last_ts: entry.point.ts,
-                points: 0,
-                state: WatchState::Interrupted,
-            });
-            run.last_ts = entry.point.ts;
-            run.points += 1;
-            run.state = if !self.active
-                && matches!(entry.point.state, WatchState::Recording | WatchState::Gap)
-            {
-                WatchState::Interrupted
-            } else {
-                entry.point.state
-            };
-        }
+        let saved = self.store.saved();
+        saved.summarize_runs(&mut runs, self.active);
         for key in self.handles.keys() {
             let run = runs.entry(*key).or_insert(WatchRun {
                 pid: key.0,
@@ -470,33 +482,12 @@ impl ProgramWatch {
         let key = self
             .selected
             .filter(|key| runs.contains_key(key) || self.handles.contains_key(key))
-            .or_else(|| {
-                self.store
-                    .entries
-                    .back()
-                    .map(|entry| (entry.pid, entry.created))
-            })
+            .or_else(|| self.store.back().map(|entry| (entry.pid, entry.created)))
             .or(self.selected)
             .unwrap_or((0, 0));
-        let mut entries: Vec<_> = self
-            .store
-            .entries
-            .iter()
-            .rev()
-            .filter(|entry| {
-                (entry.pid, entry.created) == key
-                    && self.before.is_none_or(|before| entry.seq < before)
-            })
-            .take(PREVIEW_POINTS)
-            .collect();
-        entries.reverse();
+        let entries = saved.collect_latest_for_run(key, self.before, PREVIEW_POINTS);
         let first_sequence = entries.first().map(|entry| entry.seq);
-        let has_earlier = first_sequence.is_some_and(|seq| {
-            self.store
-                .entries
-                .iter()
-                .any(|e| e.seq < seq && (e.pid, e.created) == key)
-        });
+        let has_earlier = first_sequence.is_some_and(|seq| saved.has_run_before(key, seq));
         let mut points: Vec<WatchPoint> = Vec::with_capacity(entries.len());
         for entry in entries {
             if let Some(previous) = points.last()
@@ -522,14 +513,14 @@ impl ProgramWatch {
             version: super::VERSION,
             pid: key.0,
             create_time: ProcessBirthMs::from_raw(key.1),
-            name: self.store.meta.name.clone(),
-            program: self.store.meta.program.clone(),
+            name: self.store.meta().name.clone(),
+            program: self.store.meta().program.clone(),
             state: self.state,
             points,
             runs,
             total_runs,
             total_points: selected_run.map_or(0, |run| run.points),
-            damaged: self.store.damaged,
+            damaged: self.store.damaged(),
             first_sequence,
             has_earlier,
             has_later: self.before.is_some(),
@@ -760,7 +751,7 @@ mod tests {
     fn pages_keep_older_points_and_launches_accessible_and_clock_reversal_interrupts() {
         let dir = std::env::temp_dir().join(format!("argus-watch-pages-{}", std::process::id()));
         std::fs::create_dir(&dir).unwrap();
-        let mut store = Store::create(
+        let mut store = store::Store::create(
             &dir.join(store::FILE_NAME),
             Metadata {
                 name: "same.exe".into(),
@@ -919,7 +910,7 @@ mod tests {
             if exited {
                 assert!(w.active && w.handles.contains_key(&(pid, birth.get())));
                 assert_eq!(w.handles.len(), MAX_ACTIVE);
-                let first = w.store.entries.front().unwrap();
+                let first = w.store.compressed().front().unwrap();
                 assert_eq!(
                     (first.pid, first.created, first.point.ts, first.point.state),
                     (1, 1, ts, WatchState::Exited)
@@ -927,7 +918,7 @@ mod tests {
             } else {
                 assert!(!w.active);
                 assert_eq!(w.state, WatchState::Limit);
-                assert_eq!(w.store.entries.len(), MAX_ACTIVE);
+                assert_eq!(w.store.compressed().len(), MAX_ACTIVE);
             }
             drop(w);
             std::fs::remove_dir_all(dir).unwrap();
@@ -983,12 +974,12 @@ mod tests {
         watch.record(&snapshot(&[first_key, later_key])).unwrap();
         let before_birth = watch
             .store
-            .entries
+            .compressed()
             .iter()
             .filter(|entry| (entry.pid, entry.created) == later_key && entry.point.ts < later_key.1)
             .map(|entry| (entry.point.ts, entry.point.state))
             .collect::<Vec<_>>();
-        let existing_gap = watch.store.entries.iter().any(|entry| {
+        let existing_gap = watch.store.compressed().iter().any(|entry| {
             (entry.pid, entry.created) == first_key && entry.point.state == WatchState::Gap
         });
         drop(watch);
@@ -1092,7 +1083,7 @@ mod tests {
                 .runs
                 .iter()
                 .filter(|run| {
-                    watch.store.entries.iter().any(|e| {
+                    watch.store.compressed().iter().any(|e| {
                         (e.pid, e.created) == (run.pid, run.create_time.raw())
                             && e.point.has_memory()
                     })
@@ -1116,7 +1107,7 @@ mod tests {
         assert!(
             watch
                 .store
-                .entries
+                .compressed()
                 .iter()
                 .any(|e| (e.pid, e.created) == seed && e.point.state == WatchState::Exited)
         );
@@ -1126,7 +1117,7 @@ mod tests {
         let deadline = Instant::now() + Duration::from_secs(10);
         while !watch
             .store
-            .entries
+            .compressed()
             .iter()
             .any(|e| (e.pid, e.created) == restarted && e.point.has_memory())
         {

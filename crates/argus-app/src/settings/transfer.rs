@@ -37,6 +37,7 @@ pub fn keep_local(target: &mut Settings, local: &Settings) {
     target.onboarding = local.onboarding;
     target.seen_version.clone_from(&local.seen_version);
     target.history_dir.clone_from(&local.history_dir);
+    target.history_compression = local.history_compression;
     target.hardware_acceleration = local.hardware_acceleration;
     target.graphics_adapter = local.graphics_adapter.clone();
     target.kernel_sensors = local.kernel_sensors;
@@ -358,6 +359,7 @@ mod tests {
             onboarding: 3,
             seen_version: "0.8.0".into(),
             history_dir: Some(PathBuf::from(r"D:\LocalOnly\History")),
+            history_compression: true,
             hardware_acceleration: false,
             graphics_adapter: GraphicsAdapter::Adapter(SelectedAdapter {
                 vendor_id: 0x10DE,
@@ -400,6 +402,7 @@ mod tests {
             "onboarding",
             "seenVersion",
             "historyDir",
+            "historyCompression",
             "hardwareAcceleration",
             "graphicsAdapter",
             "kernelSensors",
@@ -447,6 +450,7 @@ mod tests {
                 "onboarding": 99,
                 "seenVersion": "9.9.9",
                 "historyDir": r"C:\OtherMachine\History",
+                "historyCompression": false,
                 "hardwareAcceleration": true,
                 "graphicsAdapter": "auto",
                 "kernelSensors": false,
@@ -479,6 +483,7 @@ mod tests {
         assert_eq!(merged.onboarding, local.onboarding);
         assert_eq!(merged.seen_version, local.seen_version);
         assert_eq!(merged.history_dir, local.history_dir);
+        assert_eq!(merged.history_compression, local.history_compression);
         assert_eq!(merged.hardware_acceleration, local.hardware_acceleration);
         assert_eq!(merged.graphics_adapter, local.graphics_adapter);
         assert_eq!(merged.kernel_sensors, local.kernel_sensors);

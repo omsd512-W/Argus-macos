@@ -125,34 +125,65 @@ impl Default for Recording {
 }
 
 impl Recording {
-    pub(super) fn fallback_frame_bytes(self) -> u64 {
+    pub(super) fn fallback_frame_bytes(self, compression: bool) -> u64 {
         let g = self.groups;
-        let system = 94
-            + 12 * u64::from(g.cpu_extra)
-            + 16 * u64::from(g.sensors)
-            + 48 * u64::from(g.memory_detail)
-            + 12 * u64::from(g.counts)
-            + 40 * u64::from(g.disks)
-            + 16 * u64::from(g.nics)
-            + 52 * u64::from(g.gpus)
-            + 8 * u64::from(g.battery_detail);
-        let process = 13
-            + 5 * u64::from(g.process_disk)
-            + 3 * u64::from(g.process_network)
-            + 7 * u64::from(g.process_gpu);
+        if !compression {
+            let system = 94
+                + 12 * u64::from(g.cpu_extra)
+                + 16 * u64::from(g.sensors)
+                + 48 * u64::from(g.memory_detail)
+                + 12 * u64::from(g.counts)
+                + 40 * u64::from(g.disks)
+                + 16 * u64::from(g.nics)
+                + 52 * u64::from(g.gpus)
+                + 8 * u64::from(g.battery_detail);
+            let process = 13
+                + 5 * u64::from(g.process_disk)
+                + 3 * u64::from(g.process_network)
+                + 7 * u64::from(g.process_gpu);
+            return system
+                + process
+                    * match self.processes {
+                        0 => 200,
+                        40 => 40,
+                        _ => 20,
+                    };
+        }
+        let system = 7
+            + 2 * u64::from(g.cpu_extra)
+            + 2 * u64::from(g.sensors)
+            + 3 * u64::from(g.memory_detail)
+            + u64::from(g.counts)
+            + 3 * u64::from(g.disks)
+            + 2 * u64::from(g.nics)
+            + 3 * u64::from(g.gpus)
+            + u64::from(g.battery_detail);
+        let process = 1 + u64::from(g.process_disk || g.process_network || g.process_gpu);
         system
             + process
                 * match self.processes {
-                    0 => 200,
-                    40 => 40,
-                    _ => 20,
+                    0 => 85,
+                    40 => 28,
+                    _ => 14,
                 }
     }
 }
 
-#[derive(Default, Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy)]
 pub struct HistoryOptions {
     pub limit: HistoryLimit,
     pub detail: HistoryDetail,
+    pub compression: bool,
     pub recording: Recording,
+}
+
+impl Default for HistoryOptions {
+    fn default() -> Self {
+        Self {
+            limit: HistoryLimit::default(),
+            detail: HistoryDetail::default(),
+            compression: !cfg!(target_os = "macos"),
+            recording: Recording::default(),
+        }
+    }
 }

@@ -1,6 +1,7 @@
 //! Explicit, bounded observation of a process and its future launches, independent of top lists.
 //! Local versioned storage. A closed observation is never resumed implicitly.
 use std::collections::HashMap;
+#[cfg(test)]
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, LazyLock, RwLock};
@@ -9,12 +10,19 @@ use crate::Snapshot;
 use crate::identity::{BirthTime, ProcessBirthMs};
 use arc_swap::ArcSwap;
 use serde::{Deserialize, Serialize};
-mod chunks;
+pub(super) mod chunks;
 mod identity;
 mod program;
 mod series;
-mod store;
+pub(super) mod store;
+mod v2;
+#[cfg(test)]
+pub(super) fn stored_point(point: &WatchPoint) -> WatchPoint {
+    v2::canonicalize_compact_point(chunks::CompactPoint::from_watch_point(point)).to_watch_point()
+}
 pub use identity::ProgramIdentity;
+pub(crate) use store::LEGACY_FILE_NAME;
+pub(crate) use store::UPGRADE_TMP_NAME;
 pub use store::{
     CAPACITY as PROGRAM_CAPACITY, FILE_NAME, MAX_BYTES as PROGRAM_MAX_BYTES,
     RETENTION_MS as PROGRAM_RETENTION_MS,
@@ -275,6 +283,7 @@ fn unregister_active(dir: &Path, shared: &SharedWatch) {
 
 pub struct WatchRecorder {
     _owner: crate::history::Locked,
+    compression: bool,
     dir: PathBuf,
     watch: Option<program::ProgramWatch>,
     shared: SharedWatch,
@@ -312,6 +321,7 @@ impl WatchRecorder {
 
     pub fn suspend(mut self) -> impl FnOnce(PathBuf) -> Result<Self, WatchError> {
         let watch = self.watch.take().map(program::ProgramWatch::suspend);
+        let compression = self.compression;
         drop(self);
         move |dir| {
             let owner = crate::history::owned_directory(&dir).map_err(|_| WatchError::Storage)?;
@@ -320,6 +330,7 @@ impl WatchRecorder {
                 watch: watch.map(|resume| resume(&dir)).transpose()?,
                 dir: dir.clone(),
                 _owner: owner,
+                compression,
                 shared: shared.clone(),
                 published: None,
             };
@@ -330,34 +341,36 @@ impl WatchRecorder {
     }
 
     pub(crate) fn prune_saved(dir: &std::path::Path) -> std::io::Result<()> {
-        store::Store::prune_saved(&dir.join(FILE_NAME), now_ms())
+        store::Archive::prune_saved(dir, now_ms())
     }
 
     pub fn storage_bytes(dir: &std::path::Path) -> u64 {
-        fs::metadata(dir.join(FILE_NAME)).map_or(0, |meta| meta.len())
+        store::Store::storage_bytes_dir(dir)
     }
 
     pub fn delete_saved(dir: &std::path::Path) -> Result<(), WatchError> {
         let _owner = crate::history::owned_directory(dir).map_err(|_| WatchError::Storage)?;
-        store::Store::delete_saved(&dir.join(FILE_NAME))
+        store::Store::delete_saved_dir(dir)
     }
 
     pub fn open(dir: PathBuf) -> Result<Self, WatchError> {
+        Self::open_with_compression(dir, !cfg!(target_os = "macos"))
+    }
+
+    pub fn set_compression(&mut self, compression: bool) {
+        self.compression = compression;
+    }
+
+    pub fn open_with_compression(dir: PathBuf, compression: bool) -> Result<Self, WatchError> {
         let _owner = crate::history::owned_directory(&dir).map_err(|_| WatchError::Storage)?;
-        let watch = if dir
-            .join(FILE_NAME)
-            .try_exists()
-            .map_err(|_| WatchError::Storage)?
-        {
-            Some(program::ProgramWatch::open(&dir)?)
-        } else {
-            None
-        };
+        let watch =
+            store::Archive::open_dir(&dir, now_ms())?.map(program::ProgramWatch::from_store);
         let shared = SharedWatch::default();
         let mut rec = Self {
             dir: dir.clone(),
             watch,
             _owner,
+            compression,
             shared: shared.clone(),
             published: None,
         };
@@ -390,15 +403,11 @@ impl WatchRecorder {
         if let Some(shared) = ACTIVE.load().get(dir).cloned() {
             let snap = shared.read().unwrap_or_else(|e| e.into_inner()).clone();
             return snap.map_or(Err(WatchError::Missing), |snap| {
-                Ok(series::series_from_entries(
-                    &snap.entries,
-                    snap.recent.get(&key),
-                    query,
-                ))
+                Ok(snap.entries.series(snap.recent.get(&key), query))
             });
         }
-        let entries = store::Store::read_only(&dir.join(FILE_NAME), now_ms())?;
-        Ok(series::series_from_entries(&entries, None, query))
+        let entries = store::Saved::read(dir, now_ms())?;
+        Ok(entries.series(None, query))
     }
 
     pub fn action(&mut self, action: WatchAction) -> Result<Option<WatchView>, WatchError> {
@@ -418,7 +427,13 @@ impl WatchRecorder {
                 if pid == 0 || name.is_empty() || name.len() > 1024 {
                     return Err(WatchError::Identity);
                 }
-                self.watch = Some(program::ProgramWatch::start(&self.dir, pid, birth, name)?);
+                self.watch = Some(program::ProgramWatch::start_with_compression(
+                    &self.dir,
+                    pid,
+                    birth,
+                    name,
+                    self.compression,
+                )?);
             }
             WatchAction::SelectRun { pid, create_time } => {
                 self.watch
@@ -468,6 +483,29 @@ impl WatchRecorder {
             return result;
         }
         Ok(())
+    }
+
+    #[cfg(any(test, feature = "watch-bench"))]
+    #[doc(hidden)]
+    pub fn __bench_arm_persist(&mut self) {
+        if let Some(watch) = &mut self.watch {
+            watch.clear_sample_timer();
+        }
+    }
+
+    #[cfg(all(windows, any(test, feature = "watch-bench")))]
+    #[doc(hidden)]
+    pub fn __bench_seed_active_instances(&mut self, keys: &[(u32, ProcessBirthMs)]) {
+        if let Some(watch) = &mut self.watch {
+            watch.seed_bench_instances(keys);
+            self.publish();
+        }
+    }
+
+    #[cfg(any(test, feature = "watch-bench"))]
+    #[doc(hidden)]
+    pub fn __bench_set_sync_delay_ms(delay_ms: u64) {
+        store::set_bench_sync_delay_ms(delay_ms);
     }
 }
 
@@ -563,7 +601,7 @@ mod tests {
         }
         rec.record(&snapshot).unwrap();
         assert_eq!(rec.view().unwrap().points[0].memory, Some(1024));
-        rec.watch.as_mut().unwrap().clear_sample_timer_for_test();
+        rec.watch.as_mut().unwrap().clear_sample_timer();
         snapshot.processes[0].create_time =
             ProcessBirthMs::from_raw(snapshot.processes[0].create_time.raw() + 1);
         snapshot.timestamp += SAMPLE_MS;

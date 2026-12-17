@@ -275,6 +275,8 @@ pub struct Settings {
     pub history_keep_bytes: Option<u64>,
     #[serde(deserialize_with = "lenient_monitor")]
     pub history_detail: HistoryDetail,
+    /// New day and process observation files only. Never rewrites an existing file.
+    pub history_compression: bool,
     pub history_dir: Option<PathBuf>,
     #[serde(deserialize_with = "lenient_monitor")]
     pub history_record: RecordGroups,
@@ -329,6 +331,7 @@ impl Default for Settings {
             history_keep_days: HistoryLimit::default().days,
             history_keep_bytes: HistoryLimit::default().bytes,
             history_detail: HistoryDetail::default(),
+            history_compression: !cfg!(target_os = "macos"),
             history_dir: None,
             history_record: RecordGroups::default(),
             history_processes: Recording::default().processes,
@@ -380,6 +383,7 @@ pub struct HistoryOptionsPatch {
     #[serde(deserialize_with = "nullable_limit")]
     keep_bytes: Option<Option<u64>>,
     detail: Option<HistoryDetail>,
+    compression: Option<bool>,
     record: Option<RecordPatch>,
     processes: Option<u32>,
 }
@@ -412,6 +416,9 @@ impl HistoryOptionsPatch {
         }
         if let Some(detail) = self.detail {
             s.history_detail = detail;
+        }
+        if let Some(on) = self.compression {
+            s.history_compression = on;
         }
         if let Some(n) = self.processes {
             s.history_processes = n;
@@ -462,6 +469,7 @@ impl Settings {
                 bytes: self.history_keep_bytes,
             },
             detail: self.history_detail,
+            compression: self.history_compression,
             recording: Recording {
                 groups: self.history_record,
                 processes: self.history_processes,
@@ -1186,10 +1194,12 @@ mod tests {
         assert_eq!(old.history_keep_days, Some(30));
         assert_eq!(old.history_keep_bytes, Some(2_u64 << 30));
         assert_eq!(old.history_detail, HistoryDetail::Minute7);
+        assert_eq!(old.history_compression, !cfg!(target_os = "macos"));
         assert_eq!(old.history_processes, 20);
         assert_eq!(old.history_record, RecordGroups::default());
         assert!(old.history_dir.is_none());
         for json in [
+            r#"{"compression":true}"#,
             r#"{"keepDays":null,"detail":"full","record":{"sensors":false},"processes":40}"#,
             r#"{"keepBytes":null,"record":{"nics":false}}"#,
         ] {
@@ -1204,6 +1214,7 @@ mod tests {
         }
         let again = SettingsStore::load(path).get();
         assert_eq!(again.history_detail, HistoryDetail::Full);
+        assert!(again.history_options().compression);
         assert_eq!(again.history_dir, Some(dir.clone()));
         assert_eq!(
             (
