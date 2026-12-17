@@ -7,7 +7,7 @@
 **任务管理器 [Argus](https://github.com/Ray-lea/Argus) 的 macOS 移植版**
 
 [![平台](https://img.shields.io/badge/%E5%B9%B3%E5%8F%B0-macOS%2013%2B%20(Apple%20%E8%8A%AF%E7%89%87)-1f2937)](#系统要求)
-[![上游版本](https://img.shields.io/badge/%E5%9F%BA%E4%BA%8E%E4%B8%8A%E6%B8%B8-0.8.0%20%E4%B9%8B%E5%90%8E%E7%9A%84%E5%BC%80%E5%8F%91%E7%89%88-2f80ed)](#与上游的关系)
+[![Mac 正式版](https://img.shields.io/badge/macOS-v0.9.1-2f80ed)](https://github.com/omsd512-W/Argus-macos/releases/latest)
 [![许可证](https://img.shields.io/badge/%E8%AE%B8%E5%8F%AF%E8%AF%81-AGPL--3.0--or--later-A42E2B?logo=gnu&logoColor=white)](../LICENSE)
 
 [功能](#功能) · [下载与安装](#下载与安装) · [从源码构建](#从源码构建) · [与 Windows 版的差别](#与-windows-版的差别) · [与上游的关系](#与上游的关系) · [English](#english)
@@ -26,13 +26,14 @@
 Argus 采用 Rust 编写，界面基于 GPUI Kit。Mac 版沿用原版的界面、历史记录与规则，采集部分改用 macOS 自身的接口，控件按 macOS 的样式绘制。
 
 > [!NOTE]
-> 本仓库由社区维护，不是 Argus 的官方版本，目前提供预发布版。
+> 本仓库由社区独立维护。[下载 Mac 正式版](https://github.com/omsd512-W/Argus-macos/releases/latest)（Apple 芯片）。
 
 ## 功能
 
-- **进程**：按应用、进程树或列表查看全部账户的进程。应用的辅助进程与系统代它运行的服务归入同一行，占用按整个应用合计。
+- **进程** 按应用、进程树或列表查看全部账户的进程。应用的辅助进程与系统代它运行的服务归入同一行。可选的类型列区分应用、后台与系统进程。
+- **关注和搜索** 右键点按进程并选择“添加到关注”。点按星标只看关注的进程。搜索时用 `|` 分隔多个关键字，如 `Safari|Finder`。部分浏览器还可按渲染、网络等子进程角色搜索。
 - **功耗**：每个进程的功率以瓦显示，处理器部分由系统按进程计量。
-- **性能**：CPU 每核心的利用率与频率、温度、功耗，内存占用与内存压力，以及磁盘、网络、GPU 与神经网络引擎。
+- **性能** 查看每个 CPU 核心的利用率与频率，以及温度、功耗、磁盘、网络与神经网络引擎。切换到内存或 GPU 详情，查看内存压力、压缩与交换空间、渲染与分块负载等曲线。
 - **硬盘健康**：NVMe 硬盘的温度、剩余寿命、读写总量与全部 SMART 属性。
 - **电池**：电量、充放电功率、剩余时间、健康度与循环次数。
 - **连接**：全部账户的 TCP 与 UDP 连接，可按端口、地址或进程查找，也可按应用归组。
@@ -41,7 +42,7 @@ Argus 采用 Rust 编写，界面基于 GPUI Kit。Mac 版沿用原版的界面�
 - **历史记录**：保存资源占用，可回看任一时刻最忙的进程，也可持续观察指定的程序。
 - **规则与效率模式**：程序启动时自动设置优先级，或切换到低频、低优先级的后台运行方式。
 - **服务与启动项**：查看 launchd 任务并更改当前用户的任务，管理登录时启动的项目。
-- **桌面监控**：以小窗显示所选读数，可选列表、曲线、仪表或横条样式；拖动即可移动，指针停留时显示设备详情。
+- **桌面监控** 可用列表、曲线、仪表或横条显示读数。支持自定义数值颜色，超过阈值时显示警示色。有风扇的机型可显示最高转速或指定风扇的转速。
 - **菜单栏与快捷键**：图标实时显示 CPU 占用，右键点按可暂停刷新、运行新任务或退出，关闭窗口后可在后台继续记录；在任意程序中按 <kbd>⌃</kbd>+<kbd>⌥</kbd>+<kbd>Esc</kbd> 显示或隐藏窗口，组合键可更改。
 - **AI 访问**：开启后，本机的 AI 客户端可通过 MCP 只读查询进程、性能、历史记录、服务与启动项，默认关闭。
 
@@ -65,13 +66,13 @@ Argus 以当前用户的权限运行，不安装以 root 运行的组件，不�
 
 ## 下载与安装
 
-1. 在[发布页](https://github.com/omsd512-W/Argus-macos/releases)下载 `Argus_<版本>_macos-arm64.zip` 并解压。
+1. 在[正式版发布页](https://github.com/omsd512-W/Argus-macos/releases/latest)下载 `Argus_<版本>_macos-arm64.zip` 并解压。
 2. 将 `Argus.app` 移到“应用程序”文件夹，再从那里打开。
 3. 安装包未经 Apple 公证，首次打开会被 macOS 拦截。打开**系统设置 → 隐私与安全性**，在“安全性”一栏点按**仍要打开**并确认，之后可直接打开。
 
 Argus 每天检查一次正式版，在后台下载并校验签名，确认后才会安装。预发布版之间不自动更新，正式版发布后会更新到正式版。检查更新可在**设置 → 更新**中关闭。
 
-目前只在 macOS 27 的 M5 Max 与 M4 上测试过，没有在 MacBook 上测试。
+**历史记录兼容性** Mac 版默认沿用原有精度和文件格式。开启**设置 → 数据与历史 → 压缩新建的历史记录**后，新建的每日记录与进程观察会节省空间，部分读数会舍入。已有文件继续使用原格式。旧版无法读取压缩文件，降级前请备份历史记录文件夹。
 
 ## 从源码构建
 
@@ -97,7 +98,7 @@ open target/release/bundle/Argus.app
 | 项目 | Mac 版的情况 |
 | --- | --- |
 | 其他账户的进程 | 有 CPU、内存与网络读数；磁盘读写与功耗显示为未知，系统只向当前用户提供 |
-| 硬盘健康 | 仅支持 NVMe 硬盘，系统没有为 USB 硬盘提供读取接口 |
+| 外接硬盘 | 可显示系统报告的 USB 协商速率或雷雳与 USB4 隧道信息。健康读数依赖 macOS 的 NVMe SMART 接口，USB 硬盘盒通常不提供 |
 | 系统服务 | 可以查看；更改需要 root 权限，Argus 会提示拒绝访问 |
 | 进程优先级 | 只能降低，提高需要 root 权限；降低后须重新启动程序才能恢复 |
 | 文件占用、进程检查 | 只能读取当前账户的进程，系统不向其他程序提供其余账户打开的文件 |
@@ -116,6 +117,7 @@ open target/release/bundle/Argus.app
 | 切换页面 | <kbd>⌘</kbd>+<kbd>1</kbd> … <kbd>⌘</kbd>+<kbd>9</kbd> |
 | 下一个 / 上一个页面 | <kbd>Ctrl</kbd>+<kbd>Tab</kbd> / <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Tab</kbd> |
 | 搜索 | <kbd>⌘</kbd>+<kbd>F</kbd> |
+| 按名称定位服务 | 服务列表获得焦点后按字母或数字，中文名称按拼音首字母匹配 |
 | 运行新任务 | <kbd>⌘</kbd>+<kbd>N</kbd> |
 | 临时暂停刷新 | 按住 <kbd>⌘</kbd>，松开后恢复（进程页、性能页） |
 | 结束进程 | <kbd>⌥</kbd>+<kbd>E</kbd> 或 <kbd>⌘</kbd>+<kbd>⌫</kbd> |
@@ -124,7 +126,7 @@ open target/release/bundle/Argus.app
 
 ## 与上游的关系
 
-本仓库是 [Ray-lea/Argus](https://github.com/Ray-lea/Argus) 的分支，自 2026 年 12 月起修改。分叉点为上游 2026 年 12 月 11 日的提交 [`acddf326`](https://github.com/Ray-lea/Argus/commit/acddf326)，包含 0.8.0 发布之后的 122 个提交，因此已有部分尚未随正式版发布的改动。Mac 版的版本号自行编排，预发布版写作 `0.8.8-mac.1`。上游发布正式版后，再将其合并到本仓库。
+本仓库从 [Ray-lea/Argus 的 `acddf326`](https://github.com/Ray-lea/Argus/commit/acddf326) 分叉。Mac 版 0.9.1 移植了[上游 v0.9.1](https://github.com/Ray-lea/Argus/releases/tag/v0.9.1) 中适用的功能和修复，继续独立维护采集、AppKit 窗口、历史计量与更新渠道。
 
 - Windows 版请前往[上游仓库](https://github.com/Ray-lea/Argus)或[官网](https://argustask.com/)下载，其介绍见[上游的 README](../README.md)。
 - Mac 版的问题请提交到[本仓库的 Issues](https://github.com/omsd512-W/Argus-macos/issues/new?template=01-macos.yml)，不要提交到上游仓库。
@@ -146,8 +148,10 @@ open target/release/bundle/Argus.app
 
 ## English
 
-Argus for Mac is a community port of [Argus](https://github.com/Ray-lea/Argus), a task manager written in Rust, to macOS 13 or later on Apple silicon. It is based on the development version after 0.8.0 (upstream commit `acddf326`). It lists the processes of every account grouped by application, with CPU, memory, disk, GPU, network and power in watts, and covers sensors, the neural engine, batteries, drive health, connections, files in use, launchd services and login items, with a history to look back on. A small desktop monitor, a global hotkey and read-only access for AI clients over MCP are included. It runs without root and has no telemetry. The interface comes in 14 languages, English included.
+Argus for Mac is a community port of [Argus](https://github.com/Ray-lea/Argus) for Apple silicon running macOS 13 or later. Version 0.9.1 brings selected upstream changes to the Mac. Star processes, search for several names with `|`, inspect unified memory and GPU charts, or add fan speeds to the desktop monitor. The app also tracks CPU, disk, network, power, battery and process history. It runs without root, has no telemetry and supports 14 languages. Optional read-only MCP access is off by default.
 
-Prereleases are on the [releases page](https://github.com/omsd512-W/Argus-macos/releases). Unzip the download, move `Argus.app` to the Applications folder and open it from there. The app is not notarized, so macOS blocks it the first time: choose **Open Anyway** in **System Settings → Privacy & Security**. Argus updates itself to stable releases only; a prerelease does not update to another prerelease. It has been tested on macOS 27 with M5 Max and M4 only.
+[Download the latest stable release](https://github.com/omsd512-W/Argus-macos/releases/latest), unzip it and move `Argus.app` to Applications. The app is signed ad hoc and has not been notarized by Apple. If macOS blocks the first launch, choose **Open Anyway** under **System Settings → Privacy & Security**. In-app updates only offer stable releases.
 
-To build it yourself, install the Xcode command line tools, Rust 1.100 and Node.js 24 or 26, run `node scripts/bundle-macos.mjs` and open `target/release/bundle/Argus.app`. This is not an official release: please report problems of the Mac version in [the issues of this repository](https://github.com/omsd512-W/Argus-macos/issues/new?template=01-macos.yml), not to the upstream project.
+History compression is optional. It saves space by rounding some readings in newly created daily files and process observations. Existing files keep their format. Older versions cannot read compressed files. Back up the history folder before downgrading.
+
+To build it yourself, install the Xcode command line tools, Rust 1.100 and Node.js 24 or 26, run `node scripts/bundle-macos.mjs` and open `target/release/bundle/Argus.app`. Report Mac-specific problems [in this repository](https://github.com/omsd512-W/Argus-macos/issues/new?template=01-macos.yml).
