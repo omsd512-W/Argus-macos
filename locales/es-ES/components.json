@@ -86,13 +86,16 @@
       "gpu": "GPU",
       "disk": "Disco",
       "network": "Red",
+      "board": "Placa base",
       "other": "Otros"
     },
     "all": {
       "disk": "Discos (inteligente)",
       "diskDetail": "Suma, actividad/temp. máximas",
       "network": "Todos los adaptadores de red",
-      "networkDetail": "Velocidad total"
+      "networkDetail": "Velocidad total",
+      "board": "Todos los ventiladores de la placa base",
+      "boardDetail": "Velocidad más alta"
     },
     "gpuMemory": "{memory} dedicados",
     "gpuMain": "{memory} · principal",
@@ -207,7 +210,13 @@
     },
     "read": "L",
     "write": "E",
-    "onDevice": "{device} {metric}"
+    "onDevice": "{device} {metric}",
+    "boardFan": {
+      "name": "Ventilador de la placa base",
+      "numbered": "Vent. {index}",
+      "short": "Vent.",
+      "option": "Ventilador"
+    }
   },
   "desktop": {
     "title": "Monitor de escritorio",

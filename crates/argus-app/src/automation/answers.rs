@@ -289,6 +289,12 @@ fn overview(sources: &dyn Sources) -> Result<Value, Refused> {
         .collect();
     let recording = sources.recording();
     let recorded = with_history(sources, history::range).ok().flatten();
+    let fans = sensors
+        .into_iter()
+        .flat_map(|s| &s.board_fans)
+        .filter(|fan| fan.rpm.is_finite() && fan.rpm >= 0.)
+        .map(|fan| json!({"channel": fan.channel, "rpm": fan.rpm.round() as u32}))
+        .collect::<Vec<_>>();
     let mut overview = json!({
         "now": time.at(now),
         "sampledAt": time.at(snapshot.timestamp),
@@ -305,6 +311,7 @@ fn overview(sources: &dyn Sources) -> Result<Value, Refused> {
             "packageCelsius": round_opt(sensors.and_then(|s| s.package_celsius)),
             "packageWatts": round_opt(hardware.power.package.or(sensors.and_then(|s| s.package_watts))),
             "thermalThrottling": sensors.and_then(|s| s.thermal_throttling),
+            "boardFans": fans,
         },
         "memory": {
             "totalMiB": mib(system.mem_total),

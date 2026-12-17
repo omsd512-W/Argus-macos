@@ -86,13 +86,16 @@
       "gpu": "GPU",
       "disk": "Диск",
       "network": "Мережа",
+      "board": "Материнська плата",
       "other": "Інше"
     },
     "all": {
       "disk": "Адаптивний показ дисків",
       "diskDetail": "Сумарна швидкість, найбільша активність і температура",
       "network": "Усі мережеві адаптери",
-      "networkDetail": "Сумарна швидкість"
+      "networkDetail": "Сумарна швидкість",
+      "board": "Усі вентилятори материнської плати",
+      "boardDetail": "Найбільша швидкість"
     },
     "gpuMemory": "{memory} виділеної пам’яті",
     "gpuMain": "{memory} · Основний GPU",
@@ -207,7 +210,13 @@
     },
     "read": "Ч",
     "write": "З",
-    "onDevice": "{device} {metric}"
+    "onDevice": "{device} {metric}",
+    "boardFan": {
+      "name": "Вентилятор материнської плати",
+      "numbered": "Вент. {index}",
+      "short": "Вентилятор",
+      "option": "Вентилятор"
+    }
   },
   "desktop": {
     "title": "Монітор на робочому столі",

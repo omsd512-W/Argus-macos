@@ -84,8 +84,10 @@ impl Sources {
             cpu: CpuSensors {
                 state: SensorState::Ready,
                 package_celsius: smc.and_then(Smc::cpu_celsius),
-                board_fans: (0..)
-                    .zip(smc.map(Smc::fans).unwrap_or_default())
+                board_fans: smc
+                    .map(Smc::fans)
+                    .unwrap_or_default()
+                    .into_iter()
                     .map(|(channel, rpm)| CpuFanReading { channel, rpm })
                     .collect(),
                 ..CpuSensors::default()

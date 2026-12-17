@@ -86,13 +86,16 @@
       "gpu": "GPU",
       "disk": "磁盘",
       "network": "网络",
+      "board": "主板",
       "other": "其他"
     },
     "all": {
       "disk": "磁盘智能显示",
       "diskDetail": "速度为合计，活动时间与温度取最高",
       "network": "全部网卡",
-      "networkDetail": "速率为合计"
+      "networkDetail": "速率为合计",
+      "board": "全部主板风扇",
+      "boardDetail": "取最高转速"
     },
     "gpuMemory": "专用显存 {memory}",
     "gpuMain": "{memory} · 默认显卡",
@@ -207,7 +210,13 @@
     },
     "read": "读",
     "write": "写",
-    "onDevice": "{device} {metric}"
+    "onDevice": "{device} {metric}",
+    "boardFan": {
+      "name": "主板风扇",
+      "numbered": "风扇{index}",
+      "short": "风扇",
+      "option": "风扇"
+    }
   },
   "desktop": {
     "title": "桌面监控",

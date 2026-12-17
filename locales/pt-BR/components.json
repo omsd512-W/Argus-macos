@@ -86,13 +86,16 @@
       "gpu": "GPU",
       "disk": "Disco",
       "network": "Rede",
+      "board": "Placa-mãe",
       "other": "Outros"
     },
     "all": {
       "disk": "Exibição inteligente de discos",
       "diskDetail": "Velocidade total, atividade e temp. máx.",
       "network": "Todos os adaptadores de rede",
-      "networkDetail": "Taxa total"
+      "networkDetail": "Taxa total",
+      "board": "Todas as ventoinhas da placa-mãe",
+      "boardDetail": "Maior velocidade"
     },
     "gpuMemory": "{memory} dedicada",
     "gpuMain": "{memory} · GPU padrão",
@@ -207,7 +210,13 @@
     },
     "read": "L",
     "write": "G",
-    "onDevice": "{device} {metric}"
+    "onDevice": "{device} {metric}",
+    "boardFan": {
+      "name": "Ventoinha da placa-mãe",
+      "numbered": "Vent. {index}",
+      "short": "Vent.",
+      "option": "Ventoinha"
+    }
   },
   "desktop": {
     "title": "Monitor da área de trabalho",

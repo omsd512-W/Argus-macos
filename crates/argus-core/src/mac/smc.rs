@@ -114,7 +114,9 @@ impl Smc {
                 SensorKind::Cpu | SensorKind::NearCpu | SensorKind::Gpu => {
                     smc.celsius(sensor).is_some()
                 }
-                SensorKind::Fan | SensorKind::MemoryPower => smc.number(sensor).is_some(),
+                // A temporary read failure must not renumber the other fans.
+                SensorKind::Fan => true,
+                SensorKind::MemoryPower => smc.number(sensor).is_some(),
             };
             if !answers {
                 continue;
@@ -144,10 +146,14 @@ impl Smc {
     }
 
     /// Each fan's speed in revolutions per minute, in the fans' order.
-    pub(super) fn fans(&self) -> Vec<f32> {
+    pub(super) fn fans(&self) -> Vec<(u8, f32)> {
         self.fans
             .iter()
-            .filter_map(|fan| self.number(*fan))
+            .filter_map(|fan| {
+                // SensorKind::Fan accepts only F0Ac through F9Ac.
+                let channel = fan.key.to_be_bytes()[1] - b'0';
+                self.number(*fan).map(|rpm| (channel, rpm))
+            })
             .collect()
     }
 

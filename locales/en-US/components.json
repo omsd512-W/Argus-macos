@@ -86,13 +86,16 @@
       "gpu": "GPU",
       "disk": "Disk",
       "network": "Network",
+      "board": "Motherboard",
       "other": "Other"
     },
     "all": {
       "disk": "Smart disk display",
       "diskDetail": "Total speed, max activity & temp",
       "network": "All network adapters",
-      "networkDetail": "Total rate"
+      "networkDetail": "Total rate",
+      "board": "All motherboard fans",
+      "boardDetail": "Highest speed"
     },
     "gpuMemory": "{memory} dedicated",
     "gpuMain": "{memory} · Default GPU",
@@ -207,7 +210,13 @@
     },
     "read": "R",
     "write": "W",
-    "onDevice": "{device} {metric}"
+    "onDevice": "{device} {metric}",
+    "boardFan": {
+      "name": "Motherboard fan",
+      "numbered": "Fan {index}",
+      "short": "Fan",
+      "option": "Fan"
+    }
   },
   "desktop": {
     "title": "Desktop monitor",

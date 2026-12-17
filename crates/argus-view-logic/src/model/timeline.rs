@@ -50,6 +50,8 @@ pub enum SeriesKey {
     TotalsGpu,
     TotalsBatteryPower,
     CpuTemperature,
+    /// A motherboard fan, by its channel.
+    BoardFan(u8),
     CpuMhz,
     PowerPackage,
     PowerCores,
@@ -148,6 +150,9 @@ impl SeriesKey {
                 }
                 if let Some(rest) = key.strip_prefix("system.coreKernel.") {
                     return rest.parse::<usize>().ok().map(Self::CoreKernel);
+                }
+                if let Some(rest) = key.strip_prefix("derived.boardFan.") {
+                    return rest.parse::<u8>().ok().map(Self::BoardFan);
                 }
                 if let Some(rest) = key.strip_prefix("process.") {
                     let (id, metric) = rest.rsplit_once('.')?;
@@ -599,6 +604,11 @@ impl Timeline {
 
         if let Some(v) = cpu_temperature(hw) {
             push_some(SeriesKey::CpuTemperature, v);
+        }
+        for fan in hw.cpu_sensors.iter().flat_map(|s| &s.board_fans) {
+            if let Some(v) = finite(fan.rpm) {
+                push_some(SeriesKey::BoardFan(fan.channel), v);
+            }
         }
         if let Some(v) = disk_rate(&hw.disks) {
             push_some(SeriesKey::TotalsDisk, v);
