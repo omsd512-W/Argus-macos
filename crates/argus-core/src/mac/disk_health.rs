@@ -226,7 +226,7 @@ pub fn query(index: u32) -> DiskDetails {
         ..DiskIdentity::default()
     });
     details.capacity_bytes = Some(drive.size);
-    details.volumes = volumes::names(*driver, &volumes::mounted());
+    details.volumes = volumes::Names::default().on_drive(*driver, &volumes::mounted(), true);
     details.solid_state = drive.ssd;
     details.nvme_identity = identity;
     details.nvme_health = health;

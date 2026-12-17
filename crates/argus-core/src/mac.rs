@@ -859,30 +859,69 @@ struct DiskPrev {
     /// Its place in the last list.
     index: u32,
     counters: DiskCounters,
+    volume_names: volumes::Names,
     built_in: bool,
     temperature: Option<f32>,
     temperature_warning: Option<f32>,
-    /// When it is due again; none for a drive that does not answer.
+    /// Whether there is another query during this attachment, and when.
     temperature_due: Option<Instant>,
+    /// Only initial refusals count. Once a drive has returned a temperature,
+    /// even several transient failures should not permanently hide it.
+    refusals: Option<u8>,
 }
 
 impl DiskPrev {
-    fn new(driver: IoObject, built_in: bool, now: Instant) -> Self {
-        let smart = Smart::open(driver);
+    fn new(built_in: bool, now: Instant) -> Self {
         Self {
             index: 0,
             counters: DiskCounters::default(),
+            volume_names: volumes::Names::default(),
             built_in,
             temperature: None,
-            temperature_warning: smart.as_ref().and_then(Smart::warning_celsius),
-            temperature_due: smart.map(|_| now),
+            temperature_warning: None,
+            temperature_due: Some(now),
+            refusals: Some(0),
         }
     }
 
-    fn read_temperature(&mut self, driver: IoObject, now: Instant) {
-        if self.temperature_due.is_some_and(|due| now >= due) {
-            self.temperature = Smart::open(driver).and_then(|smart| smart.celsius());
-            self.temperature_due = Some(now + DISK_TEMPERATURE_EVERY);
+    fn read_temperature(
+        &mut self,
+        now: Instant,
+        active: bool,
+        query: impl FnOnce(bool) -> Option<(Option<f32>, Option<f32>)>,
+    ) {
+        if self.temperature_due.is_none_or(|due| now < due) {
+            return;
+        }
+        // Capacity comes from the I/O registry, but SMART can wake a drive.
+        // A newly enumerated or idle external drive has no fresh I/O yet.
+        self.temperature = None;
+        if !self.built_in && !active {
+            return;
+        }
+        let first = self.refusals == Some(0);
+        let Some((temperature, warning)) = query(first) else {
+            // No NVMe SMART plug-in on first open. A later failure to
+            // reopen a known plug-in may be transient.
+            self.temperature_due = (!first).then_some(now + DISK_TEMPERATURE_EVERY);
+            return;
+        };
+        if first {
+            self.temperature_warning = warning;
+        }
+        self.temperature = temperature;
+        self.temperature_due = Some(now + DISK_TEMPERATURE_EVERY);
+        if temperature.is_some() {
+            self.refusals = None;
+        } else if let Some(count) = &mut self.refusals {
+            *count += 1;
+            if *count == 3 {
+                self.temperature_due = None;
+                log::info!(
+                    target: "argus_diagnostics",
+                    "NVMe temperature unavailable until reattached; disk={}", self.index
+                );
+            }
         }
     }
 }
@@ -924,11 +963,21 @@ impl MacHardware {
             let previous = self
                 .disks
                 .entry(drive.attached)
-                .or_insert_with(|| DiskPrev::new(driver, drive.built_in, now));
+                .or_insert_with(|| DiskPrev::new(drive.built_in, now));
             previous.index = index as u32;
             let disk = previous.counters.sample(driver, now);
-            previous.read_temperature(driver, now);
-            let volumes = volumes::names(driver, &mounted);
+            let active = disk.read.is_some_and(|n| n > 0) || disk.write.is_some_and(|n| n > 0);
+            previous.read_temperature(now, active, |first| {
+                let smart = Smart::open(driver)?;
+                Some((
+                    smart.celsius(),
+                    first.then(|| smart.warning_celsius()).flatten(),
+                ))
+            });
+            let volumes =
+                previous
+                    .volume_names
+                    .on_drive(driver, &mounted, drive.built_in || active);
             release_object(driver);
             let info = Arc::new(DiskInfo {
                 index: index as u32,
@@ -1856,6 +1905,46 @@ mod tests {
             assert_eq!(attached, (before.0 + 1, before.1), "{tool}");
         }
         std::fs::remove_file(file).unwrap();
+    }
+
+    #[test]
+    fn an_external_drive_waits_for_io_and_stops_after_three_refusals() {
+        let now = Instant::now();
+        let mut disk = DiskPrev::new(false, now);
+        disk.read_temperature(now, false, |_| panic!("idle"));
+        for i in 0..3 {
+            let at = now + DISK_TEMPERATURE_EVERY * i;
+            disk.read_temperature(at, true, |first| {
+                assert_eq!(first, i == 0);
+                Some((None, first.then_some(75.)))
+            });
+            disk.read_temperature(at, true, |_| panic!("too soon"));
+        }
+        disk.read_temperature(now + DISK_TEMPERATURE_EVERY * 4, true, |_| {
+            panic!("stopped")
+        });
+        assert_eq!(disk.temperature_warning, Some(75.));
+        assert_eq!(disk.temperature, None);
+        let mut reattached = DiskPrev::new(false, now);
+        reattached.read_temperature(now, true, |_| Some((Some(43.), None)));
+        assert_eq!(reattached.temperature, Some(43.));
+        reattached.read_temperature(now + DISK_TEMPERATURE_EVERY, false, |_| panic!("idle"));
+        assert_eq!(reattached.temperature, None);
+    }
+
+    #[test]
+    fn known_temperature_sensors_recover_after_transient_failures() {
+        let now = Instant::now();
+        let mut disk = DiskPrev::new(true, now);
+        for (i, reading) in [Some(44.), None, None, None, None, Some(46.)]
+            .into_iter()
+            .enumerate()
+        {
+            disk.read_temperature(now + DISK_TEMPERATURE_EVERY * i as u32, false, |_| {
+                Some((reading, None))
+            });
+            assert_eq!(disk.temperature, reading);
+        }
     }
 
     #[test]

@@ -7,7 +7,7 @@
 //! browsed; neither the Finder nor this list shows them.
 
 use std::{
-    collections::HashSet,
+    collections::{HashMap, HashSet},
     ffi::{CStr, c_char, c_int, c_void},
 };
 
@@ -78,7 +78,55 @@ unsafe extern "C" {
 pub(super) struct Volume {
     /// `disk3s1s1`.
     device: String,
-    name: String,
+    id: [i32; 2],
+    mount: String,
+}
+
+/// Names belong to this drive attachment. A remount or rename changes
+/// the file system ID or mount point; neither may inherit the old name.
+#[derive(Default)]
+pub(super) struct Names(HashMap<[i32; 2], (String, String)>);
+
+impl Names {
+    fn resolve(&mut self, volume: &Volume, active: bool) -> Option<String> {
+        if let Some((mount, label)) = self.0.get(&volume.id)
+            && *mount == volume.mount
+        {
+            return Some(label.clone());
+        }
+        // getattrlist can wake an idle external disk. Until it actually
+        // transfers data, use the mount point the kernel has cached.
+        if (active || volume.mount == "/")
+            && let Some(label) = name(c_string(&volume.mount).as_bytes_with_nul())
+        {
+            self.0
+                .insert(volume.id, (volume.mount.clone(), label.clone()));
+            return Some(label);
+        }
+        std::path::Path::new(&volume.mount)
+            .file_name()?
+            .to_str()
+            .map(str::to_owned)
+    }
+
+    pub(super) fn on_drive(
+        &mut self,
+        driver: IoObject,
+        volumes: &[Volume],
+        active: bool,
+    ) -> Vec<String> {
+        self.0
+            .retain(|id, _| volumes.iter().any(|volume| *id == volume.id));
+        if volumes.is_empty() {
+            return Vec::new();
+        }
+        let devices = devices(driver);
+        volumes
+            .iter()
+            .filter(|volume| devices.contains(&volume.device))
+            .filter_map(|volume| self.resolve(volume, active))
+            .collect()
+    }
 }
 
 /// The volumes now mounted from a device, the startup disk first.
@@ -104,22 +152,14 @@ pub(super) fn mounted() -> Vec<Volume> {
             let device = c_array(&system.mounted_from)?;
             Some(Volume {
                 device: device.strip_prefix("/dev/")?.to_owned(),
-                name: name(&system.mounted_on)?,
+                id: system.id,
+                mount: CStr::from_bytes_until_nul(&system.mounted_on)
+                    .ok()?
+                    .to_str()
+                    .ok()?
+                    .to_owned(),
             })
         })
-        .collect()
-}
-
-/// The names of those of `volumes` on the drive a block storage driver serves.
-pub(super) fn names(driver: IoObject, volumes: &[Volume]) -> Vec<String> {
-    if volumes.is_empty() {
-        return Vec::new();
-    }
-    let devices = devices(driver);
-    volumes
-        .iter()
-        .filter(|volume| devices.contains(&volume.device))
-        .map(|volume| volume.name.clone())
         .collect()
 }
 
@@ -196,17 +236,50 @@ mod tests {
     }
 
     #[test]
+    fn only_an_active_drive_needs_to_ask_for_its_real_name() {
+        let mut cache = Names::default();
+        let mut volume = Volume {
+            device: "disk42s1".into(),
+            id: [42, 1],
+            mount: "/Volumes/Sample 1".into(),
+        };
+        assert_eq!(cache.resolve(&volume, false).as_deref(), Some("Sample 1"));
+        assert!(cache.0.is_empty());
+        cache
+            .0
+            .insert(volume.id, (volume.mount.clone(), "Sample".into()));
+        assert_eq!(cache.resolve(&volume, false).as_deref(), Some("Sample"));
+        volume.mount = "/Volumes/Changed".into();
+        assert_eq!(cache.resolve(&volume, false).as_deref(), Some("Changed"));
+        volume.mount = "/Volumes/Sample 1".into();
+        volume.id = [42, 2];
+        assert_eq!(cache.resolve(&volume, false).as_deref(), Some("Sample 1"));
+    }
+
+    #[test]
     fn the_startup_disk_is_on_one_drive_and_the_systems_volumes_on_none() {
         let volumes = mounted();
         let started = volumes.first().expect("no startup disk");
-        assert_eq!(Some(&started.name), name(b"/\0").as_ref());
+        let root = name(b"/\0").unwrap();
+        assert_eq!(
+            Names::default().resolve(started, false).as_ref(),
+            Some(&root)
+        );
         for hidden in ["Preboot", "VM", "Update", "Recovery"] {
-            assert!(volumes.iter().all(|volume| volume.name != hidden));
+            assert!(
+                volumes
+                    .iter()
+                    .all(|volume| !volume.mount.ends_with(&format!("/{hidden}")))
+            );
         }
         let drivers = super::super::services("IOBlockStorageDriver");
         let on = drivers
             .iter()
-            .filter(|driver| names(**driver, &volumes).contains(&started.name))
+            .filter(|driver| {
+                Names::default()
+                    .on_drive(**driver, &volumes, true)
+                    .contains(&root)
+            })
             .count();
         drivers.into_iter().for_each(release_object);
         assert_eq!(on, 1);
