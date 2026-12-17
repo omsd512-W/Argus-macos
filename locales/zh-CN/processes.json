@@ -434,6 +434,7 @@
     "memoryPriority": "内存优先级",
     "suspend": "暂停进程",
     "resume": "恢复进程",
+    "advanced": "高级",
     "addRule": "添加规则",
     "debug": "调试",
     "createDump": "创建内存转储文件",

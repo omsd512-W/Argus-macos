@@ -450,6 +450,7 @@
     "memoryPriority": "Priorité mémoire",
     "suspend": "Suspendre le processus",
     "resume": "Reprendre le processus",
+    "advanced": "Avancé",
     "addRule": "Ajouter une règle",
     "debug": "Déboguer",
     "createDump": "Créer un fichier de vidage mémoire",

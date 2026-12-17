@@ -450,6 +450,7 @@
     "memoryPriority": "Prioridad de memoria",
     "suspend": "Suspender proceso",
     "resume": "Reanudar proceso",
+    "advanced": "Avanzado",
     "addRule": "Añadir regla",
     "debug": "Depurar",
     "createDump": "Crear archivo de volcado de memoria",

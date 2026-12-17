@@ -450,6 +450,7 @@
     "memoryPriority": "עדיפות זיכרון",
     "suspend": "השהה תהליך",
     "resume": "המשך תהליך",
+    "advanced": "אפשרויות מתקדמות",
     "addRule": "הוסף כלל",
     "debug": "נפה באגים",
     "createDump": "צור קובץ Dump של הזיכרון",

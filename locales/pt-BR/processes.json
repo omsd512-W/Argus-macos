@@ -450,6 +450,7 @@
     "memoryPriority": "Prioridade de memória",
     "suspend": "Suspender processo",
     "resume": "Retomar processo",
+    "advanced": "Avançado",
     "addRule": "Adicionar regra",
     "debug": "Depurar",
     "createDump": "Criar arquivo de despejo de memória",

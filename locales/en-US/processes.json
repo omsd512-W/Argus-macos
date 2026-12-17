@@ -446,6 +446,7 @@
     "memoryPriority": "Memory priority",
     "suspend": "Suspend process",
     "resume": "Resume process",
+    "advanced": "Advanced",
     "addRule": "Add rule",
     "debug": "Debug",
     "createDump": "Create memory dump file",

@@ -925,7 +925,7 @@ impl Desktop {
         // Only the menu's own items open and close the submenu.
         if hovered && let Entry::Top(index) = entry {
             popup.timer = None;
-            let owner = !popup.items[index].children.is_empty();
+            let owner = !popup.items[index].disabled && !popup.items[index].children.is_empty();
             let open = popup.sub.is_some();
             if owner {
                 self.submenu_later(Some(index), window, cx);
@@ -1500,13 +1500,11 @@ impl Desktop {
             })
             .and_then(|key| self.cell_copy(&row, key, cx));
         let mut items = self.row_menu(&row);
-        let column_item = |(name, value): (String, String)| {
-            let nothing = value.is_empty() || value == label("format.missing");
-            MenuItem::new(
-                tr!("processes.menu.copyColumn", column = &name),
-                FrontendAction::CopyAs(value, tr!("processes.menu.columnWhat", column = &name)),
-            )
-            .disabled(nothing)
+        let add_cell = |copies: &mut Vec<MenuItem>| {
+            if let Some((name, value)) = cell {
+                let nothing = value.is_empty() || value == label("format.missing");
+                list_copy::add_column(copies, &name, value, nothing);
+            }
         };
         // The other lists gather their copies in one submenu, the clicked
         // column's too, so the menu keeps its height whatever it holds (a
@@ -1523,7 +1521,7 @@ impl Desktop {
                     .hint("Ctrl+C"),
                 );
             }
-            more.extend(cell.map(column_item));
+            add_cell(&mut more);
             more.push(MenuItem::separator());
             more.push(
                 MenuItem::new(
@@ -1533,9 +1531,8 @@ impl Desktop {
                 .hint("Ctrl+Shift+C"),
             );
             items = list_copy::gather_copies(items, more, label("common.edit.copy"));
-        } else if let Some(cell) = cell {
-            // The process list's cell copy follows its copy submenu.
-            items.insert(list_copy::copy_position(&items), column_item(cell));
+        } else {
+            add_cell(&mut items);
         }
         self.open_popup(items, window, cx);
         cx.notify();
@@ -1701,8 +1698,9 @@ impl Desktop {
         }
         items.push(MenuItem::separator());
         items.extend(Self::batch_items(&members, &args, identity_ready));
+        let mut advanced = Vec::new();
         if !group && primary.create_time.0 > 0 {
-            items.push(
+            advanced.push(
                 MenuItem::new(
                     label("details.inspector.title"),
                     FrontendAction::Dialog(
@@ -1717,11 +1715,12 @@ impl Desktop {
                 .icon("SearchIcon"),
             );
         }
-        items.push(
+        advanced.push(
             MenuItem::new(
                 label("processes.menu.addRule"),
                 FrontendAction::Dialog("ruleScope".into(), json!({"name": primary.name})),
             )
+            .icon("AddRuleIcon")
             .disabled(!model::any_changeable(&members)),
         );
         let watch_target = members
@@ -1761,6 +1760,7 @@ impl Desktop {
         // Task Manager's "Debug" and "Create memory dump file", for one
         // process: "Debug" only where a debugger is registered, as there.
         if !group {
+            advanced.push(MenuItem::separator());
             let pid = primary.pid;
             let target = json!({
                 "pid": pid,
@@ -1772,7 +1772,7 @@ impl Desktop {
             if let Some(debugger) = self.held.debugger.get() {
                 let mut args = target.clone();
                 args["debugger"] = json!(debugger);
-                items.push(
+                advanced.push(
                     MenuItem::new(
                         label("processes.menu.debug"),
                         FrontendAction::Dialog("debug".into(), args),
@@ -1787,13 +1787,21 @@ impl Desktop {
             )
             .icon("DumpIcon")
             .disabled(!identity_ready || kernel);
-            items.push(if holds_credentials(&primary.name) {
+            advanced.push(if holds_credentials(&primary.name) {
                 dump.disabled(true)
                     .detail(label("processes.menu.dumpCredentials"))
             } else {
                 dump
             });
         }
+        items.push(
+            MenuItem::new(
+                label("processes.menu.advanced"),
+                FrontendAction::CloseOverlay,
+            )
+            .icon("AdvancedIcon")
+            .submenu(advanced),
+        );
         if let Some(window_menu) = self.process_window_menu(row) {
             items.push(window_menu);
         }
@@ -1866,7 +1874,6 @@ impl Desktop {
                 .icon("CopyIcon")
                 .submenu(copies),
         );
-        items.push(MenuItem::separator());
         items.push(
             MenuItem::new(
                 label("processes.menu.details"),

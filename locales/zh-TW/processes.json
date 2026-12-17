@@ -416,6 +416,7 @@
     "memoryPriority": "記憶體優先順序",
     "suspend": "暫停處理程序",
     "resume": "繼續處理程序",
+    "advanced": "進階",
     "addRule": "新增規則",
     "debug": "偵錯",
     "createDump": "建立記憶體傾印檔案",
