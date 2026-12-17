@@ -73,6 +73,7 @@ fn sign_release(version: &str, file: &str) -> Result<()> {
 fn key_pair(password: String) -> Result<(String, String)> {
     let (mut public, mut secret) = (Vec::new(), Vec::new());
     minisign::KeyPair::generate_and_write_encrypted_keypair(
+        minisign::KeyAlgorithm::Ed25519,
         &mut public,
         &mut secret,
         None,
