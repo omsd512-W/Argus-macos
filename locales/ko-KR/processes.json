@@ -571,9 +571,9 @@
   "featured": {
     "title": "관심 프로세스",
     "description": "주시할 프로그램을 하나씩 추가합니다. 파일 이름에 항목이 포함된 프로세스가 대상이며 대소문자는 구분하지 않습니다. 예: argus는 argus.exe와 argus-helper.exe를 포함합니다.",
-    "description@mac": "주시할 프로그램을 하나씩 추가합니다. 파일 이름에 항목이 포함된 프로세스가 대상이며 대소문자는 구분하지 않습니다. 예: argus는 Argus와 Argus Helper를 포함합니다.",
+    "description@mac": "파일 이름의 일부만 입력해도 됩니다. 대소문자를 구분하지 않으므로 argus를 입력하면 Argus와 Argus Helper가 모두 포함됩니다. 여러 항목은 |로 구분합니다.",
     "entryHint": "파일 이름 또는 그 일부. 여러 개는 |로 구분(예: argus|code.exe)",
-    "entryHint@mac": "파일 이름 또는 그 일부. 여러 개는 |로 구분(예: argus|Finder)",
+    "entryHint@mac": "예시　argus|Finder",
     "addEntry": "추가",
     "removeEntry": "'{name}' 제거",
     "emptyList": "관심 프로세스가 아직 없습니다",

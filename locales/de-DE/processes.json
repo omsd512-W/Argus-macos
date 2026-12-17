@@ -598,9 +598,9 @@
   "featured": {
     "title": "Gemerkte Prozesse",
     "description": "Programme, die im Blick bleiben sollen, einzeln hinzufügen. Ein Prozess gilt als gemerkt, wenn sein Dateiname einen Eintrag enthält, unabhängig von Groß- und Kleinschreibung: argus umfasst argus.exe und argus-helper.exe.",
-    "description@mac": "Programme, die im Blick bleiben sollen, einzeln hinzufügen. Ein Prozess gilt als gemerkt, wenn sein Dateiname einen Eintrag enthält, unabhängig von Groß- und Kleinschreibung: argus umfasst Argus und Argus Helper.",
+    "description@mac": "Ein Teil des Dateinamens genügt. Groß- und Kleinschreibung spielt keine Rolle. So findet argus sowohl Argus als auch Argus Helper. Mehrere Einträge mit | trennen.",
     "entryHint": "Dateiname oder Teil davon; mehrere mit | trennen, z. B. argus|code.exe",
-    "entryHint@mac": "Dateiname oder Teil davon; mehrere mit | trennen, z. B. argus|Finder",
+    "entryHint@mac": "Zum Beispiel argus|Finder",
     "addEntry": "Hinzufügen",
     "removeEntry": "„{name}“ entfernen",
     "emptyList": "Noch keine gemerkten Prozesse",

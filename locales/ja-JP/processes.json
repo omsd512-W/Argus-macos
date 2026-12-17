@@ -581,9 +581,9 @@
   "featured": {
     "title": "注目のプロセス",
     "description": "注目するプログラムを 1 つずつ追加します。ファイル名に項目の文字列を含むプロセスが対象です（大文字と小文字は区別しません）。例: argus は argus.exe と argus-helper.exe を含みます。",
-    "description@mac": "注目するプログラムを 1 つずつ追加します。ファイル名に項目の文字列を含むプロセスが対象です（大文字と小文字は区別しません）。例: argus は Argus と Argus Helper を含みます。",
+    "description@mac": "ファイル名の一部で検索します。大文字と小文字は区別しません。例えば argus を入力すると、Argus と Argus Helper が対象になります。複数の項目は | で区切ります。",
     "entryHint": "ファイル名またはその一部。複数は | で区切ります（例: argus|code.exe）",
-    "entryHint@mac": "ファイル名またはその一部。複数は | で区切ります（例: argus|Finder）",
+    "entryHint@mac": "例　argus|Finder",
     "addEntry": "追加",
     "removeEntry": "「{name}」を削除",
     "emptyList": "注目のプロセスはまだありません",

@@ -607,9 +607,9 @@
   "featured": {
     "title": "תהליכים מועדפים",
     "description": "הוספת התוכניות למעקב אחת אחת. תהליך נחשב מועדף כששם הקובץ שלו מכיל רשומה, ללא תלות ברישיות: argus כולל את argus.exe ואת argus-helper.exe.",
-    "description@mac": "הוספת התוכניות למעקב אחת אחת. תהליך נחשב מועדף כששם הקובץ שלו מכיל רשומה, ללא תלות ברישיות: argus כולל את Argus ואת Argus Helper.",
+    "description@mac": "מספיק להקליד חלק משם הקובץ, ללא הבחנה בין אותיות גדולות לקטנות. לדוגמה, argus מתאים גם ל־Argus וגם ל־Argus Helper. יש להפריד בין רשומות באמצעות |.",
     "entryHint": "שם קובץ או חלק ממנו; כמה שמות מפרידים ב-|, למשל argus|code.exe",
-    "entryHint@mac": "שם קובץ או חלק ממנו; כמה שמות מפרידים ב-|, למשל argus|Finder",
+    "entryHint@mac": "לדוגמה, argus|Finder",
     "addEntry": "הוספה",
     "removeEntry": "הסרת \"{name}\"",
     "emptyList": "אין עדיין תהליכים מועדפים",

@@ -567,12 +567,12 @@ impl Desktop {
                     .min_w_0()
                     .flex()
                     .flex_col()
-                    // Tall enough lines that the truncating boxes keep the
-                    // descenders (g, y).
+                    // The Mac link names the upstream Windows site. Keep
+                    // that distinction readable even on a narrow card.
                     .line_height(relative(1.4))
                     .child(
                         div()
-                            .truncate()
+                            .when(!cfg!(target_os = "macos"), |d| d.truncate())
                             .font_family(theme::display_font())
                             .text_size(theme::font(15.))
                             .font_weight(FontWeight::SEMIBOLD)

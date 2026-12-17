@@ -607,9 +607,9 @@
   "featured": {
     "title": "Processos em destaque",
     "description": "Adicione um a um os programas a acompanhar. Um processo fica em destaque quando o nome do arquivo contém uma entrada, sem diferenciar maiúsculas: argus abrange argus.exe e argus-helper.exe.",
-    "description@mac": "Adicione um a um os programas a acompanhar. Um processo fica em destaque quando o nome do arquivo contém uma entrada, sem diferenciar maiúsculas: argus abrange Argus e Argus Helper.",
+    "description@mac": "Basta informar parte do nome do arquivo, sem diferenciar maiúsculas de minúsculas. Por exemplo, argus corresponde a Argus e Argus Helper. Separe as entradas com |.",
     "entryHint": "Nome do arquivo ou parte dele; separe vários com |, como argus|code.exe",
-    "entryHint@mac": "Nome do arquivo ou parte dele; separe vários com |, como argus|Finder",
+    "entryHint@mac": "Por exemplo, argus|Finder",
     "addEntry": "Adicionar",
     "removeEntry": "Remover “{name}”",
     "emptyList": "Nenhum processo em destaque ainda",

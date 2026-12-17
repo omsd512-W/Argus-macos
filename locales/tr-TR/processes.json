@@ -598,9 +598,9 @@
   "featured": {
     "title": "Öne çıkan işlemler",
     "description": "İzlenecek programları tek tek ekleyin. Dosya adı bir girdiyi içeren işlem, büyük/küçük harf fark etmeksizin öne çıkar: argus, argus.exe ve argus-helper.exe dosyalarını kapsar.",
-    "description@mac": "İzlenecek programları tek tek ekleyin. Dosya adı bir girdiyi içeren işlem, büyük/küçük harf fark etmeksizin öne çıkar: argus, Argus ve Argus Helper dosyalarını kapsar.",
+    "description@mac": "Dosya adının bir kısmı yeterlidir. Büyük ve küçük harf ayrımı yapılmaz. Örneğin argus, hem Argus hem de Argus Helper ile eşleşir. Girdileri | ile ayırın.",
     "entryHint": "Dosya adı veya bir kısmı; birden çoğunu | ile ayırın, örneğin argus|code.exe",
-    "entryHint@mac": "Dosya adı veya bir kısmı; birden çoğunu | ile ayırın, örneğin argus|Finder",
+    "entryHint@mac": "Örneğin argus|Finder",
     "addEntry": "Ekle",
     "removeEntry": "“{name}” öğesini kaldır",
     "emptyList": "Henüz öne çıkan işlem yok",

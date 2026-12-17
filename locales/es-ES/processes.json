@@ -607,9 +607,9 @@
   "featured": {
     "title": "Procesos destacados",
     "description": "Añada uno a uno los programas que desea vigilar. Un proceso queda destacado si su nombre de archivo contiene una entrada, sin distinguir mayúsculas: argus abarca argus.exe y argus-helper.exe.",
-    "description@mac": "Añada uno a uno los programas que desea vigilar. Un proceso queda destacado si su nombre de archivo contiene una entrada, sin distinguir mayúsculas: argus abarca Argus y Argus Helper.",
+    "description@mac": "Basta con parte del nombre del archivo, sin distinguir mayúsculas de minúsculas. Por ejemplo, argus coincide con Argus y Argus Helper. Separe las entradas con |.",
     "entryHint": "Nombre de archivo o parte de él; separe varios con |, p. ej. argus|code.exe",
-    "entryHint@mac": "Nombre de archivo o parte de él; separe varios con |, p. ej. argus|Finder",
+    "entryHint@mac": "Por ejemplo, argus|Finder",
     "addEntry": "Añadir",
     "removeEntry": "Quitar «{name}»",
     "emptyList": "Aún no hay procesos destacados",

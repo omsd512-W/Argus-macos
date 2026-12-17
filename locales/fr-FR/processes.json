@@ -607,9 +607,9 @@
   "featured": {
     "title": "Processus suivis",
     "description": "Ajoutez un à un les programmes à garder à l’œil. Un processus est suivi lorsque son nom de fichier contient une entrée, sans tenir compte de la casse : argus couvre argus.exe et argus-helper.exe.",
-    "description@mac": "Ajoutez un à un les programmes à garder à l’œil. Un processus est suivi lorsque son nom de fichier contient une entrée, sans tenir compte de la casse : argus couvre Argus et Argus Helper.",
+    "description@mac": "Une partie du nom de fichier suffit, sans distinction de casse. Par exemple, argus correspond à Argus et à Argus Helper. Séparez les entrées par |.",
     "entryHint": "Nom de fichier ou une partie ; séparez-en plusieurs par |, par ex. argus|code.exe",
-    "entryHint@mac": "Nom de fichier ou une partie ; séparez-en plusieurs par |, par ex. argus|Finder",
+    "entryHint@mac": "Par exemple, argus|Finder",
     "addEntry": "Ajouter",
     "removeEntry": "Retirer « {name} »",
     "emptyList": "Aucun processus suivi pour l’instant",

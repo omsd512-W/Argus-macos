@@ -571,9 +571,9 @@
   "featured": {
     "title": "关注的进程",
     "description": "逐项添加需要关注的程序。进程的文件名包含所填文字即视为关注，不区分大小写，如 argus 包括 argus.exe 与 argus-helper.exe。",
-    "description@mac": "逐项添加需要关注的程序。进程的文件名包含所填文字即视为关注，不区分大小写，如 argus 包括 Argus 与 Argus Helper。",
+    "description@mac": "按文件名的一部分匹配，不区分大小写。例如，输入 argus 可同时关注 Argus 和 Argus Helper。多个关键词用 | 分隔。",
     "entryHint": "程序文件名或其中一部分，多项以 | 分隔，如 argus|code.exe",
-    "entryHint@mac": "程序文件名或其中一部分，多项以 | 分隔，如 argus|Finder",
+    "entryHint@mac": "如 argus|Finder",
     "addEntry": "添加",
     "removeEntry": "移除“{name}”",
     "emptyList": "暂无关注的进程",
