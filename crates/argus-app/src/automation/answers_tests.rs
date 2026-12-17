@@ -197,6 +197,46 @@ fn keys(value: &Value, out: &mut Vec<String>) {
 }
 
 #[test]
+fn overview_preserves_unmeasured_gpu_memory_and_real_fan_zeroes() {
+    use argus_core::hardware::{CpuFanReading, CpuSensors, GpuStats};
+    let mut fake = machine();
+    let sample = Arc::get_mut(fake.snapshot.as_mut().unwrap()).unwrap();
+    sample.hardware.cpu_sensors = Some(CpuSensors {
+        board_fans: vec![
+            CpuFanReading {
+                channel: 0,
+                rpm: 0.,
+            },
+            CpuFanReading {
+                channel: 1,
+                rpm: f32::NAN,
+            },
+            CpuFanReading {
+                channel: 2,
+                rpm: 1234.,
+            },
+        ],
+        ..Default::default()
+    });
+    sample.hardware.gpus = vec![
+        GpuStats {
+            shared_missing: true,
+            ..Default::default()
+        },
+        GpuStats::default(),
+    ];
+    let answer = ask(&fake, Query::Overview).unwrap();
+    assert_eq!(
+        answer["cpu"]["boardFans"],
+        serde_json::json!([
+            {"channel": 0, "rpm": 0}, {"channel": 2, "rpm": 1234}
+        ])
+    );
+    assert!(answer["gpus"][0]["sharedUsedMiB"].is_null());
+    assert_eq!(answer["gpus"][1]["sharedUsedMiB"].as_f64(), Some(0.));
+}
+
+#[test]
 fn no_answer_names_the_account_its_folders_addresses_or_command_lines() {
     let fake = machine();
     let queries = [

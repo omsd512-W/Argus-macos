@@ -332,7 +332,11 @@ pub(super) fn readings(catalog: &mut Catalog, s: &Snapshot, groups: RecordGroups
         for (metric, unit, v) in [
             ("util", "percent", Some(g.util as f64)),
             ("dedicated", "bytes", Some(g.dedicated_used as f64)),
-            ("shared", "bytes", Some(g.shared_used as f64)),
+            (
+                "shared",
+                "bytes",
+                g.shared_memory().map(|bytes| bytes as f64),
+            ),
             (
                 "dedicatedTotal",
                 "bytes",
@@ -656,6 +660,24 @@ mod tests {
                 .any(|key| key.starts_with("gpu.") && key.ends_with(part));
             assert_eq!(found, there, "{part}");
         }
+    }
+
+    #[test]
+    fn shared_gpu_memory_distinguishes_zero_from_unavailable() {
+        let mut s = snapshot(20_737 * DAY_MS, 5.0, Vec::new());
+        let mut gpu = crate::hardware::GpuStats::default();
+        std::sync::Arc::get_mut(&mut gpu.info).unwrap().history_id = Some("gpu".into());
+        s.hardware.gpus.push(gpu);
+        let mut catalog = Catalog::default();
+        let values = readings(&mut catalog, &s, RecordGroups::default());
+        let index = catalog
+            .rows
+            .iter()
+            .position(|r| r.key.ends_with(".shared"))
+            .unwrap();
+        assert_eq!(values[index], 0.);
+        s.hardware.gpus[0].shared_missing = true;
+        assert!(readings(&mut catalog, &s, RecordGroups::default())[index].is_nan());
     }
 
     /// Days recorded before such channels were left out still have them. Only

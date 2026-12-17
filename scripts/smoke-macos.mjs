@@ -64,6 +64,11 @@ try {
   assert.deepEqual(peek.details, { mode: "closed", shown: true });
   assert.equal((await inspect({ dialog: "featured" })).dialog.kind, "featured");
   await inspect({ dismiss: true });
+  const memory = await inspect({ page: "performance", deviceKind: "memory", preference: { memoryPage: "details" } });
+  assert.equal(memory.performance.memoryPage, "details");
+  const gpu = await inspect({ deviceKind: "gpu", preference: { gpuPage: "details", memoryPage: "overview" } });
+  assert.equal(gpu.performance.gpuPage, "details");
+  assert.equal(gpu.performance.memoryPage, "overview");
   for (const page of ["performance", "history", "services", "startup", "network", "components", "settings", "about", "processes"]) {
     assert.equal((await inspect({ page })).page, page);
   }

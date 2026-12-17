@@ -256,7 +256,7 @@ fn overview(sources: &dyn Sources) -> Result<Value, Refused> {
                 "usagePercent": round1(f64::from(g.util)),
                 "dedicatedUsedMiB": FEATURES.dedicated_gpu_memory.then(|| mib(g.dedicated_used)),
                 "dedicatedTotalMiB": FEATURES.dedicated_gpu_memory.then(|| mib(g.info.dedicated_total)),
-                "sharedUsedMiB": mib(g.shared_used),
+                "sharedUsedMiB": g.shared_memory().map(mib),
                 "celsius": round_opt(g.temperature),
                 "watts": round_opt(g.board_power.or(g.power)),
             })
