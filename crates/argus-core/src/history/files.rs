@@ -168,14 +168,22 @@ pub fn clear(dir: &Path) -> io::Result<()> {
         Err(e) => return Err(e),
     };
     let _lease = maintenance::directory_lease(dir)?;
+    let mut groups = BTreeMap::<i64, Vec<PathBuf>>::new();
     for entry in entries {
         let entry = entry?;
-        if owned_day(&entry.file_name()).is_some() {
-            let path = entry.path();
-            // A day still being written stays, as it does on Windows.
-            let _unwritten = day_of(&entry.file_name())
-                .map(|_| maintenance::written(&path))
-                .transpose()?;
+        if let Some(day) = owned_day(&entry.file_name()) {
+            groups.entry(day).or_default().push(entry.path());
+        }
+    }
+    for (day, mut paths) in groups {
+        // read_dir can return a .proc or .tail before its .hist. Check the
+        // primary's writer lease before unlinking any of that day's files.
+        let primary = day_path(dir, day);
+        let _unwritten = maintenance::written(&primary)?;
+        // Windows checks delete sharing on unlink. Unix keeps the locked
+        // primary until last so a new writer cannot start with stale sidecars.
+        paths.sort_unstable_by_key(|p| (p == &primary) == cfg!(unix));
+        for path in paths {
             fs::remove_file(path)?;
         }
     }

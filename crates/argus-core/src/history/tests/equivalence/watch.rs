@@ -3,8 +3,8 @@
 
 use super::*;
 use crate::history::watch::{
-    FILE_NAME as WATCH_FILE_NAME, LEGACY_FILE_NAME as WATCH_LEGACY_FILE_NAME, ProgramIdentity,
-    SeriesQuery as WatchSeriesQuery, WatchPoint, WatchRecorder, WatchState,
+    COMPRESSED_FILE_NAME as WATCH_FILE_NAME, LEGACY_FILE_NAME as WATCH_LEGACY_FILE_NAME,
+    ProgramIdentity, SeriesQuery as WatchSeriesQuery, WatchPoint, WatchRecorder, WatchState,
 };
 use crate::identity::ProcessBirthMs;
 

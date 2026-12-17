@@ -24,8 +24,15 @@ pub use identity::ProgramIdentity;
 pub(crate) use store::LEGACY_FILE_NAME;
 pub(crate) use store::UPGRADE_TMP_NAME;
 pub use store::{
-    CAPACITY as PROGRAM_CAPACITY, FILE_NAME, MAX_BYTES as PROGRAM_MAX_BYTES,
-    RETENTION_MS as PROGRAM_RETENTION_MS,
+    CAPACITY as PROGRAM_CAPACITY, FILE_NAME as COMPRESSED_FILE_NAME,
+    MAX_BYTES as PROGRAM_MAX_BYTES, RETENTION_MS as PROGRAM_RETENTION_MS,
+};
+
+/// Name created by an unconfigured WatchRecorder on this platform.
+pub const FILE_NAME: &str = if cfg!(target_os = "macos") {
+    LEGACY_FILE_NAME
+} else {
+    COMPRESSED_FILE_NAME
 };
 
 pub const SAMPLE_MS: i64 = 5_000;
@@ -716,7 +723,7 @@ mod tests {
         let _ = fs::remove_dir_all(&dir);
         crate::history::prepare_directory(&dir, None).unwrap();
         let mut store = store::Store::create(
-            &dir.join(FILE_NAME),
+            &dir.join(COMPRESSED_FILE_NAME),
             store::Metadata {
                 name: "no-path.exe".into(),
                 program: None,

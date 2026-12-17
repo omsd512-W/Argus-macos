@@ -206,7 +206,7 @@ impl ProgramWatch {
             let key = (pid, created.raw());
             self.handles
                 .insert(key, Instance::from_handle(OwnedHandle(h)));
-            self.seen.insert(key);
+            self.seen.insert(key, None);
         }
         self.selected = keys.first().map(|&(pid, c)| (pid, c.raw()));
     }

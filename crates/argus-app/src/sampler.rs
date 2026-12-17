@@ -225,13 +225,25 @@ type SuspendedWatch = Box<dyn FnOnce(PathBuf) -> Result<WatchRecorder, WatchErro
 /// Tracks the sampler's process-observation writer and active history directory
 /// so superseded or paused directory commands can never reopen an old folder.
 #[cfg(any(windows, test, target_os = "macos"))]
-#[derive(Default)]
 pub(crate) struct WatchSlot {
     compression: bool,
     watch: Option<WatchRecorder>,
     suspended: Option<SuspendedWatch>,
     active_dir: Option<PathBuf>,
     paused: bool,
+}
+
+#[cfg(any(windows, test, target_os = "macos"))]
+impl Default for WatchSlot {
+    fn default() -> Self {
+        Self {
+            compression: history::HistoryOptions::default().compression,
+            watch: None,
+            suspended: None,
+            active_dir: None,
+            paused: false,
+        }
+    }
 }
 
 #[cfg(any(windows, test, target_os = "macos"))]

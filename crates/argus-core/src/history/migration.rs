@@ -18,7 +18,7 @@ pub(super) fn recover(dir: &Path) -> io::Result<()> {
 }
 
 fn is_watch_name(name: &OsStr) -> bool {
-    name == super::watch::FILE_NAME || name == super::watch::LEGACY_FILE_NAME
+    name == super::watch::COMPRESSED_FILE_NAME || name == super::watch::LEGACY_FILE_NAME
 }
 
 fn record_name(name: &OsStr) -> bool {

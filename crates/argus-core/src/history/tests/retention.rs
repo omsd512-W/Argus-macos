@@ -85,7 +85,15 @@ fn a_day_still_being_written_is_neither_evicted_nor_cleared_nor_recorded_twice()
         )
     };
     assert!(evict().is_err());
+    let before: Vec<_> = fs::read_dir(&dir)
+        .unwrap()
+        .map(|entry| entry.unwrap().path())
+        .collect();
     assert!(clear(&dir).is_err());
+    assert!(
+        before.iter().all(|p| p.exists()),
+        "lost files from an active day"
+    );
     assert!(path.exists());
     assert!(writer::open_day(&dir, DAY).is_err());
     drop(writer);
