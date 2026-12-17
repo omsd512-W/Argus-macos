@@ -482,6 +482,10 @@
         "system": "System readings",
         "processes": "Processes",
         "watch": "Observations"
+      },
+      "compression": {
+        "title": "Compress new history files",
+        "desc": "New daily files and process observations use less space. Some readings are rounded. Existing files keep their format. Older versions cannot read compressed files. Back up the history folder before downgrading."
       }
     },
     "monitorPace": {

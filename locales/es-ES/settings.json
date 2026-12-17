@@ -486,6 +486,10 @@
         "system": "Lecturas del sistema",
         "processes": "Procesos",
         "watch": "Observaciones"
+      },
+      "compression": {
+        "title": "Comprimir el historial nuevo",
+        "desc": "Los archivos diarios y las observaciones de procesos nuevos ocupan menos espacio. Algunas lecturas se redondean. Los archivos existentes conservan su formato. Las versiones anteriores no pueden leer los archivos comprimidos. Haz una copia de la carpeta del historial antes de volver a una versión anterior."
       }
     },
     "monitorPace": {

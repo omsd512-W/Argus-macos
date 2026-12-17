@@ -486,6 +486,10 @@
         "system": "Mesures du système",
         "processes": "Processus",
         "watch": "Observations"
+      },
+      "compression": {
+        "title": "Compresser les nouveaux fichiers d’historique",
+        "desc": "Les nouveaux fichiers quotidiens et les observations de processus occupent moins de place. Certaines mesures sont arrondies. Les fichiers existants conservent leur format. Les anciennes versions ne lisent pas les fichiers compressés. Sauvegardez le dossier d’historique avant de revenir à une ancienne version."
       }
     },
     "monitorPace": {

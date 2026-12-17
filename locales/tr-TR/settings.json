@@ -482,6 +482,10 @@
         "system": "Sistem değerleri",
         "processes": "İşlemler",
         "watch": "Gözlemler"
+      },
+      "compression": {
+        "title": "Yeni geçmiş dosyalarını sıkıştır",
+        "desc": "Yeni günlük dosyalar ve işlem gözlemleri daha az yer kaplar. Bazı değerler yuvarlanır. Mevcut dosyalar biçimlerini korur. Eski sürümler sıkıştırılmış dosyaları okuyamaz. Önceki sürüme dönmeden önce geçmiş klasörünü yedekleyin."
       }
     },
     "monitorPace": {

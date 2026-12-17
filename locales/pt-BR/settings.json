@@ -486,6 +486,10 @@
         "system": "Leituras do sistema",
         "processes": "Processos",
         "watch": "Observações"
+      },
+      "compression": {
+        "title": "Compactar novos arquivos de histórico",
+        "desc": "Os novos arquivos diários e as observações de processos ocupam menos espaço. Algumas leituras são arredondadas. Os arquivos existentes mantêm o formato original. Versões antigas não leem arquivos compactados. Faça um backup da pasta do histórico antes de voltar a uma versão anterior."
       }
     },
     "monitorPace": {

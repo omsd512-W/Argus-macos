@@ -482,6 +482,10 @@
         "system": "Systemwerte",
         "processes": "Prozesse",
         "watch": "Beobachtungen"
+      },
+      "compression": {
+        "title": "Neue Verlaufsdateien komprimieren",
+        "desc": "Neue Tagesdateien und Prozessbeobachtungen benötigen weniger Platz. Einige Messwerte werden gerundet. Vorhandene Dateien behalten ihr Format. Ältere Versionen können komprimierte Dateien nicht lesen. Vor einem Downgrade den Verlaufsordner sichern."
       }
     },
     "monitorPace": {
