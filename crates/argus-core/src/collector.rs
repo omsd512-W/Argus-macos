@@ -45,6 +45,10 @@ pub trait SystemSource {
 /// Source of process rows, idle-cycle usage, and taskbar windows.
 pub trait ProcessSource {
     fn sample_started(&self) -> Option<Instant>;
+    /// Program generation from the same roster as the row, where available.
+    fn program_version(&self, _pid: u32) -> Option<i32> {
+        None
+    }
     fn set_extra_counters(&mut self, rows: crate::ExtraCounters);
     fn set_background(&mut self, _background: bool) {}
     fn prefetch(&mut self, _logical_cpus: u32) {}
@@ -66,6 +70,10 @@ pub trait ProcessSource {
 /// Source of per-process GPU engine activity and memory residency.
 pub trait GpuSource {
     fn sample(&mut self) -> HashMap<u32, ProcessGpu>;
+    /// PID-only counters can outlive the process named by the sampler.
+    fn matches_process(&self, _row: &ProcessRow, _version: Option<i32>) -> bool {
+        true
+    }
     fn memory_available(&self) -> [bool; 2];
     fn unknown_adapters(&self) -> &HashSet<u64>;
     fn set_adapters(&mut self, adapters: GpuAdapters);
@@ -579,6 +587,13 @@ where
             let Some(g) = usage.remove(&p.pid) else {
                 continue;
             };
+            if self
+                .gpu_processes
+                .as_ref()
+                .is_some_and(|gpu| !gpu.matches_process(p, self.processes.program_version(p.pid)))
+            {
+                continue;
+            }
             p.gpu = g.util;
             p.sampled.gpu_over = g.measured_over;
             p.gpu_dedicated = g.dedicated;

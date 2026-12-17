@@ -35,6 +35,21 @@ struct ClientReading {
     gpu_ns: Option<u64>,
 }
 
+/// Keep the original generation for as long as this registry client exists.
+/// A client still visible after its process exited must not be adopted by
+/// another program with that PID, even after several more walks.
+#[derive(Clone, Copy)]
+struct Owner {
+    first_ms: i64,
+    version: Option<i32>,
+}
+
+impl Owner {
+    fn matches(self, birth: i64, version: Option<i32>) -> bool {
+        birth <= self.first_ms && self.version == version
+    }
+}
+
 /// Per-process GPU source over the IOAccelerator user clients.
 ///
 /// State is keyed by registry entry ID (the client object), not by
@@ -57,6 +72,9 @@ struct ClientReading {
 pub struct MacGpuSource {
     unknown: HashSet<u64>,
     previous: HashMap<(u64, u32), Counter>,
+    owners: HashMap<(u64, u32), Owner>,
+    // The oldest contributing client bounds the whole aggregate.
+    earliest: HashMap<u32, Owner>,
     previous_at: Option<Instant>,
     /// The highest entry ID of the walks so far.
     newest: u64,
@@ -67,11 +85,36 @@ impl MacGpuSource {
         let mut source = Self {
             unknown: HashSet::new(),
             previous: HashMap::new(),
+            owners: HashMap::new(),
+            earliest: HashMap::new(),
             previous_at: None,
             newest: 0,
         };
-        source.measure(gpu_clients(), Instant::now());
+        source.sample();
         source
+    }
+
+    fn identify(
+        &mut self,
+        rows: &[ClientReading],
+        started: i64,
+        mut version: impl FnMut(u32) -> Option<i32>,
+    ) {
+        self.earliest.clear();
+        let mut current = HashMap::with_capacity(rows.len());
+        for row in rows {
+            let key = (row.entry_id, row.pid);
+            let owner = self.owners.remove(&key).unwrap_or_else(|| Owner {
+                first_ms: started,
+                version: version(row.pid),
+            });
+            current.insert(key, owner);
+            let earliest = self.earliest.entry(row.pid).or_insert(owner);
+            if owner.first_ms < earliest.first_ms {
+                *earliest = owner;
+            }
+        }
+        self.owners = current;
     }
 
     /// A missing property on a listed client preserves its baseline. A client
@@ -127,7 +170,16 @@ impl Default for MacGpuSource {
 impl GpuSource for MacGpuSource {
     fn sample(&mut self) -> HashMap<u32, ProcessGpu> {
         let now = Instant::now();
-        self.measure(gpu_clients(), now)
+        let started = super::now_ms();
+        let clients = gpu_clients();
+        self.identify(&clients, started, crate::mac_proc::process_version);
+        self.measure(clients, now)
+    }
+
+    fn matches_process(&self, row: &crate::ProcessRow, version: Option<i32>) -> bool {
+        self.earliest
+            .get(&row.pid)
+            .is_some_and(|owner| owner.matches(row.create_time.0, version))
     }
 
     fn memory_available(&self) -> [bool; 2] {
@@ -215,9 +267,28 @@ mod tests {
         MacGpuSource {
             unknown: HashSet::new(),
             previous: HashMap::new(),
+            owners: HashMap::new(),
+            earliest: HashMap::new(),
             previous_at: None,
             newest: 0,
         }
+    }
+
+    #[test]
+    fn a_late_client_never_moves_to_a_reused_pid_or_an_exec_replacement() {
+        let mut source = test_source();
+        let old = || reading(42, 7, 800);
+        let fresh = || reading(44, 7, 150);
+        source.identify(&[old()], 1_000, |_| Some(2));
+        assert!(source.earliest[&7].matches(900, Some(2)));
+        assert!(!source.earliest[&7].matches(1_001, Some(2)));
+        assert!(!source.earliest[&7].matches(900, Some(3)));
+        source.identify(&[fresh(), old()], 1_200, |_| Some(3));
+        assert!(!source.earliest[&7].matches(1_100, Some(3)));
+        source.identify(&[fresh()], 1_300, |_| unreachable!());
+        assert!(source.earliest[&7].matches(1_100, Some(3)));
+        source.identify(&[], 1_400, |_| unreachable!());
+        assert!(source.earliest.is_empty() && source.owners.is_empty());
     }
 
     #[test]
