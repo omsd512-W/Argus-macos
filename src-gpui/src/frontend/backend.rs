@@ -422,6 +422,8 @@ impl Desktop {
                 // The monitors follow their settings wherever those changed,
                 // with changes made meanwhile still shown and sent next.
                 if settings {
+                    self.settings_queue
+                        .apply_monitor_patches(&mut self.held.settings.settings);
                     self.send_queued_monitor_changes(window, cx);
                     self.sync_monitors(Some(window), cx);
                 }
@@ -436,7 +438,36 @@ impl Desktop {
             }
             Err(error) => {
                 if pending.cache == Some(Answer::Settings) {
+                    let mut rejected_thresholds = None;
+                    let restored_monitor = match pending.command.command_name() {
+                        "set_desktop_monitor" => {
+                            self.held.settings.settings.desktop_monitor =
+                                self.host.settings().get().desktop_monitor;
+                            true
+                        }
+                        "set_taskbar_monitor" => {
+                            self.held.settings.settings.taskbar_monitor =
+                                self.host.settings().get().taskbar_monitor;
+                            true
+                        }
+                        "set_thresholds" => {
+                            rejected_thresholds = Some(std::mem::replace(
+                                &mut self.held.settings.settings.thresholds,
+                                self.host.settings().get().thresholds,
+                            ));
+                            true
+                        }
+                        _ => false,
+                    };
+                    self.settings_queue
+                        .apply_monitor_patches(&mut self.held.settings.settings);
                     self.send_queued_monitor_changes(window, cx);
+                    if let Some(previous) = rejected_thresholds {
+                        self.restore_limit_boxes(&previous, window, cx);
+                    }
+                    if restored_monitor {
+                        self.sync_monitors(Some(window), cx);
+                    }
                 }
                 let message = match &error {
                     HostActionError::Message(msg) => msg.clone(),
@@ -1305,6 +1336,9 @@ impl Desktop {
                     .queries
                     .insert(self.nav.page, self.process.query.clone());
                 self.nav.page = page;
+                if page != Page::Components && self.overlay.color_picker.is_some() {
+                    self.close_color_picker(true, window, cx);
+                }
                 self.table_chrome.table = self
                     .table_chrome
                     .tables
@@ -2004,6 +2038,9 @@ impl Desktop {
                 self.history_input_drawn(key)
             }
             "componentsSearch" | "taskbarOffset" => self.nav.page == Page::Components,
+            pages::components::HEX_INPUT_KEY => {
+                self.nav.page == Page::Components && self.overlay.color_picker.is_some()
+            }
             pages::components::NAME_BOX => {
                 self.nav.page == Page::Components && self.monitors.naming.is_some()
             }
