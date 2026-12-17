@@ -673,10 +673,6 @@ pub(super) fn extra_covers(extra: &ExtraCounters, pid: u32) -> bool {
 }
 
 impl ProcessSource for MacProcesses {
-    fn program_version(&self, pid: u32) -> Option<i32> {
-        self.named.get(&pid)?.version
-    }
-
     fn sample_started(&self) -> Option<Instant> {
         self.began.map(|(at, _)| at)
     }

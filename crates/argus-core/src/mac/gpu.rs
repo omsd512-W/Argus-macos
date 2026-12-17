@@ -176,10 +176,10 @@ impl GpuSource for MacGpuSource {
         self.measure(clients, now)
     }
 
-    fn matches_process(&self, row: &crate::ProcessRow, version: Option<i32>) -> bool {
+    fn matches_process(&self, row: &crate::ProcessRow) -> bool {
         self.earliest
             .get(&row.pid)
-            .is_some_and(|owner| owner.matches(row.create_time.0, version))
+            .is_some_and(|owner| owner.matches(row.create_time.0, row.sampled.program))
     }
 
     fn memory_available(&self) -> [bool; 2] {
