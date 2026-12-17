@@ -314,6 +314,12 @@ pub(crate) fn double_click_time() -> std::time::Duration {
         .unwrap_or(std::time::Duration::from_millis(500))
 }
 
+/// A small tolerance in AppKit points for retaining the outgoing pane.
+/// NSEvent's click count is authoritative for an actual second press.
+pub(crate) fn double_click_distance() -> (i32, i32) {
+    (4, 4)
+}
+
 pub(crate) const KERNEL_SENSORS_SUPPORTED: bool = false;
 pub(crate) const INSTALLER_ARCH: &str = if cfg!(target_arch = "aarch64") {
     "arm64"
