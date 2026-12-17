@@ -45,6 +45,8 @@ pub enum SeriesKey {
     CoreCpu(usize),
     CoreKernel(usize),
     SystemMemUsed,
+    SystemCompressed,
+    SystemSwapUsed,
     TotalsDisk,
     TotalsNetwork,
     TotalsGpu,
@@ -109,6 +111,12 @@ impl SeriesKey {
                         }
                         "gpus" => {
                             let gpu = snapshot.hardware.gpus.get(index)?;
+                            if let Some(engine) = tail.strip_prefix("engines.") {
+                                return Some(Self::GpuEngine(
+                                    gpu.info.id.clone(),
+                                    gpu.info.engine_slot(engine.parse().ok()?),
+                                ));
+                            }
                             Self::gpu_field(&gpu.info.id, &tail)
                         }
                         "npus" => {
@@ -134,6 +142,8 @@ impl SeriesKey {
             "system.cpu" => Some(Self::SystemCpu),
             "system.cpuKernel" => Some(Self::SystemCpuKernel),
             "system.memUsed" => Some(Self::SystemMemUsed),
+            "system.compressed" => Some(Self::SystemCompressed),
+            "system.swapUsed" => Some(Self::SystemSwapUsed),
             "totals.disk" => Some(Self::TotalsDisk),
             "totals.network" => Some(Self::TotalsNetwork),
             "totals.gpu" => Some(Self::TotalsGpu),
@@ -221,12 +231,6 @@ impl SeriesKey {
     }
 
     fn gpu_field(id: &str, field: &str) -> Option<Self> {
-        if let Some(engine) = field.strip_prefix("engines.") {
-            return Some(Self::GpuEngine(
-                id.to_owned(),
-                engine.parse::<usize>().ok()?,
-            ));
-        }
         match field {
             "util" => Some(Self::GpuUtil(id.to_owned())),
             "dedicatedUsed" => Some(Self::GpuDedicatedUsed(id.to_owned())),
@@ -503,6 +507,12 @@ impl Timeline {
             }
         }
         push_some(SeriesKey::SystemMemUsed, sys.mem_used as f64);
+        if let Some(store) = sys.memory_compression {
+            push_some(SeriesKey::SystemCompressed, store.resident as f64);
+        }
+        if let Some(used) = sys.swap_used {
+            push_some(SeriesKey::SystemSwapUsed, used as f64);
+        }
 
         let hw = &snapshot.hardware;
         if let Some(v) = hw.cpu_mhz.map(f64::from) {
@@ -553,7 +563,9 @@ impl Timeline {
                 SeriesKey::GpuDedicatedUsed(id.clone()),
                 gpu.dedicated_used as f64,
             );
-            push_some(SeriesKey::GpuSharedUsed(id.clone()), gpu.shared_used as f64);
+            if let Some(used) = gpu.shared_memory() {
+                push_some(SeriesKey::GpuSharedUsed(id.clone()), used as f64);
+            }
             if let Some(v) = finite_opt(gpu.temperature) {
                 push_some(SeriesKey::GpuTemperature(id.clone()), v);
             }
@@ -574,7 +586,10 @@ impl Timeline {
             }
             for (ei, &val) in gpu.engines.iter().enumerate() {
                 if let Some(v) = finite(val) {
-                    push_some(SeriesKey::GpuEngine(id.clone(), ei), v);
+                    push_some(
+                        SeriesKey::GpuEngine(id.clone(), gpu.info.engine_slot(ei)),
+                        v,
+                    );
                 }
             }
         }
@@ -887,6 +902,71 @@ mod tests {
         assert_eq!(timeline.times.capacity(), 72);
         assert_eq!(timeline.processes["1:1000"].cpu.capacity(), 72);
         assert_eq!(timeline.samples[&SeriesKey::SystemCpu].capacity(), 72);
+    }
+
+    #[test]
+    #[cfg(target_os = "macos")]
+    fn a_missing_renderer_leaves_the_tiler_in_its_own_series() {
+        use argus_core::hardware::GpuStats;
+        let mut timeline = Timeline::new();
+        let mut sample = Snapshot::default();
+        let mut gpu = GpuStats::default();
+        let info = Arc::get_mut(&mut gpu.info).unwrap();
+        info.id = "A".into();
+        info.engines = vec!["Renderer".into(), "Tiler".into()];
+        gpu.engines = vec![23., 4.];
+        sample.hardware.gpus.push(gpu);
+        sample.timestamp = 1000;
+        timeline.push(&sample, 1000.);
+        let key = |s: &Snapshot, index| {
+            SeriesKey::from_path(s, &format!("hardware.gpus.0.engines.{index}")).unwrap()
+        };
+        let renderer = key(&sample, 0);
+        let tiler = key(&sample, 1);
+        let gpu = &mut sample.hardware.gpus[0];
+        Arc::get_mut(&mut gpu.info).unwrap().engines.remove(0);
+        gpu.engines = vec![5.];
+        sample.timestamp = 2000;
+        timeline.push(&sample, 1000.);
+        assert_eq!(key(&sample, 0), tiler);
+        assert_eq!(
+            timeline.points(&renderer).unwrap(),
+            [(1000., Some(23.)), (2000., None)]
+        );
+        assert_eq!(
+            timeline.points(&tiler).unwrap(),
+            [(1000., Some(4.)), (2000., Some(5.))]
+        );
+    }
+
+    #[test]
+    fn memory_details_keep_zeroes_and_leave_holes_for_missing_samples() {
+        use argus_core::{hardware::GpuStats, system::MemoryCompression};
+        let mut timeline = Timeline::new();
+        let mut sample = Snapshot::default();
+        sample.hardware.gpus.push(GpuStats::default());
+        for (i, bytes) in [Some(0), None, Some(4096)].into_iter().enumerate() {
+            sample.timestamp = (i as i64 + 1) * 1000;
+            sample.system.memory_compression = bytes.map(|resident| MemoryCompression {
+                resident,
+                stored: resident * 2,
+            });
+            sample.system.swap_used = bytes;
+            sample.hardware.gpus[0].shared_used = bytes.unwrap_or_default();
+            sample.hardware.gpus[0].shared_missing = bytes.is_none();
+            timeline.push(&sample, 1000.);
+        }
+        for field in [
+            "system.compressed",
+            "system.swapUsed",
+            "hardware.gpus.0.sharedUsed",
+        ] {
+            let key = SeriesKey::from_path(&sample, field).unwrap();
+            assert_eq!(
+                timeline.points(&key).unwrap(),
+                [(1000., Some(0.)), (2000., None), (3000., Some(4096.))]
+            );
+        }
     }
 
     #[test]

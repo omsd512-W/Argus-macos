@@ -329,6 +329,11 @@
     "onboard": "מובנה בלוח",
     "type": "סוג",
     "reserved": "שמור לחומרה",
+    "unified": "זיכרון מאוחד",
+    "wired": "זיכרון מקובע",
+    "swapUsed": "שטח החלפה בשימוש",
+    "swapTotal": "שטח החלפה שהוקצה",
+    "compressionSwap": "דחיסה והחלפה",
     "pressure": {
       "title": "לחץ הזיכרון",
       "normal": "רגיל",
@@ -642,6 +647,8 @@
     "powerState": "מצב צריכת חשמל",
     "lowPower": "במצב שינה",
     "lowPowerHint": "קריאות הטמפרטורה, מהירות המאוורר, התדר, המתח וההספק יחודשו כאשר ה-GPU יתעורר.",
+    "sensors": "חיישני GPU",
+    "noSensors": "אין נתוני חיישני GPU.",
     "powerSource": "מקור נתון ההספק",
     "sources": {
       "nvml": "NVIDIA NVML · לוח",

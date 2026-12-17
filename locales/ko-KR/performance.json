@@ -313,6 +313,11 @@
     "onboard": "메인보드 내장",
     "type": "유형",
     "reserved": "하드웨어 예약",
+    "unified": "통합 메모리",
+    "wired": "와이어드 메모리",
+    "swapUsed": "사용된 스왑",
+    "swapTotal": "할당된 스왑",
+    "compressionSwap": "압축 및 스왑",
     "pressure": {
       "title": "메모리 압력",
       "normal": "정상",
@@ -622,6 +627,8 @@
     "powerState": "전원 상태",
     "lowPower": "절전 중",
     "lowPowerHint": "GPU가 절전 상태일 때는 온도, 팬 속도, 클럭, 전압 및 소비 전력 측정이 중단됩니다. 절전 상태가 해제되면 측정이 재개됩니다.",
+    "sensors": "GPU 센서",
+    "noSensors": "GPU 센서 값이 없습니다.",
     "powerSource": "전력 측정 소스",
     "sources": {
       "nvml": "NVIDIA NVML · 그래픽 카드",

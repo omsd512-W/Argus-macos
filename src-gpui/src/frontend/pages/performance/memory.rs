@@ -69,6 +69,23 @@ impl Desktop {
         let memory = &snapshot.hardware.memory;
         let total = sys.mem_total as f64;
         let model = memory_model(snapshot);
+        let page = self.hardware_page("memoryPage");
+        let compact = FEATURES.unified_memory_details
+            && self.detail_width(window) < f32::from(theme::font_dimension("pageTitleSize")) * 10.;
+        let head = self.perf_head(
+            label(if compact {
+                "components.metric.memory.short"
+            } else {
+                "common.resource.memory"
+            }),
+            Some(model),
+            FEATURES
+                .unified_memory_details
+                .then(|| self.hardware_tabs("memoryPage", page, cx)),
+        );
+        if page == DevicePage::Details {
+            return vec![head, self.memory_details(snapshot, window, cx)];
+        }
         let (used, modified, standby, free) = memory_composition(sys);
         let compression = sys
             .memory_compression
@@ -360,7 +377,7 @@ impl Desktop {
             ));
         }
         vec![
-            self.perf_head(label("common.resource.memory"), Some(model), None),
+            head,
             self.chart_view(
                 "memory-usage",
                 &[Line::new("system.memUsed", p.memory)],

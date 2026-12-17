@@ -1,6 +1,7 @@
 use super::*;
 use crate::frontend::units::{ByteUnit, ByteUnitExt, GIGA};
 mod battery_npu;
+mod chip_details;
 mod cpu;
 mod cpu_motion;
 mod disk;
@@ -246,6 +247,8 @@ impl Desktop {
                 .map(CoreKind::key)
                 .collect::<Vec<_>>(),
             "diskDetails": self.disk_details_test_state(),
+            "memoryPage": self.hardware_page("memoryPage"),
+            "gpuPage": self.hardware_page("gpuPage"),
         })
     }
 
@@ -661,6 +664,37 @@ impl Desktop {
 
     // ---- Detail views ------------------------------------------------------------
 
+    fn hardware_page(&self, key: &str) -> DevicePage {
+        if !FEATURES.unified_memory_details {
+            return DevicePage::Overview;
+        }
+        DevicePage::saved(
+            self.prefs
+                .values()
+                .get(key)
+                .and_then(Value::as_str)
+                .unwrap_or_default(),
+        )
+    }
+
+    fn hardware_tabs(&self, key: &'static str, page: DevicePage, cx: &Context<Self>) -> AnyElement {
+        self.segments(
+            key,
+            DevicePage::ALL
+                .iter()
+                .map(|&choice| {
+                    (
+                        label(&format!("performance.cpu.page.{choice}")),
+                        None,
+                        FrontendAction::Preference(key.into(), json!(choice)),
+                        page == choice,
+                    )
+                })
+                .collect(),
+            cx,
+        )
+    }
+
     fn device_view(
         &self,
         device: &Device,
@@ -670,6 +704,8 @@ impl Desktop {
         let details = match device.kind {
             "cpu" => self.perf.cpu_page == DevicePage::Details,
             "disk" => self.perf.disk_page == DevicePage::Details,
+            "memory" => self.hardware_page("memoryPage") == DevicePage::Details,
+            "gpu" => self.hardware_page("gpuPage") == DevicePage::Details,
             _ => false,
         };
         let body = div()

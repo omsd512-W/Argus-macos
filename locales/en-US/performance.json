@@ -325,6 +325,11 @@
     "onboard": "Onboard",
     "type": "Type",
     "reserved": "Hardware reserved",
+    "unified": "Unified memory",
+    "wired": "Wired memory",
+    "swapUsed": "Swap used",
+    "swapTotal": "Swap allocated",
+    "compressionSwap": "Compression and swap",
     "pressure": {
       "title": "Memory pressure",
       "normal": "Normal",
@@ -637,6 +642,8 @@
     "powerState": "Power state",
     "lowPower": "Sleeping",
     "lowPowerHint": "Temperature, fan speed, clock, voltage and power readings resume when the GPU wakes up.",
+    "sensors": "GPU sensors",
+    "noSensors": "No GPU sensor readings available.",
     "powerSource": "Power source",
     "sources": {
       "nvml": "NVIDIA NVML · board",

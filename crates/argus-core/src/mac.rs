@@ -576,6 +576,7 @@ struct Memory {
     /// "Cached Files": pages of files, and those their owners marked as
     /// disposable.
     cached: u64,
+    wired: u64,
     /// "Compressed", and what it holds: pages swapped out since are in
     /// neither. No process has it.
     compressor: CompressionStore,
@@ -591,6 +592,7 @@ impl Memory {
         Self {
             used: total.saturating_sub(free).saturating_sub(cached),
             cached,
+            wired: pages(vm.wire_count),
             compressor: CompressionStore {
                 pid: 0,
                 working_set: compressed,
@@ -626,9 +628,12 @@ impl SystemSource for MacSystem {
             stats.mem_used = memory.used;
             stats.mem_available = self.total_memory - stats.mem_used;
             stats.cached = memory.cached;
+            stats.mem_wired = Some(memory.wired);
         }
         stats.memory_pressure = memory_pressure();
         if let Some(swap) = sysctl::<XswUsage>("vm.swapusage") {
+            stats.swap_used = Some(swap.used);
+            stats.swap_total = Some(swap.total);
             stats.commit_used = stats.mem_used.saturating_add(swap.used);
             stats.commit_limit = self.total_memory.saturating_add(swap.total);
         }
@@ -1016,7 +1021,7 @@ impl MacHardware {
                 .map(|value| value.clamp(0, 100) as f32)
                 .unwrap_or(0.);
             // The two stages of drawing the driver reports apart.
-            let (engines, loads): (Vec<String>, Vec<f32>) = ["Renderer", "Tiler"]
+            let (engines, loads): (Vec<String>, Vec<f32>) = GpuInfo::APPLE_STAGES
                 .into_iter()
                 .filter_map(|stage| {
                     let load = performance
@@ -1030,7 +1035,7 @@ impl MacHardware {
             let in_use = performance
                 .and_then(|performance| dictionary(performance, "In use system memory"))
                 .and_then(number)
-                .unwrap_or(0) as u64;
+                .and_then(|n| u64::try_from(n).ok());
             if let Some(properties) = properties {
                 release(properties);
             }
@@ -1050,7 +1055,8 @@ impl MacHardware {
                 util: utilization,
                 engines: loads,
                 dedicated_used: 0,
-                shared_used: in_use,
+                shared_used: in_use.unwrap_or_default(),
+                shared_missing: in_use.is_none(),
                 ..GpuStats::default()
             });
         }
@@ -2115,12 +2121,14 @@ mod tests {
             speculative_count: 5,
             external_page_count: 30,
             purgeable_count: 10,
+            wire_count: 12,
             compressor_page_count: 8,
             total_uncompressed_pages_in_compressor: 20,
             ..Default::default()
         };
         let memory = Memory::of(&vm, 4096, 100 * 4096);
         assert_eq!((memory.used, memory.cached), (40 * 4096, 40 * 4096));
+        assert_eq!(memory.wired, 12 * 4096);
         let compressed = memory.compressor.memory(None);
         assert_eq!(
             (compressed.resident, compressed.stored),
@@ -2150,6 +2158,17 @@ mod tests {
         let stats = system.sample();
         assert!(stats.mem_total > 0);
         assert!(stats.mem_used <= stats.mem_total);
+        assert!(
+            stats
+                .mem_wired
+                .is_some_and(|wired| wired <= stats.mem_total)
+        );
+        assert_eq!(stats.swap_used.is_some(), stats.swap_total.is_some());
+        if let (Some(used), Some(total)) = (stats.swap_used, stats.swap_total) {
+            assert!(used <= total);
+            assert_eq!(stats.commit_used, stats.mem_used + used);
+            assert_eq!(stats.commit_limit, stats.mem_total + total);
+        }
         assert!(system.compression_store().unwrap().working_set <= stats.mem_used);
         assert!(stats.logical_cpus > 0);
         assert!(stats.uptime_ms > 0);

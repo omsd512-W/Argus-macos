@@ -329,6 +329,11 @@
     "onboard": "Integrada",
     "type": "Tipo",
     "reserved": "Reservada para hardware",
+    "unified": "Memória unificada",
+    "wired": "Memória fixa",
+    "swapUsed": "Swap usado",
+    "swapTotal": "Swap alocado",
+    "compressionSwap": "Compressão e swap",
     "pressure": {
       "title": "Pressão da memória",
       "normal": "Normal",
@@ -646,6 +651,8 @@
     "powerState": "Estado de energia",
     "lowPower": "Em suspensão",
     "lowPowerHint": "As leituras de temperatura, velocidade da ventoinha, frequência, tensão e potência são retomadas quando a GPU sair da suspensão.",
+    "sensors": "Sensores da GPU",
+    "noSensors": "Sem leituras dos sensores da GPU.",
     "powerSource": "Fonte de medição de potência",
     "sources": {
       "nvml": "NVIDIA NVML · placa",

@@ -65,6 +65,8 @@ pub struct Features {
     pub process_gpu_memory: bool,
     /// A graphics card with memory of its own.
     pub dedicated_gpu_memory: bool,
+    /// Detailed readings for the chip's unified memory and GPU.
+    pub unified_memory_details: bool,
     /// A fan that cools a graphics card alone.
     pub gpu_fan: bool,
     pub cpu_voltage: bool,
@@ -107,6 +109,7 @@ const WINDOWS: Features = Features {
     commit_charge: true,
     process_gpu_memory: true,
     dedicated_gpu_memory: true,
+    unified_memory_details: false,
     gpu_fan: true,
     cpu_voltage: true,
     other_io: true,
@@ -151,6 +154,7 @@ const MACOS: Features = Features {
     cpu_voltage: false,
     // The chip's graphics cores use the machine's memory, and its fans.
     dedicated_gpu_memory: false,
+    unified_memory_details: true,
     gpu_fan: false,
     // The kernel has none of these.
     handle_count: false,

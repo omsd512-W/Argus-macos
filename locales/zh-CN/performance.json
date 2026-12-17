@@ -313,6 +313,11 @@
     "onboard": "板载",
     "type": "类型",
     "reserved": "为硬件保留",
+    "unified": "统一内存",
+    "wired": "固定内存",
+    "swapUsed": "已使用的交换空间",
+    "swapTotal": "已分配的交换空间",
+    "compressionSwap": "压缩与交换",
     "pressure": {
       "title": "内存压力",
       "normal": "正常",
@@ -622,6 +627,8 @@
     "powerState": "电源状态",
     "lowPower": "已休眠",
     "lowPowerHint": "GPU 休眠期间暂停读取温度、风扇转速、频率、电压和功耗，唤醒后恢复。",
+    "sensors": "显卡传感器",
+    "noSensors": "暂无可用的 GPU 传感器读数。",
     "powerSource": "功耗来源",
     "sources": {
       "nvml": "NVIDIA NVML · 板卡",

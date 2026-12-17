@@ -325,6 +325,11 @@
     "onboard": "Kart üzerinde",
     "type": "Tür",
     "reserved": "Donanıma ayrılmış",
+    "unified": "Birleşik bellek",
+    "wired": "Sabitlenmiş bellek",
+    "swapUsed": "Kullanılan takas",
+    "swapTotal": "Ayrılan takas",
+    "compressionSwap": "Sıkıştırma ve takas",
     "pressure": {
       "title": "Bellek yoğunluğu",
       "normal": "Normal",
@@ -637,6 +642,8 @@
     "powerState": "Güç durumu",
     "lowPower": "Uykuda",
     "lowPowerHint": "Sıcaklık, fan hızı, saat hızı, voltaj ve güç değerleri GPU uyandığında sürer.",
+    "sensors": "GPU sensörleri",
+    "noSensors": "GPU sensör verisi yok.",
     "powerSource": "Güç kaynağı",
     "sources": {
       "nvml": "NVIDIA NVML · kart",

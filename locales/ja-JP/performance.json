@@ -321,6 +321,11 @@
     "onboard": "オンボード",
     "type": "種類",
     "reserved": "ハードウェア予約済み",
+    "unified": "ユニファイドメモリ",
+    "wired": "確保されているメモリ",
+    "swapUsed": "使用済みスワップ",
+    "swapTotal": "割り当て済みスワップ",
+    "compressionSwap": "圧縮とスワップ",
     "pressure": {
       "title": "メモリプレッシャー",
       "normal": "正常",
@@ -634,6 +639,8 @@
     "powerState": "電源状態",
     "lowPower": "スリープ中",
     "lowPowerHint": "GPU がスリープから復帰すると、温度、ファン回転数、周波数、電圧、消費電力の測定が再開します。",
+    "sensors": "GPU センサー",
+    "noSensors": "GPU センサーの値を取得できません。",
     "powerSource": "消費電力の取得元",
     "sources": {
       "nvml": "NVIDIA NVML・ボード",

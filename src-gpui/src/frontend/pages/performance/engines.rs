@@ -456,6 +456,17 @@ impl Desktop {
         };
         let info = &gpu.info;
         let prefix = format!("hardware.gpus.{}", device.index);
+        let page = self.hardware_page("gpuPage");
+        let head = self.perf_head(
+            format!("{} {}", label("common.resource.gpu"), device.index),
+            Some(info.name.clone()),
+            FEATURES
+                .unified_memory_details
+                .then(|| self.hardware_tabs("gpuPage", page, cx)),
+        );
+        if page == DevicePage::Details {
+            return vec![head, self.gpu_details(gpu, &prefix, window, cx)];
+        }
         let engines = info.engines.clone();
         let model_name = info.name.clone();
         let choices = self.engine_choices();
@@ -468,7 +479,10 @@ impl Desktop {
                     self.charts
                         .timeline
                         .samples
-                        .get(&model::SeriesKey::GpuEngine(gpu.info.id.clone(), index))
+                        .get(&model::SeriesKey::GpuEngine(
+                            gpu.info.id.clone(),
+                            gpu.info.engine_slot(index),
+                        ))
                 })
                 .is_some_and(|samples| {
                     samples
@@ -497,11 +511,7 @@ impl Desktop {
             map[&model_name] = next.to_json();
             FrontendAction::Preference("gpuEngines".into(), map)
         };
-        let mut out = vec![self.perf_head(
-            format!("{} {}", label("common.resource.gpu"), device.index),
-            Some(model_name.clone()),
-            None,
-        )];
+        let mut out = vec![head];
         if engines.len() > 1 {
             // The drop-down list opens under the button, not at the pointer.
             let smart = is_smart(choice.as_ref());
@@ -901,8 +911,10 @@ impl Desktop {
             ),
             self.stat(
                 label("performance.gpu.sharedMemory"),
-                gb_pair(gpu.shared_used as f64, info.shared_total as f64),
-                Some(gb_symbol()),
+                gpu.shared_memory()
+                    .map(|used| gb_pair(used as f64, info.shared_total as f64))
+                    .unwrap_or_else(missing),
+                gpu.shared_memory().map(|_| gb_symbol()),
                 None,
             ),
         ];

@@ -73,6 +73,22 @@ pub struct GpuInfo {
     pub direct_x: Option<DirectXInfo>,
 }
 
+impl GpuInfo {
+    /// The device reports each graphics stage independently. A Tiler-only
+    /// sample must not be joined to an earlier Renderer series in slot 0.
+    pub(crate) const APPLE_STAGES: [&'static str; 2] = ["Renderer", "Tiler"];
+
+    pub fn engine_slot(&self, index: usize) -> usize {
+        if crate::features::FEATURES.unified_memory_details
+            && let Some(name) = self.engines.get(index)
+            && let Some(slot) = Self::APPLE_STAGES.iter().position(|stage| *stage == name)
+        {
+            return slot;
+        }
+        index
+    }
+}
+
 #[derive(Debug, Clone, Copy, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum GpuUtilSource {
@@ -129,6 +145,10 @@ pub struct GpuStats {
     pub dedicated_used: u64,
     #[serde(deserialize_with = "crate::serde_intern::flex_u64")]
     pub shared_used: u64,
+    /// The driver supplied no shared memory count. Older snapshots and
+    /// adapters that reported zero continue to carry a valid reading.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub shared_missing: bool,
     /// °C.
     pub temperature: Option<f32>,
     #[serde(deserialize_with = "crate::serde_intern::flex_opt_u32")]
@@ -203,6 +223,10 @@ impl DriverReadings {
 }
 
 impl GpuStats {
+    pub fn shared_memory(&self) -> Option<u64> {
+        (!self.shared_missing).then_some(self.shared_used)
+    }
+
     pub(crate) fn include_usage(&mut self, usage: f32, source: GpuUtilSource) {
         if usage.is_finite() && (0.0..=100.0).contains(&usage) && usage > self.util {
             self.util = usage;
@@ -433,6 +457,7 @@ impl GpuTracker {
                     engines: vec![0.0; a.info.engines.len()],
                     dedicated_used: 0,
                     shared_used: 0,
+                    shared_missing: false,
                     temperature: None,
                     fan_rpm: None,
                     power: None,
@@ -1356,6 +1381,7 @@ mod tests {
             engines: vec![1.0],
             dedicated_used: 0,
             shared_used: 0,
+            shared_missing: false,
             temperature: None,
             fan_rpm: None,
             power: None,

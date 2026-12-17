@@ -313,6 +313,11 @@
     "onboard": "主機板內建",
     "type": "類型",
     "reserved": "為硬體保留",
+    "unified": "統一記憶體",
+    "wired": "固定記憶體",
+    "swapUsed": "已用的交換空間",
+    "swapTotal": "已配置的交換空間",
+    "compressionSwap": "壓縮與交換",
     "pressure": {
       "title": "記憶體壓力",
       "normal": "正常",
@@ -622,6 +627,8 @@
     "powerState": "電源狀態",
     "lowPower": "已休眠",
     "lowPowerHint": "GPU 休眠期間暫停讀取溫度、風扇轉速、時脈、電壓與功耗，喚醒後恢復。",
+    "sensors": "顯示卡感測器",
+    "noSensors": "暫無可用的 GPU 感測器讀數。",
     "powerSource": "功耗來源",
     "sources": {
       "nvml": "NVIDIA NVML · 介面卡",

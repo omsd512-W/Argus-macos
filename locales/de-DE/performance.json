@@ -325,6 +325,11 @@
     "onboard": "Onboard",
     "type": "Typ",
     "reserved": "Für Hardware reserviert",
+    "unified": "Gemeinsamer Arbeitsspeicher",
+    "wired": "Fest belegter Speicher",
+    "swapUsed": "Verwendeter Swap",
+    "swapTotal": "Zugewiesener Swap",
+    "compressionSwap": "Komprimierung und Swap",
     "pressure": {
       "title": "Speicherdruck",
       "normal": "Normal",
@@ -640,6 +645,8 @@
     "powerState": "Energiezustand",
     "lowPower": "Energiesparzustand",
     "lowPowerHint": "Die Werte für Temperatur, Lüfterdrehzahl, Takt, Spannung und Leistungsaufnahme werden wieder erfasst, sobald die GPU aufwacht.",
+    "sensors": "GPU-Sensoren",
+    "noSensors": "Keine GPU-Sensorwerte verfügbar.",
     "powerSource": "Quelle der Leistungsmessung",
     "sources": {
       "nvml": "NVIDIA NVML · Platine",

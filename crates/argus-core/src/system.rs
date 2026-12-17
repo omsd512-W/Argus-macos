@@ -41,6 +41,15 @@ pub struct SystemStats {
     /// As macOS judges it; Windows has no such reading.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub memory_pressure: Option<MemoryPressure>,
+    /// Non-pageable bytes reported by Mach, part of the physical memory in use.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub mem_wired: Option<u64>,
+    /// Bytes currently swapped out and allocated to swap by macOS.
+    /// Both are zero when the system reports no swap files yet.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub swap_used: Option<u64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub swap_total: Option<u64>,
     #[serde(deserialize_with = "crate::serde_intern::flex_u32")]
     pub process_count: u32,
     #[serde(deserialize_with = "crate::serde_intern::flex_u32")]

@@ -329,6 +329,11 @@
     "onboard": "Intégrée",
     "type": "Type",
     "reserved": "Réservée au matériel",
+    "unified": "Mémoire unifiée",
+    "wired": "Mémoire câblée",
+    "swapUsed": "Espace d’échange utilisé",
+    "swapTotal": "Espace d’échange alloué",
+    "compressionSwap": "Compression et échange",
     "pressure": {
       "title": "Pression sur la mémoire",
       "normal": "Normale",
@@ -646,6 +651,8 @@
     "powerState": "État d’alimentation",
     "lowPower": "En veille",
     "lowPowerHint": "Les mesures de température, de vitesse du ventilateur, de fréquence, de tension et de puissance reprendront au réveil du GPU.",
+    "sensors": "Capteurs GPU",
+    "noSensors": "Aucune mesure GPU disponible.",
     "powerSource": "Source de la mesure de puissance",
     "sources": {
       "nvml": "NVIDIA NVML · carte",
