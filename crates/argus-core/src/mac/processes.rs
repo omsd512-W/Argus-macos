@@ -19,7 +19,7 @@ use super::{
     Timebase, app_window_pids,
     applications::{Application, application_of},
     bytes_per_second,
-    foreign::{Footprint, Ps, Times, TimesTable, Top},
+    foreign::{Footprint, Ps, Times, Top},
     lock, now_ms,
     traffic::Traffic,
 };
@@ -729,7 +729,7 @@ impl ProcessSource for MacProcesses {
             .collect();
         // Read after the table, `ps` knows every process of it still running.
         // A thread count from `top` can precede the first reply from `ps`.
-        let times = self.ps.read();
+        let times = self.ps.read(&processes);
         let kernel = {
             let reports = self.top.rows();
             for (process, (reading, threads)) in processes.iter().zip(&mut readings) {
@@ -739,10 +739,10 @@ impl ProcessSource for MacProcesses {
                 let report = reports
                     .get(&process.pid)
                     .filter(|report| report.at_ms >= process.birth_ms);
-                if let Some(TimesTable { at, rows }) = times
-                    && let Some(time) = rows.get(&process.pid)
+                if let Some(table) = times
+                    && let Some(time) = table.get(process)
                 {
-                    *reading = Some(Reading::foreign(*at, time, report));
+                    *reading = Some(Reading::foreign(table.at, time, report));
                 } else {
                     *threads = report.map(|r| r.threads);
                 }

@@ -26,6 +26,7 @@ use std::{
 };
 
 use super::lock;
+use crate::mac_proc::{ProcessInfo, process_lineage};
 
 /// How long a sample waits for `ps`. Past that the sample keeps the previous
 /// readings, and takes these the next time.
@@ -55,10 +56,37 @@ pub(super) struct Times {
     pub(super) virtual_size: u64,
 }
 
-/// One run of `ps`, and when it was read.
+/// A reply can arrive several samples late. Only its original roster can
+/// identify the counters, even if a later roster lists the same PID.
 pub(super) struct TimesTable {
+    requested: Instant,
     pub(super) at: Instant,
-    pub(super) rows: HashMap<u32, Times>,
+    rows: HashMap<(u32, i64), Times>,
+}
+
+impl TimesTable {
+    fn checked(
+        requested: Instant,
+        before: &HashMap<u32, i64>,
+        mut times: HashMap<u32, Times>,
+        after: &[ProcessInfo],
+    ) -> Self {
+        // A PID reused while ps was running belongs to neither sample.
+        let rows = after
+            .iter()
+            .filter(|p| before.get(&p.pid) == Some(&p.birth_ms))
+            .filter_map(|p| Some(((p.pid, p.birth_ms), times.remove(&p.pid)?)))
+            .collect();
+        Self {
+            requested,
+            at: Instant::now(),
+            rows,
+        }
+    }
+
+    pub(super) fn get(&self, process: &ProcessInfo) -> Option<&Times> {
+        self.rows.get(&(process.pid, process.birth_ms))
+    }
 }
 
 /// What `top` says of one process.
@@ -119,7 +147,7 @@ pub(super) fn tool(path: &str) -> Command {
 /// Runs `ps` on a thread of its own, so that a run which hangs holds up one
 /// sample rather than the sampling.
 pub(super) struct Ps {
-    ask: SyncSender<()>,
+    ask: SyncSender<(Instant, HashMap<u32, i64>)>,
     answers: Receiver<TimesTable>,
     /// Since when an answer is due.
     asked: Option<Instant>,
@@ -130,16 +158,14 @@ pub(super) struct Ps {
 
 impl Ps {
     pub(super) fn start() -> Self {
-        let (ask, asks) = sync_channel::<()>(1);
+        let (ask, asks) = sync_channel(1);
         let (answer, answers) = sync_channel(1);
         let _ = std::thread::Builder::new()
             .name("argus-ps".into())
             .spawn(move || {
-                while asks.recv().is_ok() {
-                    let table = TimesTable {
-                        rows: read_times(),
-                        at: Instant::now(),
-                    };
+                while let Ok((requested, before)) = asks.recv() {
+                    let times = read_times();
+                    let table = TimesTable::checked(requested, &before, times, &process_lineage());
                     if answer.send(table).is_err() {
                         return;
                     }
@@ -155,7 +181,7 @@ impl Ps {
     }
 
     /// The readings as of now, or the last ones when `ps` takes too long.
-    pub(super) fn read(&mut self) -> Option<&TimesTable> {
+    pub(super) fn read(&mut self, processes: &[ProcessInfo]) -> Option<&TimesTable> {
         if self.hangs(Instant::now()) {
             // Its thread ends with it, should it ever: nobody is left to ask.
             *self = Self {
@@ -164,8 +190,12 @@ impl Ps {
                 ..Self::start()
             };
         }
-        if self.asked.is_none() && self.ask.try_send(()).is_ok() {
-            self.asked = Some(Instant::now());
+        if self.asked.is_none() {
+            let now = Instant::now();
+            let before = processes.iter().map(|p| (p.pid, p.birth_ms)).collect();
+            if self.ask.try_send((now, before)).is_ok() {
+                self.asked = Some(now);
+            }
         }
         if self.asked.is_some() {
             match self.answers.recv_timeout(TIMES_WAIT) {
@@ -192,11 +222,11 @@ impl Ps {
                 .is_some_and(|asked| now.saturating_duration_since(asked) >= TIMES_HUNG)
     }
 
-    /// Whether the last readings were taken after `started`.
+    /// A delayed reply cannot tell whether a process on a newer roster ended.
     pub(super) fn answered_since(&self, started: Instant) -> bool {
         self.latest
             .as_ref()
-            .is_some_and(|table| table.at >= started)
+            .is_some_and(|table| table.requested >= started)
     }
 }
 
@@ -432,6 +462,81 @@ fn size(text: &str) -> Option<u64> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn instance(birth_ms: i64) -> ProcessInfo {
+        ProcessInfo {
+            pid: 42,
+            ppid: 1,
+            uid: 0,
+            nice: 0,
+            birth_ms,
+            suspended: false,
+            translated: false,
+            name: "example".into(),
+        }
+    }
+
+    #[test]
+    fn a_reused_pid_cannot_inherit_cached_or_late_ps_counters() {
+        let (ask, _requests) = sync_channel(1);
+        let (answer, answers) = sync_channel(1);
+        let (old, new) = (instance(100), instance(200));
+        let counters = Times {
+            total_ms: 90_000,
+            resident: 512 << 20,
+            ..Times::default()
+        };
+        let prior = Instant::now() - Duration::from_secs(2);
+        let start = Instant::now();
+        let table = |at, p: &ProcessInfo, times| {
+            TimesTable::checked(
+                at,
+                &HashMap::from([(p.pid, p.birth_ms)]),
+                HashMap::from([(p.pid, times)]),
+                std::slice::from_ref(p),
+            )
+        };
+        let mut ps = Ps {
+            ask,
+            answers,
+            asked: Some(prior),
+            latest: Some(table(prior, &old, counters)),
+            hung: 0,
+        };
+        let roster = std::slice::from_ref(&new);
+        // Timeout, then the original request finally answers. Its completion
+        // time is after the new roster, its contents still predate it.
+        let cached = ps.read(roster).unwrap();
+        assert_eq!(cached.get(&old), Some(&counters));
+        assert_eq!(cached.get(&new), None);
+        answer.send(table(prior, &old, counters)).unwrap();
+        assert_eq!(ps.read(roster).unwrap().get(&new), None);
+        assert!(!ps.answered_since(start));
+
+        let current = Times {
+            total_ms: 50,
+            resident: 24 << 20,
+            ..Times::default()
+        };
+        answer.send(table(start, &new, current)).unwrap();
+        let fresh = ps.read(roster).unwrap();
+        assert_eq!(fresh.get(&new), Some(&current));
+        assert_eq!(fresh.get(&old), None);
+        assert!(ps.answered_since(start));
+    }
+
+    #[test]
+    fn pid_reuse_during_ps_discards_the_ambiguous_reading() {
+        let (old, new) = (instance(100), instance(200));
+        let table = TimesTable::checked(
+            Instant::now(),
+            &HashMap::from([(old.pid, old.birth_ms)]),
+            HashMap::from([(old.pid, Times::default())]),
+            std::slice::from_ref(&new),
+        );
+        assert_eq!(table.get(&old), None);
+        assert_eq!(table.get(&new), None);
+    }
 
     #[test]
     fn a_tool_that_waits_to_be_started_again_is_told_to_end() {
