@@ -47,6 +47,7 @@ pub trait ProcessSource {
     fn sample_started(&self) -> Option<Instant>;
     fn set_extra_counters(&mut self, rows: crate::ExtraCounters);
     fn set_background(&mut self, _background: bool) {}
+    fn set_sampling_period(&mut self, _period: Duration) {}
     fn prefetch(&mut self, _logical_cpus: u32) {}
     fn sample(&mut self, logical_cpus: u32, precise_idle_fraction: Option<f64>) -> Vec<ProcessRow>;
     fn cycle_usage(&self) -> Option<&CycleUsage>;
@@ -380,6 +381,11 @@ where
     /// ticks avoid per-process priority queries unused by monitors or history.
     pub fn set_background(&mut self, background: bool) {
         self.processes.set_background(background);
+    }
+
+    /// Actual interval after applying visibility, pause and monitor overrides.
+    pub fn set_sampling_period(&mut self, period: Duration) {
+        self.processes.set_sampling_period(period);
     }
 
     pub fn sample(&mut self) -> Snapshot {

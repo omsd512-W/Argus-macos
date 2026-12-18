@@ -633,6 +633,7 @@ impl Sampler {
 
                     let stale_after = schedule.taken(now, forced, period);
                     collector.set_background(state != WindowState::Shown);
+                    collector.set_sampling_period(period);
                     let tick_started = Instant::now();
                     #[cfg_attr(not(any(windows, target_os = "macos")), allow(unused_mut))]
                     let mut builder = collector.sample_unsealed();

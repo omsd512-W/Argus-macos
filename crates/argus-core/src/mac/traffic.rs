@@ -4,8 +4,8 @@
 //! without Apple's entitlement only about those of its own account, which
 //! leaves out what carries most of the traffic on many machines: the daemon
 //! of a VPN or a proxy. `nettop` ships with macOS and has it. It keeps
-//! running and reports each process's total every second, connections
-//! since closed included, for about 0.7 % of one processor. Traffic on the
+//! reporting each process's total every second while shown and up to five
+//! seconds apart in the background, connections since closed included. Traffic on the
 //! loopback interface counts too, as it does on Windows.
 //!
 //! It runs in a terminal of its own, which `/usr/bin/script` opens for it.
@@ -80,6 +80,9 @@ struct Reports {
     /// By name and PID, what `nettop` last said, and in which report.
     said: HashMap<String, (Bytes, u64)>,
     totals: HashMap<u32, Total>,
+    /// The next sample still needs the outgoing tool's last bytes, even
+    /// for PIDs the replacement never sees (all their connections closed).
+    handover_pending: bool,
 }
 
 impl Reports {
@@ -90,7 +93,11 @@ impl Reports {
             // The report before this one is complete: what it left out ended.
             let complete = self.count;
             self.said.retain(|_, (_, report)| *report == complete);
-            self.totals.retain(|_, total| total.report == complete);
+            self.totals.retain(|_, total| {
+                total.report == complete
+                    || (self.handover_pending
+                        && now.saturating_duration_since(total.at) <= Duration::from_secs(35))
+            });
             self.count += 1;
             self.before = self.at.replace(now);
             self.at_ms = super::now_ms();
@@ -154,53 +161,166 @@ struct Known {
     rates: Bytes,
 }
 
+/// Only one tool may publish at a time. The replacement starts beside it,
+/// as a new nettop has forgotten the connections that have already closed.
+struct Feed {
+    seconds: u64,
+    reports: Reports,
+}
+
+/// Both tools report on whole seconds. Start on the same phase: launching
+/// the replacement itself takes a few milliseconds after that boundary.
+fn align(last: Option<Instant>, now: Instant) -> Duration {
+    let Some(last) = last else {
+        return Duration::ZERO;
+    };
+    let phase = now.saturating_duration_since(last).subsec_nanos();
+    Duration::from_secs(1) - Duration::from_nanos(u64::from(phase))
+}
+
+#[derive(Default)]
+struct Handover {
+    headings: u64,
+    baseline: bool,
+}
+
+impl Handover {
+    /// The first report of the incoming tool may be incomplete. Wait for
+    /// both to report together, keeping the outgoing tool's final increments.
+    /// Only replace the raw baseline. The accumulated bytes and the sampler's
+    /// cursor must survive, even across a long interval between samples.
+    fn take(&mut self, feed: &mut Feed, seconds: u64, line: &str, now: Instant) {
+        let heading = line.starts_with(",bytes_in");
+        if feed.seconds != seconds {
+            if !heading {
+                return;
+            }
+            self.headings += 1;
+            let elapsed = feed.reports.at.map(|t| now.saturating_duration_since(t));
+            // A late wake or a stalled tool must not keep two readers alive
+            // indefinitely. Allow at most 15 seconds to meet at a boundary.
+            if self.headings < SETTLED
+                || elapsed.is_some_and(|d| {
+                    d > Duration::from_millis(250)
+                        && d < Duration::from_secs(feed.seconds + 1)
+                        && (self.headings - 1) * seconds < 15
+                })
+            {
+                return;
+            }
+            feed.seconds = seconds;
+            feed.reports.said.clear();
+            feed.reports.handover_pending = true;
+            self.baseline = true;
+            return;
+        }
+        if heading {
+            self.baseline = false;
+        }
+        if self.baseline {
+            if let Some((label, _, bytes)) = parse(line) {
+                feed.reports
+                    .said
+                    .insert(label.to_owned(), (bytes, feed.reports.count));
+            }
+        } else {
+            feed.reports.take(line, now);
+        }
+    }
+}
+
 #[derive(Default)]
 struct State {
-    reports: Mutex<Reports>,
     child: Mutex<Option<Child>>,
     stopped: Stop,
 }
 
-/// A `nettop` that keeps reporting, and the rates from one sample to the next.
-pub(super) struct Traffic {
+struct Reader {
+    seconds: u64,
     state: Arc<State>,
-    known: HashMap<u32, Known>,
 }
 
-impl Traffic {
-    pub(super) fn start() -> Self {
+impl Reader {
+    fn spawn(feed: Arc<Mutex<Feed>>, seconds: u64, wait: Duration) -> Self {
         let state = Arc::new(State::default());
         let reader = state.clone();
         let _ = std::thread::Builder::new()
             .name("argus-nettop".into())
             .spawn(move || {
                 let_hang_up();
+                let mut publishing = lock(&feed).seconds == seconds;
                 keep_running("process traffic", &reader.stopped, || {
-                    let ended = run(&reader);
-                    // A new one counts from the start.
-                    *lock(&reader.reports) = Reports::default();
+                    if !wait.is_zero() && reader.stopped.within(wait) {
+                        return Ok(());
+                    }
+                    let ended = run(&reader, &feed, seconds, &mut publishing);
+                    let mut feed = lock(&feed);
+                    // An unexpected exit resets only the current source.
+                    if !reader.stopped.asked() && feed.seconds == seconds {
+                        feed.reports = Reports::default();
+                    }
                     ended
                 });
             });
+        Self { seconds, state }
+    }
+}
+
+/// A `nettop` that keeps reporting, and the rates from one sample to the next.
+pub(super) struct Traffic {
+    feed: Arc<Mutex<Feed>>,
+    active: Reader,
+    pending: Option<Reader>,
+    known: HashMap<u32, Known>,
+}
+
+impl Traffic {
+    pub(super) fn start() -> Self {
+        let feed = Arc::new(Mutex::new(Feed {
+            seconds: 1,
+            reports: Reports::default(),
+        }));
         Self {
-            state,
+            active: Reader::spawn(feed.clone(), 1, Duration::ZERO),
+            pending: None,
+            feed,
             known: HashMap::new(),
+        }
+    }
+
+    pub(super) fn set_interval(&mut self, seconds: u64) {
+        let feed = lock(&self.feed);
+        if self.active.seconds != feed.seconds
+            && let Some(next) = self.pending.take()
+        {
+            self.active = next;
+        }
+        if seconds == feed.seconds {
+            self.pending = None;
+        } else if self.pending.is_none() {
+            self.pending = Some(Reader::spawn(
+                self.feed.clone(),
+                seconds,
+                align(feed.reports.at, Instant::now()),
+            ));
         }
     }
 
     /// Fills in the processes' rates; false while there are none to tell.
     pub(super) fn fill(&mut self, rows: &mut [ProcessRow]) -> bool {
-        let reports = lock(&self.state.reports);
+        let mut feed = lock(&self.feed);
+        let reports = &mut feed.reports;
         if reports.count < SETTLED {
             self.known.clear();
             return false;
         }
-        fill(&reports, &mut self.known, rows);
+        fill(reports, &mut self.known, rows);
+        reports.handover_pending = false;
         true
     }
 }
 
-impl Drop for Traffic {
+impl Drop for Reader {
     fn drop(&mut self) {
         self.state.stopped.ask();
         if let Some(child) = lock(&self.state.child).as_mut() {
@@ -282,11 +402,11 @@ fn rate(before: Bytes, after: Bytes, from: Instant, to: Instant) -> (Bytes, Dura
 const WHILE_SCRIPT_RUNS: &str = r#"kill -0 "$PPID" 2>/dev/null && exec "$@""#;
 
 /// `nettop` in a terminal, its reports to be read from the output.
-fn start() -> std::io::Result<Child> {
+fn start(seconds: u64) -> std::io::Result<Child> {
     tool("/usr/bin/script")
         .args(["-q", "/dev/null", "/bin/sh", "-c", WHILE_SCRIPT_RUNS, "sh"])
         .arg("/usr/bin/nettop")
-        .args(["-P", "-x", "-n", "-L", "0", "-s", "1"])
+        .args(["-P", "-x", "-n", "-L", "0", "-s", &seconds.to_string()])
         .args(["-J", "bytes_in,bytes_out"])
         // Held open: the end of its input is passed on to `nettop`.
         .stdin(Stdio::piped())
@@ -294,8 +414,14 @@ fn start() -> std::io::Result<Child> {
 }
 
 /// One `nettop`, from its start to its end.
-fn run(state: &State) -> std::io::Result<()> {
-    let mut child = start()?;
+fn run(
+    state: &State,
+    feed: &Mutex<Feed>,
+    seconds: u64,
+    publishing: &mut bool,
+) -> std::io::Result<()> {
+    let mut child = start(seconds)?;
+    let mut handover = Handover::default();
     let Some(output) = child.stdout.take() else {
         return Ok(());
     };
@@ -304,11 +430,16 @@ fn run(state: &State) -> std::io::Result<()> {
     // Told to end before there was a child to end: no line is waited for.
     let output = (!state.stopped.asked()).then_some(output);
     for line in output.into_iter().flat_map(|o| BufReader::new(o).lines()) {
-        if state.stopped.asked() {
-            break;
-        }
         match line {
-            Ok(line) => lock(&state.reports).take(&line, Instant::now()),
+            Ok(line) => {
+                let mut feed = lock(feed);
+                if state.stopped.asked() || (*publishing && feed.seconds != seconds) {
+                    state.stopped.ask();
+                    break;
+                }
+                handover.take(&mut feed, seconds, &line, Instant::now());
+                *publishing = feed.seconds == seconds;
+            }
             Err(error) => {
                 read = Err(error);
                 break;
@@ -350,6 +481,73 @@ mod tests {
     use std::time::Duration;
 
     const HEADING: &str = ",bytes_in,bytes_out,";
+
+    #[test]
+    fn a_closed_connections_last_bytes_wait_for_the_next_slow_sample() {
+        let at = Instant::now();
+        let mut state = Feed {
+            seconds: 1,
+            reports: Reports::default(),
+        };
+        let mut known = HashMap::new();
+        let mut next = Handover::default();
+        let time = |s| at + Duration::from_secs(s);
+        feed(&mut state.reports, time(0), &["a.42,10,0,"]);
+        feed(&mut state.reports, time(1), &["a.42,20,0,"]);
+        let _ = rates(&state.reports, &mut known, &[(42, 1)]);
+        next.take(&mut state, 5, HEADING, time(1));
+        feed(&mut state.reports, time(6), &["a.42,120,0,"]);
+        for i in [6, 11, 16, 21, 26, 31] {
+            next.take(&mut state, 5, HEADING, time(i));
+        }
+        assert_eq!(rates(&state.reports, &mut known, &[(42, 1)]), [(20, 0)]);
+        state.reports.handover_pending = false;
+        next.take(&mut state, 5, HEADING, time(36));
+        assert!(state.reports.totals.is_empty());
+    }
+
+    #[test]
+    fn a_new_tool_neither_replays_open_connections_nor_forgets_closed_ones() {
+        let t = Instant::now();
+        let at = |s| t + Duration::from_secs(s);
+        let mut feed_state = Feed {
+            seconds: 1,
+            reports: Reports::default(),
+        };
+        let mut known = HashMap::new();
+        let process = [(42, 1)];
+        feed(&mut feed_state.reports, at(0), &["a.42,500,0,"]);
+        feed(&mut feed_state.reports, at(1), &["a.42,510,0,"]);
+        assert_eq!(rates(&feed_state.reports, &mut known, &process), [(10, 0)]);
+        let mut next = Handover::default();
+        next.take(&mut feed_state, 5, HEADING, at(1));
+        next.take(&mut feed_state, 5, "a.42,410,0,", at(1));
+        assert_eq!(feed_state.seconds, 1);
+        // The old source saw another 50 bytes and a connection closed.
+        feed(&mut feed_state.reports, at(6), &["a.42,560,0,"]);
+        next.take(&mut feed_state, 5, HEADING, at(6));
+        next.take(&mut feed_state, 5, "a.42,460,0,", at(6));
+        assert_eq!(feed_state.seconds, 5);
+        next.take(&mut feed_state, 5, HEADING, at(11));
+        next.take(&mut feed_state, 5, "a.42,610,0,", at(11));
+        // 50 from the old source plus 150 from the new one, over 10 seconds.
+        assert_eq!(rates(&feed_state.reports, &mut known, &process), [(20, 0)]);
+
+        let mut fast = Handover::default();
+        for s in 12..16 {
+            fast.take(&mut feed_state, 1, HEADING, at(s));
+            fast.take(&mut feed_state, 1, "a.42,100,0,", at(s));
+            assert_eq!(feed_state.seconds, 5);
+        }
+        feed(&mut feed_state.reports, at(16), &["a.42,660,0,"]);
+        fast.take(&mut feed_state, 1, HEADING, at(16));
+        fast.take(&mut feed_state, 1, "a.42,640,0,", at(16));
+        assert_eq!(feed_state.seconds, 1);
+        assert_eq!(rates(&feed_state.reports, &mut known, &process), [(10, 0)]);
+        fast.take(&mut feed_state, 1, HEADING, at(17));
+        fast.take(&mut feed_state, 1, "a.42,670,10,", at(17));
+        assert_eq!(rates(&feed_state.reports, &mut known, &process), [(30, 10)]);
+    }
 
     fn feed(reports: &mut Reports, at: Instant, lines: &[&str]) {
         reports.take(HEADING, at);
@@ -399,7 +597,7 @@ mod tests {
     fn none_is_left_running_however_early_its_terminal_goes() {
         let before = abandoned();
         for tenths in 0..60 {
-            let mut child = start().unwrap();
+            let mut child = start(1).unwrap();
             std::thread::sleep(Duration::from_micros(tenths * 100));
             child.kill().unwrap();
             child.wait().unwrap();

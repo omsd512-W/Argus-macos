@@ -35,8 +35,8 @@ const TIMES_WAIT: Duration = Duration::from_millis(250);
 /// It runs as root, so that it cannot be ended.
 const TIMES_HUNG: Duration = Duration::from_secs(30);
 const TIMES_AGAIN: u32 = 3;
-/// Seconds between `top`'s reports.
-const FOOTPRINT_SECONDS: &str = "5";
+/// Foreground and minimum interval for the expensive footprint walk.
+const FOOTPRINT_SECONDS: u64 = 5;
 /// Waits before a tool that keeps running is started again after it ended,
 /// then no more. One that had run for `STEADY` starts the count over.
 const STEADY: Duration = Duration::from_secs(600);
@@ -122,7 +122,7 @@ impl Stop {
     }
 
     /// Waits; true as soon as it is asked to end.
-    fn within(&self, wait: Duration) -> bool {
+    pub(super) fn within(&self, wait: Duration) -> bool {
         let asked = lock(&self.asked);
         let waited = self.told.wait_timeout_while(asked, wait, |asked| !*asked);
         *waited.unwrap_or_else(|error| error.into_inner()).0
@@ -289,6 +289,7 @@ fn milliseconds(text: &str) -> Option<u64> {
 
 #[derive(Default)]
 struct TopState {
+    seconds: u64,
     rows: Mutex<HashMap<u32, Footprint>>,
     child: Mutex<Option<Child>>,
     stopped: Stop,
@@ -299,7 +300,29 @@ pub(super) struct Top(Arc<TopState>);
 
 impl Top {
     pub(super) fn start() -> Self {
-        let state = Arc::new(TopState::default());
+        Self::with_interval(FOOTPRINT_SECONDS, HashMap::new())
+    }
+
+    pub(super) fn set_interval(&mut self, seconds: u64) {
+        let seconds = seconds.max(FOOTPRINT_SECONDS);
+        if seconds == self.0.seconds {
+            return;
+        }
+        // Keep the last report through startup. The old reader can no
+        // longer change these rows and the new one retires missing PIDs.
+        let mut rows = self.rows().clone();
+        for row in rows.values_mut() {
+            row.report = 0;
+        }
+        *self = Self::with_interval(seconds, rows);
+    }
+
+    fn with_interval(seconds: u64, rows: HashMap<u32, Footprint>) -> Self {
+        let state = Arc::new(TopState {
+            seconds,
+            rows: Mutex::new(rows),
+            ..Default::default()
+        });
         let reader = state.clone();
         let _ = std::thread::Builder::new()
             .name("argus-top".into())
@@ -364,7 +387,7 @@ pub(super) fn keep_running(
 /// One `top`, from its start to its end.
 fn run(state: &TopState, report: &mut u64) -> std::io::Result<()> {
     let mut child = tool("/usr/bin/top")
-        .args(["-l", "0", "-s", FOOTPRINT_SECONDS, "-F", "-R"])
+        .args(["-l", "0", "-s", &state.seconds.to_string(), "-F", "-R"])
         .args(["-stats", "pid,mem,cpu,th,time"])
         .spawn()?;
     let output = child.stdout.take();
@@ -404,6 +427,15 @@ fn take(line: &str, report: &mut u64, rows: &mut HashMap<u32, Footprint>) {
         rows.retain(|_, row| row.report == complete);
         *report += 1;
     } else if let Some((pid, row)) = parse_footprint(line, *report) {
+        // The first CPU percentage of a new top is always zero. The kernel
+        // persists across the change and can keep its last valid percentage.
+        let mut row = row;
+        if pid == 0
+            && *report == 1
+            && let Some(previous) = rows.get(&pid)
+        {
+            row.cpu = previous.cpu;
+        }
         rows.insert(pid, row);
     }
 }
@@ -609,6 +641,19 @@ mod tests {
         assert_eq!(size("18M-"), Some(18 << 20));
         assert_eq!(size("1.5G"), Some(3 << 29));
         assert_eq!(size("N/A"), None);
+    }
+
+    #[test]
+    fn switching_top_keeps_kernel_cpu_until_the_second_report() {
+        let mut rows = HashMap::new();
+        let mut report = 0;
+        take("0 18M 12.5 941 01:00.00", &mut report, &mut rows);
+        take("Processes: 1 total", &mut report, &mut rows);
+        take("0 19M 0.0 942 01:00.01", &mut report, &mut rows);
+        assert_eq!((rows[&0].cpu, rows[&0].threads), (12.5, 942));
+        take("Processes: 1 total", &mut report, &mut rows);
+        take("0 19M 0.0 942 01:00.01", &mut report, &mut rows);
+        assert_eq!(rows[&0].cpu, 0.);
     }
 
     #[test]

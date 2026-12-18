@@ -358,6 +358,7 @@ pub struct MacProcesses {
     app_windows: HashSet<u32>,
     last_window_scan: Option<Instant>,
     background: bool,
+    slow_since: Option<Instant>,
     ps: Ps,
     top: Top,
     traffic: Traffic,
@@ -379,6 +380,7 @@ impl MacProcesses {
             app_windows: HashSet::new(),
             last_window_scan: None,
             background: false,
+            slow_since: None,
             ps: Ps::start(),
             top: Top::start(),
             traffic: Traffic::start(),
@@ -689,6 +691,32 @@ pub(super) fn extra_covers(extra: &ExtraCounters, pid: u32) -> bool {
     }
 }
 
+/// Do not pay the startup cost of top for a quick trip to the menu bar.
+/// A visible monitor or a fast background interval needs the usual rates.
+fn tool_intervals(
+    slow_since: &mut Option<Instant>,
+    background: bool,
+    period: Duration,
+    now: Instant,
+) -> (u64, u64) {
+    if !background || period < Duration::from_secs(5) {
+        *slow_since = None;
+        return (5, 1);
+    }
+    let elapsed = now.duration_since(*slow_since.get_or_insert(now));
+    let top = if elapsed >= Duration::from_secs(25) {
+        period.as_secs().clamp(5, 30)
+    } else {
+        5
+    };
+    let nettop = if elapsed >= Duration::from_secs(4) {
+        5
+    } else {
+        1
+    };
+    (top, nettop)
+}
+
 impl ProcessSource for MacProcesses {
     fn sample_started(&self) -> Option<Instant> {
         self.began.map(|(at, _)| at)
@@ -698,10 +726,19 @@ impl ProcessSource for MacProcesses {
         self.extra = rows;
     }
 
-    /// `top` and `nettop` go on: the history has each process's memory and
-    /// traffic, and starting them anew costs more than minutes of their work.
     fn set_background(&mut self, background: bool) {
         self.background = background;
+    }
+
+    fn set_sampling_period(&mut self, period: Duration) {
+        let (top, nettop) = tool_intervals(
+            &mut self.slow_since,
+            self.background,
+            period,
+            Instant::now(),
+        );
+        self.top.set_interval(top);
+        self.traffic.set_interval(nettop);
     }
 
     fn prefetch(&mut self, logical_cpus: u32) {
@@ -806,6 +843,30 @@ mod tests {
     use super::*;
     use crate::mac_proc::process_identity;
     use std::path::Path;
+
+    #[test]
+    fn the_helpers_follow_only_sustained_slow_background_sampling() {
+        let mut since = None;
+        let start = Instant::now();
+        let mut periods = |t, background, seconds| {
+            tool_intervals(
+                &mut since,
+                background,
+                Duration::from_secs(seconds),
+                start + Duration::from_secs(t),
+            )
+        };
+        assert_eq!(periods(0, true, 30), (5, 1));
+        assert_eq!(periods(1, false, 1), (5, 1));
+        assert_eq!(periods(5, true, 5), (5, 1));
+        assert_eq!(periods(10, true, 5), (5, 5));
+        assert_eq!(periods(20, true, 10), (5, 5));
+        assert_eq!(periods(30, true, 10), (10, 5));
+        assert_eq!(periods(60, true, 30), (30, 5));
+        assert_eq!(periods(61, true, 1), (5, 1));
+        assert_eq!(periods(62, true, 10), (5, 1));
+        assert_eq!(periods(92, false, 5), (5, 1));
+    }
 
     #[test]
     fn a_cpu_reading_does_not_imply_a_thread_count() {

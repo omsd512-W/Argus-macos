@@ -279,20 +279,7 @@ fn a_processs_traffic_is_what_it_sent_and_received() {
     let ready = (0..10).any(|_| sample().0);
     assert!(ready, "nettop did not report");
 
-    let listener = std::net::TcpListener::bind(("127.0.0.1", 0)).unwrap();
-    let address = listener.local_addr().unwrap();
-    let receiver = std::thread::spawn(move || {
-        for connection in listener.incoming().take(CONNECTIONS) {
-            std::io::copy(&mut connection.unwrap(), &mut std::io::sink()).unwrap();
-        }
-    });
-    let sender = std::thread::spawn(move || {
-        for _ in 0..CONNECTIONS {
-            let mut connection = std::net::TcpStream::connect(address).unwrap();
-            std::io::Write::write_all(&mut connection, &vec![0; EACH]).unwrap();
-            std::thread::sleep(Duration::from_millis(200));
-        }
-    });
+    let (sender, receiver) = loopback(CONNECTIONS, EACH);
     let (mut received, mut sent) = (0., 0.);
     for _ in 0..7 {
         let (_, rates) = sample();
@@ -305,6 +292,69 @@ fn a_processs_traffic_is_what_it_sent_and_received() {
     for (way, bytes) in [("received", received), ("sent", sent)] {
         let share = bytes / expected;
         assert!((0.85..1.2).contains(&share), "{way} {bytes} of {expected}");
+    }
+}
+
+fn loopback(
+    count: usize,
+    each: usize,
+) -> (std::thread::JoinHandle<()>, std::thread::JoinHandle<()>) {
+    let listener = std::net::TcpListener::bind(("127.0.0.1", 0)).unwrap();
+    let address = listener.local_addr().unwrap();
+    let receiver = std::thread::spawn(move || {
+        for connection in listener.incoming().take(count) {
+            std::io::copy(&mut connection.unwrap(), &mut std::io::sink()).unwrap();
+        }
+    });
+    let sender = std::thread::spawn(move || {
+        let bytes = vec![0; each];
+        for _ in 0..count {
+            let mut connection = std::net::TcpStream::connect(address).unwrap();
+            std::io::Write::write_all(&mut connection, &bytes).unwrap();
+            std::thread::sleep(Duration::from_millis(200));
+        }
+    });
+    (sender, receiver)
+}
+
+/// Repeatedly close connections throughout both changes of cadence. A
+/// restarted tool on its own would forget the bytes since the last report.
+#[test]
+fn short_connections_survive_background_and_foreground_handover() {
+    let _guard = alone();
+    let mut collector = Collector::new(MetaStore::inactive());
+    std::thread::sleep(Duration::from_secs(2));
+    assert!(collector.sample().process_network);
+    let (sender, receiver) = loopback(120, 100_000);
+    let (mut received, mut sent) = (0., 0.);
+    let mut longest = 0.;
+    for i in 0..30 {
+        let hidden = (2..19).contains(&i);
+        collector.set_background(hidden);
+        collector.set_sampling_period(Duration::from_secs(if hidden { 5 } else { 1 }));
+        std::thread::sleep(Duration::from_secs(1));
+        let snapshot = collector.sample();
+        assert!(snapshot.process_network);
+        let own = snapshot
+            .processes
+            .iter()
+            .find(|p| p.pid == std::process::id())
+            .unwrap();
+        let over = own.sampled.traffic_over.unwrap_or_default().as_secs_f64();
+        longest = f64::max(longest, over);
+        received += own.net_received as f64 * over;
+        sent += own.net_sent as f64 * over;
+    }
+    receiver.join().unwrap();
+    sender.join().unwrap();
+    let expected = 12_000_000.;
+    println!("handover: rx={received:.0} tx={sent:.0} expected={expected} longest={longest:.2}");
+    assert!(longest >= 4.5);
+    for (way, bytes) in [("received", received), ("sent", sent)] {
+        assert!(
+            (0.96..1.04).contains(&(bytes / expected)),
+            "{way} {bytes} of {expected}"
+        );
     }
 }
 
