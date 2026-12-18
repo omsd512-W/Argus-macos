@@ -77,7 +77,8 @@
     },
     "mem": {
       "label": "Memoria",
-      "title": "Conjunto de trabajo privado: memoria física utilizada solo por este proceso"
+      "title": "Conjunto de trabajo privado: memoria física utilizada solo por este proceso",
+      "title@mac": "La huella de memoria física del proceso puede incluir páginas comprimidas y mapeos compartidos."
     },
     "diskRead": {
       "label": "Lectura de disco",
@@ -294,7 +295,9 @@
     },
     "sharedWs": {
       "label": "Conjunto de trabajo compartido",
-      "title": "Parte del conjunto de trabajo que otros procesos pueden compartir: el conjunto de trabajo menos el privado. Los grupos suman sus miembros."
+      "label@mac": "Mapeos compartidos",
+      "title": "Parte del conjunto de trabajo que otros procesos pueden compartir: el conjunto de trabajo menos el privado. Los grupos suman sus miembros.",
+      "title@mac": "Memoria residente en mapeos que macOS marca como compartidos, sin las regiones de copia en escritura. Al sumar mapeos y procesos, una página puede contarse varias veces."
     },
     "peakCommit": {
       "label": "Máximo tamaño de confirmación",
@@ -477,7 +480,9 @@
   "memoryScope": {
     "vital": "La memoria física usada en el sistema es la total menos la disponible. Incluye la memoria en uso y la modificada.",
     "header": "El porcentaje indica el uso de memoria física del sistema. Las filas muestran conjuntos de trabajo privados y los grupos, la suma de sus miembros.",
-    "section": "Suma de los conjuntos de trabajo privados de esta categoría. La memoria compartida y la del sistema se contabilizan aparte."
+    "header@mac": "El porcentaje indica el uso de memoria del sistema. Las filas muestran la huella física del proceso y los grupos suman sus miembros.",
+    "section": "Suma de los conjuntos de trabajo privados de esta categoría. La memoria compartida y la del sistema se contabilizan aparte.",
+    "section@mac": "Suma de las huellas de memoria de los procesos de esta categoría."
   },
   "columns": {
     "choose": "Seleccionar columnas",

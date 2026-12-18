@@ -3,7 +3,7 @@
 
 use crate::prefs;
 use argus_core::i18n::text as label;
-use argus_core::{ProcessRow, Snapshot, features::FEATURES, process::Coverage};
+use argus_core::{ExtraCounters, ProcessRow, Snapshot, features::FEATURES, process::Coverage};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::borrow::Cow;
@@ -381,7 +381,7 @@ impl ProcessColumn {
                 .filter(|v| v.is_finite()),
             Self::ContextSwitchRate => p.extra.as_deref().map(|e| e.context_switch_rate as f64),
             Self::ContextSwitches => p.extra.as_deref().map(|e| e.context_switches as f64),
-            Self::SharedWs => p.extra.as_deref().map(|e| e.shared_ws as f64),
+            Self::SharedWs => p.extra.as_deref()?.shared_ws.map(|v| v as f64),
             Self::PeakCommit => p.extra.as_deref().map(|e| e.peak_commit as f64),
             Self::PeakVirtualSize => p.extra.as_deref().map(|e| e.peak_virtual_size as f64),
             Self::PagedPool => p.extra.as_deref().map(|e| e.paged_pool as f64),
@@ -1288,6 +1288,24 @@ impl Preferences {
             .any(|column| column.is_extra() && column.has_source())
     }
 
+    /// Other optional columns do not need a memory-map walk for the whole list.
+    pub fn extra_counters(
+        &self,
+        on_processes: bool,
+        details: impl FnOnce() -> Vec<u32>,
+    ) -> ExtraCounters {
+        if cfg!(target_os = "macos") && !on_processes {
+            return ExtraCounters::Off;
+        }
+        if !self.needs_extra_counters() {
+            return ExtraCounters::processes(details());
+        }
+        if cfg!(target_os = "macos") && !self.selected.iter().any(|key| key == "sharedWs") {
+            return ExtraCounters::processes(details()).with_all_basic();
+        }
+        ExtraCounters::All
+    }
+
     /// Whether the choices list the column: one that is never shown is there
     /// only while it is selected, to be taken away.
     pub fn offers(&self, column: &Definition) -> bool {
@@ -1407,6 +1425,52 @@ mod tests {
         network: false,
         gpu: true,
     };
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn shared_mappings_are_requested_only_where_shown() {
+        use argus_core::ExtraCounters as Scope;
+
+        let mut prefs = Preferences::default();
+        let pane = || vec![17, 5, 17];
+        assert_eq!(
+            prefs.extra_counters(true, pane),
+            Scope::Processes(vec![5, 17])
+        );
+        prefs.set_selected("diskReadTotal", true);
+        let basic = prefs.extra_counters(true, Vec::new);
+        assert_eq!(basic, Scope::AllWithSharedFor(vec![]));
+        let focused = prefs.extra_counters(true, pane);
+        assert_eq!(focused, Scope::AllWithSharedFor(vec![5, 17]));
+        assert!(focused.adds_to(&basic));
+        assert!(!basic.adds_to(&focused));
+        prefs.set_selected("sharedWs", true);
+        let all = prefs.extra_counters(true, || unreachable!());
+        assert_eq!(all, Scope::All);
+        assert!(all.adds_to(&focused));
+        assert_eq!(prefs.extra_counters(false, pane), Scope::Off);
+    }
+
+    #[test]
+    fn shared_memory_is_not_a_difference_of_two_other_columns() {
+        use argus_core::{ProcessRow, process::Coverage};
+        let mut row = ProcessRow {
+            coverage: Coverage::MacOwn,
+            working_set: 65 << 20,
+            private_ws: 65 << 20,
+            extra: Some(Box::default()),
+            ..Default::default()
+        };
+        for value in [None, Some(0), Some(64 << 20)] {
+            row.extra.as_mut().unwrap().shared_ws = value;
+            assert_eq!(
+                ProcessColumn::SharedWs.process_metric(&row),
+                value.map(|v| v as f64)
+            );
+        }
+        row.coverage = Coverage::MacOther;
+        assert_eq!(ProcessColumn::SharedWs.process_metric(&row), None);
+    }
 
     #[cfg(target_os = "macos")]
     #[test]

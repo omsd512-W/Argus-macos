@@ -11,7 +11,7 @@ use std::{
 };
 
 use argus_core::{
-    Collector, MetaStore, ProcessBirthMs,
+    Collector, ExtraCounters, MetaStore, ProcessBirthMs,
     mac::process_details,
     process::{Coverage, ProcessRow},
 };
@@ -76,6 +76,39 @@ fn alone() -> RwLockWriteGuard<'static, ()> {
 
 fn beside_others() -> RwLockReadGuard<'static, ()> {
     TOOLS.read().unwrap_or_else(PoisonError::into_inner)
+}
+
+#[test]
+fn shared_mappings_are_read_asynchronously_for_the_selected_process_only() {
+    let _guard = beside_others();
+    let mut collector = Collector::new(MetaStore::inactive());
+    let pid = std::process::id();
+    let pane = ExtraCounters::processes(vec![pid]).with_all_basic();
+    collector.set_extra_counters(pane);
+    let shared = |p: &ProcessRow| p.extra.as_ref()?.shared_ws;
+    let mut ready = false;
+    for _ in 0..20 {
+        let snapshot = collector.sample();
+        assert!(
+            snapshot
+                .processes
+                .iter()
+                .filter(|p| p.pid != pid)
+                .all(|p| shared(p).is_none())
+        );
+        let own = snapshot.processes.iter().find(|p| p.pid == pid).unwrap();
+        if shared(own).is_some() {
+            ready = true;
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(100));
+    }
+    assert!(ready);
+    collector.set_extra_counters(ExtraCounters::Off.with_all_basic());
+    let snapshot = collector.sample();
+    let own = snapshot.processes.iter().find(|p| p.pid == pid).unwrap();
+    assert!(own.extra.is_some());
+    assert_eq!(shared(own), None);
 }
 
 #[test]

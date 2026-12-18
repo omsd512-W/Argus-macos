@@ -132,7 +132,7 @@ mod tests {
         // Summed wide: one thread's count alone fills 32 bits.
         assert_eq!(totals.context_switches, u64::from(u32::MAX) + 2);
         let extra = ProcessExtra::of(&snapshot, &totals, &Rates::default(), 7_000);
-        assert_eq!(extra.shared_ws, 3_000);
+        assert_eq!(extra.shared_ws, Some(3_000));
         assert_eq!(extra.hard_faults, 45);
         assert_eq!(
             [
@@ -150,7 +150,7 @@ mod tests {
         // More private than in the working set: a reading between two updates.
         assert_eq!(
             ProcessExtra::of(&snapshot, &totals, &Rates::default(), 20_000).shared_ws,
-            0
+            Some(0)
         );
         snapshot.user_time = -1;
         assert_eq!(ProcessCounters::from_snapshot(&snapshot).cpu_user_time, 0);

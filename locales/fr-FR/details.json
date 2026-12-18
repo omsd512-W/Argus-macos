@@ -93,6 +93,7 @@
   "priority": "Priorité",
   "session": "Session",
   "privateWs": "Plage de travail privée",
+  "privateWs@mac": "Empreinte mémoire",
   "workingSet": "Plage de travail",
   "commit": "Taille de validation",
   "peak": " (max. {value})",

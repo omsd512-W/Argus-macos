@@ -87,6 +87,7 @@
   "priority": "優先度",
   "session": "セッション",
   "privateWs": "プライベート ワーキング セット",
+  "privateWs@mac": "物理メモリ使用量",
   "workingSet": "ワーキング セット",
   "commit": "コミット サイズ",
   "peak": "（最大 {value}）",

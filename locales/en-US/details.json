@@ -90,6 +90,7 @@
   "priority": "Priority",
   "session": "Session",
   "privateWs": "Private working set",
+  "privateWs@mac": "Memory footprint",
   "workingSet": "Working set",
   "commit": "Commit size",
   "peak": " (peak {value})",

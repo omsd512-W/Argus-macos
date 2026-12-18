@@ -75,7 +75,8 @@
     },
     "mem": {
       "label": "Memory",
-      "title": "Private working set: physical memory used by this process alone"
+      "title": "Private working set: physical memory used by this process alone",
+      "title@mac": "The physical footprint of the process can include compressed pages and shared mappings."
     },
     "diskRead": {
       "label": "Disk read",
@@ -292,7 +293,9 @@
     },
     "sharedWs": {
       "label": "Shared working set",
-      "title": "The part of the working set other processes can share: the working set minus the private working set. Groups sum their members."
+      "label@mac": "Shared mappings",
+      "title": "The part of the working set other processes can share: the working set minus the private working set. Groups sum their members.",
+      "title@mac": "Resident memory in mappings marked shared by macOS, excluding copy-on-write regions. Summing across mappings and processes can count a page more than once."
     },
     "peakCommit": {
       "label": "Peak commit size",
@@ -473,7 +476,9 @@
   "memoryScope": {
     "vital": "System-wide physical memory usage is total minus available memory. It includes in-use and modified memory.",
     "header": "The percentage is system-wide physical memory usage. Rows show private working sets, summed for groups.",
-    "section": "Sum of private working sets in this category. Shared and system memory are counted separately."
+    "header@mac": "The percentage is system memory usage. Rows show each process’s physical footprint. Groups sum their members.",
+    "section": "Sum of private working sets in this category. Shared and system memory are counted separately.",
+    "section@mac": "Sum of process memory footprints in this category."
   },
   "columns": {
     "choose": "Select columns",

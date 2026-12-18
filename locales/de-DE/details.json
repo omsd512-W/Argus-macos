@@ -90,6 +90,7 @@
   "priority": "Priorität",
   "session": "Sitzung",
   "privateWs": "Privater Arbeitssatz",
+  "privateWs@mac": "Speicherbedarf",
   "workingSet": "Arbeitssatz",
   "commit": "Zugesicherte Größe",
   "peak": " (max. {value})",

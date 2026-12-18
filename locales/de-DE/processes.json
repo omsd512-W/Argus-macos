@@ -75,7 +75,8 @@
     },
     "mem": {
       "label": "Arbeitsspeicher",
-      "title": "Privater Arbeitssatz: physischer Speicher, der nur von diesem Prozess verwendet wird"
+      "title": "Privater Arbeitssatz: physischer Speicher, der nur von diesem Prozess verwendet wird",
+      "title@mac": "Der physische Speicherbedarf des Prozesses kann komprimierte Seiten und gemeinsam genutzte Speicherbereiche enthalten."
     },
     "diskRead": {
       "label": "Datenträger lesen",
@@ -292,7 +293,9 @@
     },
     "sharedWs": {
       "label": "Freigegebener Arbeitssatz",
-      "title": "Der Teil des Arbeitssatzes, den andere Prozesse mitnutzen können: Arbeitssatz abzüglich des privaten Arbeitssatzes. Gruppen summieren ihre Mitglieder."
+      "label@mac": "Geteilte Bereiche",
+      "title": "Der Teil des Arbeitssatzes, den andere Prozesse mitnutzen können: Arbeitssatz abzüglich des privaten Arbeitssatzes. Gruppen summieren ihre Mitglieder.",
+      "title@mac": "Residenter Speicher in von macOS als geteilt markierten Bereichen, ohne Copy-on-Write. Beim Summieren über Bereiche und Prozesse können Seiten mehrfach zählen."
     },
     "peakCommit": {
       "label": "Maximale zugesicherte Größe",
@@ -473,7 +476,9 @@
   "memoryScope": {
     "vital": "Der belegte physische Speicher entspricht dem Gesamtspeicher abzüglich des verfügbaren Speichers. Er umfasst verwendeten und geänderten Speicher.",
     "header": "Der Prozentwert zeigt die systemweite physische Speicherauslastung. Prozesszeilen zeigen private Arbeitssätze, Gruppen deren Summe.",
-    "section": "Summe der privaten Arbeitssätze in dieser Kategorie. Gemeinsamer Speicher und Systemspeicher werden separat gezählt."
+    "header@mac": "Der Prozentsatz zeigt die Speicherauslastung des Systems. Die Zeilen zeigen den physischen Speicherbedarf je Prozess, Gruppen die Summe ihrer Mitglieder.",
+    "section": "Summe der privaten Arbeitssätze in dieser Kategorie. Gemeinsamer Speicher und Systemspeicher werden separat gezählt.",
+    "section@mac": "Summe des physischen Speicherbedarfs der Prozesse dieser Kategorie."
   },
   "columns": {
     "choose": "Spalten auswählen",

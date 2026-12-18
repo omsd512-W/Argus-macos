@@ -297,27 +297,25 @@ impl Desktop {
     /// join are sampled at once; not for the pane while paused, as that
     /// would move the list held still.
     pub(in crate::frontend) fn sync_extra_counters(&self, fill: bool) {
-        let rows = if columns::Preferences::load(&self.prefs).needs_extra_counters() {
-            ExtraCounters::All
-        } else if self.nav.page == Page::Processes && self.details_shown() {
+        let on_processes = self.nav.page == Page::Processes;
+        let rows = columns::Preferences::load(&self.prefs).extra_counters(on_processes, || {
+            if !on_processes || !self.details_shown() {
+                return Vec::new();
+            }
             let pids = |members: &mut dyn Iterator<Item = &argus_core::ProcessRow>| {
                 members.map(|member| member.pid).collect()
             };
             // Rows picked together: the pane adds up all of their processes.
             let picked = self.picked_rows();
             if !picked.is_empty() {
-                ExtraCounters::processes(pids(&mut picked.iter().flat_map(|row| row.members())))
+                pids(&mut picked.iter().flat_map(|row| row.members()))
             } else {
-                ExtraCounters::processes(
-                    self.details_target()
-                        .and_then(|key| self.details_pick(key))
-                        .map(|picked| pids(&mut picked.members.into_iter()))
-                        .unwrap_or_default(),
-                )
+                self.details_target()
+                    .and_then(|key| self.details_pick(key))
+                    .map(|picked| pids(&mut picked.members.into_iter()))
+                    .unwrap_or_default()
             }
-        } else {
-            ExtraCounters::Off
-        };
+        });
         if *self.extra_counters.borrow() == rows {
             return;
         }

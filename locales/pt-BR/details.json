@@ -93,6 +93,7 @@
   "priority": "Prioridade",
   "session": "Sessão",
   "privateWs": "Conjunto de trabalho privado",
+  "privateWs@mac": "Uso de memória",
   "workingSet": "Conjunto de trabalho",
   "commit": "Tamanho da confirmação",
   "peak": " (pico {value})",

@@ -75,7 +75,8 @@
     },
     "mem": {
       "label": "Bellek",
-      "title": "Özel çalışma kümesi: yalnızca bu işlemin kullandığı fiziksel bellek"
+      "title": "Özel çalışma kümesi: yalnızca bu işlemin kullandığı fiziksel bellek",
+      "title@mac": "İşlemin fiziksel bellek ayak izi sıkıştırılmış sayfaları ve paylaşılan eşlemeleri içerebilir."
     },
     "diskRead": {
       "label": "Disk okuma",
@@ -292,7 +293,9 @@
     },
     "sharedWs": {
       "label": "Paylaşılan çalışma kümesi",
-      "title": "Çalışma kümesinin diğer işlemlerin paylaşabildiği kısmı: çalışma kümesi eksi özel çalışma kümesi. Gruplar üyelerini toplar."
+      "label@mac": "Paylaşılan eşlemeler",
+      "title": "Çalışma kümesinin diğer işlemlerin paylaşabildiği kısmı: çalışma kümesi eksi özel çalışma kümesi. Gruplar üyelerini toplar.",
+      "title@mac": "macOS tarafından paylaşılan olarak işaretlenen eşlemelerdeki yerleşik bellek. Yazarken kopyalama bölgeleri hariçtir. Eşlemeler ve işlemler toplandığında bir sayfa birden çok kez sayılabilir."
     },
     "peakCommit": {
       "label": "En yüksek kaydetme boyutu",
@@ -473,7 +476,9 @@
   "memoryScope": {
     "vital": "Sistem genelinde fiziksel bellek kullanımı, toplamdan kullanılabilir belleğin çıkarılmasıdır. Kullanımdaki ve değiştirilmiş belleği içerir.",
     "header": "Yüzde, sistem genelindeki fiziksel bellek kullanımıdır. Satırlar özel çalışma kümelerini gösterir; gruplar için toplanır.",
-    "section": "Bu kategorideki özel çalışma kümelerinin toplamı. Paylaşılan ve sistem belleği ayrı sayılır."
+    "header@mac": "Yüzde, sistemin bellek kullanımını gösterir. Satırlar işlemlerin fiziksel bellek ayak izini, gruplar üyelerinin toplamını gösterir.",
+    "section": "Bu kategorideki özel çalışma kümelerinin toplamı. Paylaşılan ve sistem belleği ayrı sayılır.",
+    "section@mac": "Bu kategorideki işlemlerin fiziksel bellek ayak izlerinin toplamı."
   },
   "columns": {
     "choose": "Sütunları seç",

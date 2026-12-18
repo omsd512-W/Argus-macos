@@ -81,6 +81,7 @@
   "priority": "優先順序",
   "session": "工作階段",
   "privateWs": "專用工作集",
+  "privateWs@mac": "實體佔用",
   "workingSet": "工作集",
   "commit": "認可大小",
   "peak": "（尖峰 {value}）",

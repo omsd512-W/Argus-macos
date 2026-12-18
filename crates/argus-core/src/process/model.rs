@@ -556,7 +556,7 @@ impl<'de> Deserialize<'de> for ProcessRow {
             Box::new(ProcessExtra {
                 cpu_kernel: w.cpu_kernel.unwrap_or_default(),
                 cpu_user: w.cpu_user.unwrap_or_default(),
-                shared_ws: w.shared_ws.unwrap_or_default(),
+                shared_ws: w.shared_ws,
                 peak_commit: w.peak_commit.unwrap_or_default(),
                 peak_virtual_size: w.peak_virtual_size.unwrap_or_default(),
                 paged_pool: w.paged_pool.unwrap_or_default(),
@@ -677,8 +677,7 @@ impl ProcessCounters {
     }
 }
 
-/// Counters of optional columns, from the same system snapshot without
-/// per-process queries.
+/// Counters of optional columns. macOS reads shared mappings separately.
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct ProcessExtra {
@@ -686,8 +685,9 @@ pub struct ProcessExtra {
     /// the lifetime's when the interval has none), percent.
     pub cpu_kernel: f32,
     pub cpu_user: f32,
-    /// The working set's pages other processes can map too.
-    pub shared_ws: u64,
+    /// Shareable working set on Windows, resident shared mappings on macOS.
+    /// An unavailable or pending measurement is distinct from zero bytes.
+    pub shared_ws: Option<u64>,
     /// Peak private committed bytes.
     pub peak_commit: u64,
     pub peak_virtual_size: u64,
@@ -740,7 +740,7 @@ impl ProcessExtra {
         private_ws: u64,
     ) -> Self {
         Self {
-            shared_ws: (p.working_set_size as u64).saturating_sub(private_ws),
+            shared_ws: Some((p.working_set_size as u64).saturating_sub(private_ws)),
             peak_commit: p.peak_pagefile_usage as u64,
             peak_virtual_size: p.peak_virtual_size as u64,
             paged_pool: p.quota_paged_pool_usage as u64,
@@ -772,6 +772,9 @@ pub enum ExtraCounters {
     Processes(Vec<u32>),
     /// Every row's, for a column.
     All,
+    /// Every row's cheap counters, but walk memory maps only for the
+    /// details pane, whose PIDs are sorted as in `Processes`.
+    AllWithSharedFor(Vec<u32>),
 }
 
 impl ExtraCounters {
@@ -786,23 +789,35 @@ impl ExtraCounters {
         }
     }
 
-    #[cfg(any(windows, test))]
-    pub(super) fn covers(&self, pid: u32) -> bool {
+    /// Keep inexpensive counters for all rows and limit the more expensive
+    /// macOS measurement to the same PIDs as a details-only request.
+    pub fn with_all_basic(self) -> Self {
         match self {
-            Self::Off => false,
-            Self::Processes(pids) => pids.binary_search(&pid).is_ok(),
-            Self::All => true,
+            Self::Off => Self::AllWithSharedFor(Vec::new()),
+            Self::Processes(pids) => Self::AllWithSharedFor(pids),
+            other => other,
         }
     }
 
-    /// Whether rows that carried none under `previous` carry them now.
+    pub(crate) fn covers(&self, pid: u32) -> bool {
+        match self {
+            Self::Off => false,
+            Self::Processes(pids) => pids.binary_search(&pid).is_ok(),
+            Self::All | Self::AllWithSharedFor(_) => true,
+        }
+    }
+
+    /// Whether any rows need additional counters under the new selection.
     pub fn adds_to(&self, previous: &Self) -> bool {
         match (self, previous) {
             (Self::Off, _) | (_, Self::All) => false,
-            (Self::All, _) | (Self::Processes(_), Self::Off) => true,
-            (Self::Processes(now), Self::Processes(before)) => {
-                now.iter().any(|pid| before.binary_search(pid).is_err())
+            (Self::All, _) | (_, Self::Off) | (Self::AllWithSharedFor(_), Self::Processes(_)) => {
+                true
             }
+            (
+                Self::Processes(now) | Self::AllWithSharedFor(now),
+                Self::Processes(before) | Self::AllWithSharedFor(before),
+            ) => now.iter().any(|pid| before.binary_search(pid).is_err()),
         }
     }
 }
@@ -917,7 +932,7 @@ mod tests {
             extra: Some(Box::new(ProcessExtra {
                 cpu_kernel: 1.5,
                 cpu_user: 11.0,
-                shared_ws: 13,
+                shared_ws: Some(13),
                 peak_commit: 14,
                 peak_virtual_size: 15,
                 paged_pool: 16,
@@ -948,6 +963,22 @@ mod tests {
 
     fn json(row: &ProcessRow) -> serde_json::Value {
         serde_json::to_value(row).unwrap()
+    }
+
+    #[test]
+    fn shared_residency_round_trips_as_missing_zero_or_bytes() {
+        let mut row = filled();
+        for bytes in [None, Some(0), Some(64 << 20)] {
+            row.extra.as_mut().unwrap().shared_ws = bytes;
+            let wire = json(&row);
+            assert!(wire.get("sharedWs").is_some());
+            assert_eq!(
+                wire.get("sharedWs").and_then(serde_json::Value::as_u64),
+                bytes
+            );
+            let copy: ProcessRow = serde_json::from_value(wire).unwrap();
+            assert_eq!(copy.extra.unwrap().shared_ws, bytes);
+        }
     }
 
     #[test]

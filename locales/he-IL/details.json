@@ -93,6 +93,7 @@
   "priority": "עדיפות",
   "session": "הפעלה",
   "privateWs": "ערכת עבודה פרטית",
+  "privateWs@mac": "טביעת זיכרון",
   "workingSet": "ערכת עבודה",
   "commit": "גודל הקצאה",
   "peak": " (שיא {value})",

@@ -81,6 +81,7 @@
   "priority": "优先级",
   "session": "会话",
   "privateWs": "专用工作集",
+  "privateWs@mac": "物理占用",
   "workingSet": "工作集",
   "commit": "提交大小",
   "peak": "（峰值 {value}）",

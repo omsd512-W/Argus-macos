@@ -2,9 +2,9 @@
 //! everyone's; the counters come from `libproc` for the caller's own
 //! processes and from `foreign` for the rest.
 //!
-//! "Memory" is the physical footprint, as in Activity Monitor: what the
-//! process alone accounts for, compressed or not. The resident size next to
-//! it counts shared pages and leaves out compressed ones.
+//! "Memory" is the physical footprint, as in Activity Monitor. It can include
+//! compressed pages and shared mappings. The resident size is a different
+//! measure; their difference says nothing about the pages that are shared.
 
 mod browser;
 
@@ -21,6 +21,7 @@ use super::{
     bytes_per_second,
     foreign::{Footprint, Ps, Times, Top},
     lock, now_ms,
+    shared::SharedMappings,
     traffic::Traffic,
 };
 use crate::{
@@ -355,6 +356,7 @@ pub struct MacProcesses {
     /// one processes are born by.
     began: Option<(Instant, i64)>,
     extra: ExtraCounters,
+    shared: SharedMappings,
     app_windows: HashSet<u32>,
     last_window_scan: Option<Instant>,
     background: bool,
@@ -377,6 +379,7 @@ impl MacProcesses {
             accounts,
             began: None,
             extra: ExtraCounters::Off,
+            shared: SharedMappings::default(),
             app_windows: HashSet::new(),
             last_window_scan: None,
             background: false,
@@ -534,7 +537,7 @@ impl MacProcesses {
             row.coverage = Coverage::MacOwn;
         }
         row.efficiency = reading.own.is_some_and(|own| own.in_background);
-        if measured.is_some() && extra_covers(&self.extra, process.pid) {
+        if measured.is_some() && self.extra.covers(process.pid) {
             row.extra = Some(Box::new(extra(&reading, &rates)));
         }
         row
@@ -554,7 +557,7 @@ impl MacProcesses {
         row.commit = report.bytes;
         row.working_set = report.bytes;
         row.set_thread_count(Some(report.threads));
-        if extra_covers(&self.extra, process.pid) {
+        if self.extra.covers(process.pid) {
             row.extra = Some(Box::new(ProcessExtra {
                 cpu_kernel: row.cpu,
                 ..ProcessExtra::default()
@@ -670,7 +673,6 @@ fn extra(reading: &Reading, rates: &Rates) -> ProcessExtra {
         ..ProcessExtra::default()
     };
     if let Some(own) = &reading.own {
-        extra.shared_ws = reading.resident.saturating_sub(reading.footprint);
         extra.peak_commit = own.peak_footprint;
         extra.hard_faults = u32::try_from(own.pageins).unwrap_or(u32::MAX);
         extra.page_fault_rate = rates.faults;
@@ -681,14 +683,6 @@ fn extra(reading: &Reading, rates: &Rates) -> ProcessExtra {
         extra.disk_write_total = Some(own.disk_write);
     }
     extra
-}
-
-pub(super) fn extra_covers(extra: &ExtraCounters, pid: u32) -> bool {
-    match extra {
-        ExtraCounters::Off => false,
-        ExtraCounters::All => true,
-        ExtraCounters::Processes(pids) => pids.binary_search(&pid).is_ok(),
-    }
 }
 
 /// Do not pay the startup cost of top for a quick trip to the menu bar.
@@ -809,6 +803,7 @@ impl ProcessSource for MacProcesses {
             // The kernel itself has a time it was started, like the others.
             count_lineage(&mut rows, now_ms(), 0);
         }
+        self.shared.fill(&mut rows, &self.extra, self.background);
         self.traffic_known = self.traffic.fill(&mut rows);
         *lock(&self.accounts) = processes
             .iter()
@@ -1135,10 +1130,11 @@ mod tests {
 
     #[test]
     fn extra_counters_cover_the_requested_rows() {
-        assert!(!extra_covers(&ExtraCounters::Off, 1));
-        assert!(extra_covers(&ExtraCounters::All, 1));
-        assert!(extra_covers(&ExtraCounters::processes(vec![2, 1]), 1));
-        assert!(!extra_covers(&ExtraCounters::processes(vec![2, 1]), 3));
+        assert!(!ExtraCounters::Off.covers(1));
+        assert!(ExtraCounters::All.covers(1));
+        assert!(ExtraCounters::processes(vec![2, 1]).covers(1));
+        assert!(!ExtraCounters::processes(vec![2, 1]).covers(3));
+        assert!(ExtraCounters::AllWithSharedFor(vec![2]).covers(1));
     }
 
     #[test]

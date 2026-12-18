@@ -102,6 +102,7 @@
   "priority": "الأولوية",
   "session": "الجلسة",
   "privateWs": "مجموعة العمل الخاصة",
+  "privateWs@mac": "بصمة الذاكرة",
   "workingSet": "مجموعة العمل",
   "commit": "حجم الالتزام",
   "peak": " (الذروة {value})",

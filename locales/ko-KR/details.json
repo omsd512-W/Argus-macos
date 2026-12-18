@@ -81,6 +81,7 @@
   "priority": "우선 순위",
   "session": "세션",
   "privateWs": "개인 작업 집합",
+  "privateWs@mac": "물리 메모리 사용량",
   "workingSet": "작업 집합",
   "commit": "커밋 크기",
   "peak": " (최대 {value})",

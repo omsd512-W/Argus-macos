@@ -90,6 +90,7 @@
   "priority": "Öncelik",
   "session": "Oturum",
   "privateWs": "Özel çalışma kümesi",
+  "privateWs@mac": "Bellek ayak izi",
   "workingSet": "Çalışma kümesi",
   "commit": "Kaydetme boyutu",
   "peak": " (en yüksek {value})",

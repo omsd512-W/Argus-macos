@@ -18,6 +18,7 @@ mod ioreport;
 mod neural;
 mod processes;
 mod sensors;
+mod shared;
 mod smc;
 mod traffic;
 mod tunnels;

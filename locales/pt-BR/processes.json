@@ -77,7 +77,8 @@
     },
     "mem": {
       "label": "Memória",
-      "title": "Conjunto de trabalho privado: memória física usada exclusivamente por este processo"
+      "title": "Conjunto de trabalho privado: memória física usada exclusivamente por este processo",
+      "title@mac": "O uso de memória física do processo pode incluir páginas compactadas e mapeamentos compartilhados."
     },
     "diskRead": {
       "label": "Leitura de disco",
@@ -294,7 +295,9 @@
     },
     "sharedWs": {
       "label": "Conjunto de trabalho compartilhado",
-      "title": "Parte do conjunto de trabalho compartilhável com outros processos: conjunto de trabalho menos o conjunto de trabalho privado. Grupos somam seus membros."
+      "label@mac": "Mapeamentos compartilhados",
+      "title": "Parte do conjunto de trabalho compartilhável com outros processos: conjunto de trabalho menos o conjunto de trabalho privado. Grupos somam seus membros.",
+      "title@mac": "Memória residente em mapeamentos marcados como compartilhados pelo macOS, sem regiões de cópia na gravação. A soma por mapeamento e processo pode contar a mesma página mais de uma vez."
     },
     "peakCommit": {
       "label": "Pico do tamanho da confirmação",
@@ -477,7 +480,9 @@
   "memoryScope": {
     "vital": "A memória física usada pelo sistema é o total menos a memória disponível, incluindo memória em uso e modificada.",
     "header": "A porcentagem indica o uso de memória física de todo o sistema. As linhas exibem conjuntos de trabalho privados, somados nos grupos.",
-    "section": "Soma dos conjuntos de trabalho privados desta categoria. Memória compartilhada e do sistema são contabilizadas à parte."
+    "header@mac": "A porcentagem indica o uso da memória do sistema. As linhas mostram o uso de memória física de cada processo e os grupos somam seus membros.",
+    "section": "Soma dos conjuntos de trabalho privados desta categoria. Memória compartilhada e do sistema são contabilizadas à parte.",
+    "section@mac": "Soma do uso de memória física dos processos nesta categoria."
   },
   "columns": {
     "choose": "Selecionar colunas",
