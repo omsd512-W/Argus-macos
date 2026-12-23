@@ -53,7 +53,7 @@
       "many": "{count} processos",
       "other": "{count} processos"
     },
-    "earliest": "Iniciado primeiro",
+    "earliest": "Início mais antigo",
     "members": "Processos ({count})",
     "open": "Mostrar detalhes do PID {pid}"
   },
@@ -80,7 +80,7 @@
     "mediumPlus": "Média alta",
     "high": "Alta (elevada)",
     "system": "Sistema",
-    "protected": "Protegido"
+    "protected": "Protegida"
   },
   "architecture": "Arquitetura",
   "arch": {
