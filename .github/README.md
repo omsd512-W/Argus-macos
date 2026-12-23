@@ -30,8 +30,11 @@ Argus 采用 Rust 编写，界面基于 GPUI Kit。Mac 版沿用原版的界面�
 
 ## 功能
 
-- **进程** 按应用、进程树或列表查看全部账户的进程。应用的辅助进程与系统代它运行的服务归入同一行。可选的类型列区分应用、后台与系统进程。
-- **关注和搜索** 右键点按进程并选择“添加到关注”。点按星标只看关注的进程。搜索时用 `|` 分隔多个关键字，如 `Safari|Finder`。部分浏览器还可按渲染、网络等子进程角色搜索。
+以下介绍当前分支。分布视图、数字签名校验、历史图表手势等新功能需从源码构建。
+
+- **进程** 按应用、进程树或列表查看全部账户的进程。在**分布**视图中，用矩形面积比较各应用的 CPU 或内存占用，也可将两项并排显示。网络接收与发送列分别显示合计。
+- **进程标识** 离线校验程序文件的数字签名。可在进程名称旁标出未签名、签名无效、通过 Rosetta 转译运行或以 root 身份运行的非系统进程。临时签名单独显示在**数字签名**列和详细信息中。
+- **关注和搜索** 右键点按进程并选择“添加到关注”。点按星标只看关注的进程。搜索时用 `|` 分隔多个关键字，如 `Safari|Finder`。还可搜索当前账户进程的命令行参数及部分浏览器的子进程角色。
 - **功耗**：每个进程的功率以瓦显示，处理器部分由系统按进程计量。
 - **性能** 查看每个 CPU 核心的利用率与频率，以及温度、功耗、磁盘、网络与神经网络引擎。切换到内存或 GPU 详情，查看内存压力、压缩与交换空间、渲染与分块负载等曲线。
 - **硬盘健康**：NVMe 硬盘的温度、剩余寿命、读写总量与全部 SMART 属性。
@@ -39,9 +42,9 @@ Argus 采用 Rust 编写，界面基于 GPUI Kit。Mac 版沿用原版的界面�
 - **连接**：全部账户的 TCP 与 UDP 连接，可按端口、地址或进程查找，也可按应用归组。
 - **文件占用**：将文件或文件夹拖到窗口上，查找正在使用它的进程。
 - **进程检查**：列出一个进程打开的文件与连接、映射到内存的文件，以及全部线程。
-- **历史记录**：保存资源占用，可回看任一时刻最忙的进程，也可持续观察指定的程序。
+- **历史记录** 用触控板双指捏合缩放曲线，左右滑动查看其他时段。在历史进程表中用 ↑ 和 ↓ 选行，按回车键展开分组或定位进程。也可持续观察指定的程序。
 - **规则与效率模式**：程序启动时自动设置优先级，或切换到低频、低优先级的后台运行方式。
-- **服务与启动项**：查看 launchd 任务并更改当前用户的任务，管理登录时启动的项目。
+- **服务与启动项** 查看 launchd 任务的登录、开机和定时触发条件，更改当前账户的任务，管理登录时启动的项目。
 - **桌面监控** 可用列表、曲线、仪表或横条显示读数。支持自定义数值颜色，超过阈值时显示警示色。有风扇的机型可显示最高转速或指定风扇的转速。
 - **菜单栏与快捷键**：图标实时显示 CPU 占用，右键点按可暂停刷新、运行新任务或退出，关闭窗口后可在后台继续记录；在任意程序中按 <kbd>⌃</kbd>+<kbd>⌥</kbd>+<kbd>Esc</kbd> 显示或隐藏窗口，组合键可更改。
 - **AI 访问**：开启后，本机的 AI 客户端可通过 MCP 只读查询进程、性能、历史记录、服务与启动项，默认关闭。
@@ -126,7 +129,7 @@ open target/release/bundle/Argus.app
 
 ## 与上游的关系
 
-本仓库从 [Ray-lea/Argus 的 `acddf326`](https://github.com/Ray-lea/Argus/commit/acddf326) 分叉。Mac 版 0.9.1 移植了[上游 v0.9.1](https://github.com/Ray-lea/Argus/releases/tag/v0.9.1) 中适用的功能和修复，继续独立维护采集、AppKit 窗口、历史计量与更新渠道。
+本仓库从 [Ray-lea/Argus 的 `acddf326`](https://github.com/Ray-lea/Argus/commit/acddf326) 分叉。当前分支已移植[上游 v0.9.2](https://github.com/Ray-lea/Argus/releases/tag/v0.9.2) 中适用于 Mac 的功能和修复，独立维护采集、AppKit 窗口、历史计量与更新渠道。
 
 - Windows 版请前往[上游仓库](https://github.com/Ray-lea/Argus)或[官网](https://argustask.com/)下载，其介绍见[上游的 README](../README.md)。
 - Mac 版的问题请提交到[本仓库的 Issues](https://github.com/omsd512-W/Argus-macos/issues/new?template=01-macos.yml)，不要提交到上游仓库。
@@ -148,7 +151,9 @@ open target/release/bundle/Argus.app
 
 ## English
 
-Argus for Mac is a community port of [Argus](https://github.com/Ray-lea/Argus) for Apple silicon running macOS 13 or later. Version 0.9.1 brings selected upstream changes to the Mac. Star processes, search for several names with `|`, inspect unified memory and GPU charts, or add fan speeds to the desktop monitor. The app also tracks CPU, disk, network, power, battery and process history. It runs without root, has no telemetry and supports 14 languages. Optional read-only MCP access is off by default.
+Argus for Mac is a community port of [Argus](https://github.com/Ray-lea/Argus) for Apple silicon running macOS 13 or later. Star processes, inspect unified memory and GPU charts, or add fan speeds to the desktop monitor. The app also tracks CPU, disk, network, power, battery and process history. It runs without root, has no telemetry and supports 14 languages. Optional read-only MCP access is off by default.
+
+Build this branch from source to try the changes ported from upstream v0.9.2. Compare applications in a CPU and memory treemap, search command lines for your own processes, check executable signatures offline, and pinch or swipe through history charts.
 
 [Download the latest stable release](https://github.com/omsd512-W/Argus-macos/releases/latest), unzip it and move `Argus.app` to Applications. The app is signed ad hoc and has not been notarized by Apple. If macOS blocks the first launch, choose **Open Anyway** under **System Settings → Privacy & Security**. In-app updates only offer stable releases.
 
