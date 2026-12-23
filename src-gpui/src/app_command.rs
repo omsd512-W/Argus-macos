@@ -15,6 +15,7 @@ use crate::settings::{
 };
 use crate::tasks::{TaskError, TaskOptions};
 use crate::updater::{InstallError, UpdateStatus};
+use argus_app::ports::PathPicker;
 use argus_app::preferences::Preferences;
 use argus_app::settings::transfer::{ImportedConfig, TransferError, TransferOp};
 use argus_core::actions::{ActionError, IoPriority, MemoryPriority, Priority, TreeKillReport};
@@ -813,10 +814,7 @@ pub enum AppCommand {
     FindLockers {
         paths: Vec<String>,
     },
-    PickPath {
-        folder: bool,
-        task: Option<bool>,
-    },
+    PickPath(PathPicker),
     ExportConfig {
         path: PathBuf,
         preferences: Preferences,
@@ -1244,7 +1242,7 @@ impl AppCommand {
             Self::ListConnections => "list_connections",
             Self::CloseConnection { .. } => "close_connection",
             Self::FindLockers { .. } => "find_lockers",
-            Self::PickPath { .. } => "pick_path",
+            Self::PickPath(_) => "pick_path",
             Self::ExportConfig { .. } => "export_config",
             Self::ReadConfigImport { .. } => "read_config_import",
             Self::ApplyImportedSettings { .. } => "apply_imported_settings",
@@ -1728,7 +1726,11 @@ impl AppCommand {
                 "remotePort": remote_port,
             }),
             Self::FindLockers { paths } => json!({ "paths": paths }),
-            Self::PickPath { folder, task } => json!({ "folder": folder, "task": task }),
+            Self::PickPath(PathPicker::HistoryFolder) => json!({ "folder": true, "history": true }),
+            Self::PickPath(picker) => json!({
+                "folder": picker.is_folder(),
+                "task": (*picker == PathPicker::TaskProgram).then_some(true),
+            }),
             _ => json!({}),
         }
     }
@@ -1813,10 +1815,15 @@ impl AppCommand {
             "find_lockers" => Self::FindLockers {
                 paths: arg_or_default(args, "paths"),
             },
-            "pick_path" => Self::PickPath {
-                folder: arg_or_default(args, "folder"),
-                task: arg_or_default(args, "task"),
-            },
+            "pick_path" => Self::PickPath(if arg_or_default(args, "history") {
+                PathPicker::HistoryFolder
+            } else if arg_or_default(args, "folder") {
+                PathPicker::CheckFolder
+            } else if arg_or_default(args, "task") {
+                PathPicker::TaskProgram
+            } else {
+                PathPicker::CheckFile
+            }),
             "batch" => Self::ProcessBatch(ProcessBatchRequest {
                 kind: "end".into(),
                 operation: BatchOperation::KillProcess { force: false },

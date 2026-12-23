@@ -456,9 +456,9 @@ pub fn execute(host: &Host, command: AppCommand) -> Result<AppReply, HostActionE
         AppCommand::FindLockers { paths } => {
             Ok(AppReply::LockReport(commands::find_lockers(paths)?))
         }
-        AppCommand::PickPath { folder, task } => Ok(AppReply::OptionalText(commands::pick_path(
-            host, folder, task,
-        ))),
+        AppCommand::PickPath(picker) => {
+            Ok(AppReply::OptionalText(commands::pick_path(host, picker)))
+        }
         AppCommand::ExportConfig { path, preferences } => {
             commands::export_config(host, path, preferences)?;
             Ok(AppReply::Unit)

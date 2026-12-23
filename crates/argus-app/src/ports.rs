@@ -29,6 +29,21 @@ pub trait GraphicsPort: Send + Sync {
     fn list_adapters(&self, refresh: bool) -> Vec<SelectedAdapter>;
 }
 
+/// What a native path picker is choosing, including the purpose of a folder.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PathPicker {
+    CheckFile,
+    CheckFolder,
+    TaskProgram,
+    HistoryFolder,
+}
+
+impl PathPicker {
+    pub fn is_folder(self) -> bool {
+        matches!(self, Self::CheckFolder | Self::HistoryFolder)
+    }
+}
+
 /// Port for desktop shell integration, URL/folder opening, file dialogs, and
 /// main-window/tray visual synchronization.
 pub trait ShellPort: Send + Sync {
@@ -36,7 +51,7 @@ pub trait ShellPort: Send + Sync {
     fn open_folder(&self, dir: &Path) -> Result<(), String>;
     fn reveal_in_explorer(&self, path: &str) -> Result<(), String>;
     fn open_services_console(&self) -> Result<(), String>;
-    fn pick_path(&self, folder: bool, task: Option<bool>) -> Option<String>;
+    fn pick_path(&self, picker: PathPicker) -> Option<String>;
     fn apply_language(&self);
     fn apply_theme(&self, theme: Theme);
     fn apply_tray(&self, settings: &Settings);

@@ -15,7 +15,9 @@ use crate::settings::{Settings, TaskbarMonitor, Theme};
 use argus_app::commands as app_commands;
 #[cfg(windows)]
 use argus_app::ports::PrivilegedReply;
-use argus_app::ports::{PrivilegeRouter, PrivilegedOperation, PrivilegedRoute, ShellPort};
+use argus_app::ports::{
+    PathPicker, PrivilegeRouter, PrivilegedOperation, PrivilegedRoute, ShellPort,
+};
 use argus_core::actions::ActionError;
 use argus_core::handles::HandleReport;
 use argus_core::{os_message, tr};
@@ -92,9 +94,9 @@ impl ShellPort for HostShellPort<'_> {
             .map_err(|e| os_message::io_error(&e))
     }
 
-    fn pick_path(&self, folder: bool, task: Option<bool>) -> Option<String> {
-        let dialog = rfd::FileDialog::new().set_title(picker_title(folder, task));
-        let picked = if folder {
+    fn pick_path(&self, picker: PathPicker) -> Option<String> {
+        let dialog = rfd::FileDialog::new().set_title(picker_title(picker));
+        let picked = if picker.is_folder() {
             dialog.pick_folder()
         } else {
             dialog.pick_file()
@@ -354,13 +356,12 @@ pub fn open_log_dir(app: &Host) -> Result<(), String> {
 }
 
 /// What a picker asks for.
-fn picker_title(folder: bool, task: Option<bool>) -> String {
-    if folder {
-        tr!("host.pickFolder")
-    } else if task.unwrap_or(false) {
-        tr!("host.pickTask")
-    } else {
-        tr!("host.pickFile")
+fn picker_title(picker: PathPicker) -> String {
+    match picker {
+        PathPicker::CheckFile => tr!("host.pickFile"),
+        PathPicker::CheckFolder => tr!("host.pickFolder"),
+        PathPicker::TaskProgram => tr!("host.pickTask"),
+        PathPicker::HistoryFolder => tr!("settings.data.history.place.pick"),
     }
 }
 
@@ -368,9 +369,9 @@ fn picker_title(folder: bool, task: Option<bool>) -> String {
 /// as [`pick_path`] does, would hold up the main thread's queue meanwhile: the
 /// interface, the menu bar icon and the hotkey would stand still.
 #[cfg(target_os = "macos")]
-pub async fn pick_path_in_sheet(folder: bool, task: Option<bool>) -> Option<String> {
-    let dialog = rfd::AsyncFileDialog::new().set_title(picker_title(folder, task));
-    let picked = if folder {
+pub async fn pick_path_in_sheet(picker: PathPicker) -> Option<String> {
+    let dialog = rfd::AsyncFileDialog::new().set_title(picker_title(picker));
+    let picked = if picker.is_folder() {
         dialog.pick_folder().await
     } else {
         dialog.pick_file().await
@@ -379,8 +380,8 @@ pub async fn pick_path_in_sheet(folder: bool, task: Option<bool>) -> Option<Stri
 }
 
 /// Native file or folder picker.
-pub fn pick_path(_app: &Host, folder: bool, task: Option<bool>) -> Option<String> {
-    app_commands::pick_path(&HostShellPort(None), folder, task)
+pub fn pick_path(_app: &Host, picker: PathPicker) -> Option<String> {
+    app_commands::pick_path(&HostShellPort(None), picker)
 }
 
 #[cfg(test)]
@@ -395,6 +396,43 @@ mod tests {
     use crate::updater;
     use argus_core::history as core_history;
     use std::time::Duration;
+
+    #[test]
+    fn native_pickers_keep_their_purpose_and_localized_title() {
+        use crate::app_command::RequestMeta;
+        use argus_core::i18n;
+
+        crate::catalog::register();
+        for (purpose, folder, key) in [
+            (PathPicker::CheckFile, false, "host.pickFile"),
+            (PathPicker::CheckFolder, true, "host.pickFolder"),
+            (PathPicker::TaskProgram, false, "host.pickTask"),
+            (
+                PathPicker::HistoryFolder,
+                true,
+                "settings.data.history.place.pick",
+            ),
+        ] {
+            let request = AppCommand::PickPath(purpose);
+            let args = request.skipped_args(&RequestMeta::default());
+            let (AppCommand::PickPath(actual), _) =
+                AppCommand::from_test_control(request.command_name(), &args).unwrap()
+            else {
+                panic!("expected a path picker");
+            };
+            assert_eq!(actual, purpose);
+            assert_eq!(actual.is_folder(), folder);
+            assert_eq!(picker_title(actual), i18n::text(key));
+        }
+        for locale in i18n::Locale::ALL {
+            let history = i18n::text_in(locale, "settings.data.history.place.pick");
+            assert_ne!(
+                history,
+                i18n::text_in(locale, "host.pickFolder"),
+                "{locale:?}"
+            );
+        }
+    }
 
     #[cfg(target_os = "macos")]
     #[test]

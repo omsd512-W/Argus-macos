@@ -2,6 +2,7 @@
 //! and ending them (the desktop's own Explorer is restarted instead).
 use super::*;
 use crate::explorer::Identity;
+use argus_app::ports::PathPicker;
 use argus_core::filelock::{LockReport, Locker};
 
 #[derive(Debug, PartialEq)]
@@ -680,8 +681,13 @@ impl Desktop {
         if self.options.fixture.is_some() {
             return;
         }
+        let picker = if folder {
+            PathPicker::CheckFolder
+        } else {
+            PathPicker::CheckFile
+        };
         self.request(
-            crate::app_command::AppCommand::PickPath { folder, task: None },
+            crate::app_command::AppCommand::PickPath(picker),
             None,
             crate::app_command::RequestMeta::default(),
             window,

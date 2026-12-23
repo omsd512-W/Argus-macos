@@ -316,12 +316,22 @@ try {
   }
   await checkTreemapTargets(processes);
   await checkMouseExit();
+  // The fixture records the picker request instead of opening a system sheet.
+  const settings = JSON.parse(readFileSync(resolve(root, "locales/en-US/settings.json"), "utf8"));
+  await inspect({ page: "settings", settingsSection: "data", pointerOutside: true });
+  await audit("history-settings");
+  await inspect({ formValues: { settingsSearch: settings.data.history.place.title } });
+  await audit("history-place");
+  const pickedFolder = await inspect({ clickAnchor: "history-change-dir" });
+  assert.equal(pickedFolder.skippedRequest?.command, "pick_path");
+  assert.deepEqual(pickedFolder.skippedRequest.args, { folder: true, history: true });
+  await inspect({ formValues: { settingsSearch: "" } });
   // The fixture replaces the updater so a manual check never goes online.
   // Draw the hidden page to place the hit targets before clicking the button.
   await inspect({ page: "about", language: "en-US", data: { updates: { state: "idle" } } });
   await audit("about-update-check");
   assert.equal((await inspect({ clickAnchor: "about-check-update" })).skippedRequest?.command, "check_update");
-  const status = JSON.parse(readFileSync(resolve(root, "locales/en-US/settings.json"), "utf8")).update.status;
+  const status = settings.update.status;
   const checked = await inspect({ data: { updates: { state: "upToDate", checksEnded: 1 } } });
   assert.ok(checked.toasts.includes(status.upToDate), JSON.stringify(checked.toasts));
   await inspect({ data: { updates: { state: "ready", version: "9.9.9", checksEnded: 1 } } });

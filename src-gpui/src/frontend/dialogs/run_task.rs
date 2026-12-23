@@ -2,6 +2,7 @@
 //! confirmation modal (`kind == "taskDanger"`).
 
 use super::*;
+use argus_app::ports::PathPicker;
 use gpui_kit::component::dialog::Dialog;
 use widgets::{ButtonExt, Field, Tone};
 
@@ -583,10 +584,7 @@ impl Desktop {
                                                         }
                                                         this.overlay.busy.insert("pick".into());
                                                         this.request(
-                                                            crate::app_command::AppCommand::PickPath {
-                                                                folder: false,
-                                                                task: Some(true),
-                                                            },
+                                                            crate::app_command::AppCommand::PickPath(PathPicker::TaskProgram),
                                                             None,
                                                             crate::app_command::RequestMeta::default(),
                                                             window,

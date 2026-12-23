@@ -33,8 +33,8 @@ use argus_core::{ProcessBirthMs, os_message, tr};
 use crate::config::{BuildKind, manifest};
 use crate::explorer::{self, RestartError};
 use crate::ports::{
-    GraphicsPort, KernelSensorError, PrivilegeRouter, PrivilegedOperation, PrivilegedReply,
-    PrivilegedRoute, ShellPort,
+    GraphicsPort, KernelSensorError, PathPicker, PrivilegeRouter, PrivilegedOperation,
+    PrivilegedReply, PrivilegedRoute, ShellPort,
 };
 use crate::preferences::Preferences;
 use crate::sampler::{ClearHistoryError, Control, Sampler, StorageController};
@@ -1753,8 +1753,8 @@ pub fn find_lockers(
     )
 }
 
-pub fn pick_path(shell: &dyn ShellPort, folder: bool, task: Option<bool>) -> Option<String> {
-    shell.pick_path(folder, task)
+pub fn pick_path(shell: &dyn ShellPort, picker: PathPicker) -> Option<String> {
+    shell.pick_path(picker)
 }
 
 #[cfg(test)]

@@ -48,15 +48,15 @@ impl CommandBackend for LiveCommandBackend {
             return self.dispatch_on_main(command, cx);
         }
         #[cfg(target_os = "macos")]
-        if let AppCommand::PickPath { folder, task } = command {
-            let picked = commands::pick_path_in_sheet(folder, task);
+        if let AppCommand::PickPath(picker) = command {
+            let picked = commands::pick_path_in_sheet(picker);
             return DispatchOutcome::Deferred(
                 cx.foreground_executor()
                     .spawn(async move { Ok(AppReply::OptionalText(picked.await)) }),
             );
         }
         let host = self.host.clone();
-        if matches!(command, AppCommand::PickPath { .. }) {
+        if matches!(command, AppCommand::PickPath(_)) {
             // `rfd::FileDialog` requires a COM STA apartment; spawn a dedicated
             // STA thread instead of running on GPUI's background pool.
             let (tx, rx) = smol::channel::bounded(1);

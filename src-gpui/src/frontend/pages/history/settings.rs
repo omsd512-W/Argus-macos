@@ -7,6 +7,7 @@ use super::super::settings::short_time;
 use super::*;
 use crate::frontend::widgets::{ButtonExt, Tone};
 use argus_app::commands::HistoryUsageView;
+use argus_app::ports::PathPicker;
 use argus_core::history::{HistoryDetail, RecordGroups, WriteFailure};
 
 /// What keeps the records from their folder, as the notice and the card say it.
@@ -630,21 +631,22 @@ impl Desktop {
                 );
             }))
             .into_any_element();
+        let change_id = "history-change-dir";
         let change = self
             .btn(
-                "history-change-dir",
+                change_id,
                 label("settings.data.history.place.change"),
                 None,
                 Tone::Plain,
             )
+            .when(self.options.test, |button| {
+                button.child(layout::anchor_probe(change_id, self.nav.anchors.clone()))
+            })
             .inert(busy)
             .on_click(cx.listener(|this, _, window, cx| {
                 this.overlay.busy.insert("pickHistory".into());
                 this.request(
-                    crate::app_command::AppCommand::PickPath {
-                        folder: true,
-                        task: None,
-                    },
+                    crate::app_command::AppCommand::PickPath(PathPicker::HistoryFolder),
                     None,
                     crate::app_command::RequestMeta::default(),
                     window,
