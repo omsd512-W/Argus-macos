@@ -161,3 +161,62 @@ fn merged_process_blocks_split_by_size_and_are_checked_before_replacing_the_day(
     let _ = fs::remove_dir_all(&dir);
     let _ = fs::remove_dir_all(&dir2);
 }
+
+#[test]
+fn a_day_without_process_bytes_merges_only_if_no_frame_needs_them() {
+    for has_rows in [false, true] {
+        let dir = temp_dir("merge-v3-missing-proc");
+        let mut rec = HistoryRecorder::new(dir.clone());
+        rec.set_compression(false);
+        record_each(&mut rec, SEG_BASE, 6, |ts| {
+            if has_rows {
+                sample(ts, 600)
+            } else {
+                snapshot(ts, 20., Vec::new())
+            }
+        });
+        drop(rec);
+        let path = day_path(&dir, SEG_DAY);
+        let before = fs::read(&path).unwrap();
+        assert!(before.starts_with(V3_MAGIC));
+        maintenance::remove_if_exists(&path.with_extension("proc")).unwrap();
+        let merged = minute::merge(&dir, SEG_DAY, 20);
+        if has_rows {
+            assert_eq!(merged.unwrap_err().kind(), io::ErrorKind::InvalidData);
+            assert_eq!(fs::read(&path).unwrap(), before);
+        } else {
+            merged.unwrap();
+            assert!(minute::is_merged(&path).unwrap());
+            assert!(frame(&dir, SEG_BASE).unwrap().processes.is_empty());
+        }
+        fs::remove_dir_all(&dir).unwrap();
+    }
+}
+
+#[test]
+fn a_day_ended_before_it_sealed_process_rows_merges_from_its_tail() {
+    // Five frames that only reached `.tail`: the writer creates `.proc` with the first
+    // process rows it seals, so a day that ended before then has none.
+    let src = temp_dir("merge-without-proc-src");
+    let mut rec = HistoryRecorder::new(src.clone());
+    segment(&mut rec, seg(0), 6, 600);
+    assert!(!day_path(&src, SEG_DAY).with_extension("proc").exists());
+    let dir = temp_dir("merge-without-proc");
+    copy_day(&src, &dir, &WITH_TAILS);
+    drop(rec);
+    let _ = fs::remove_dir_all(&src);
+
+    let path = day_path(&dir, SEG_DAY);
+    assert!(path.with_extension("tail").exists());
+    minute::merge(&dir, SEG_DAY, 20).expect("a day without .proc merges");
+    assert!(minute::is_merged(&path).unwrap());
+    assert!(!path.with_extension("tail").exists());
+    forget(&dir);
+    let merged = frame(&dir, SEG_BASE).expect("the tail's frames are kept");
+    assert!(
+        merged.processes.iter().any(|p| p.name == "Contoso.exe"),
+        "{:?}",
+        merged.processes
+    );
+    let _ = fs::remove_dir_all(&dir);
+}

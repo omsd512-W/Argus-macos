@@ -136,11 +136,14 @@ pub(in crate::history) fn merge_legacy_v4(dir: &Path, day: i64, cap: u32) -> io:
     }
     let mut bytes = Vec::new();
     (&mut primary).take(len as u64).read_to_end(&mut bytes)?;
-    idx.scan(
-        &bytes,
-        fs::metadata(path.with_extension("proc"))?.len(),
-        None,
-    );
+    // A missing sidecar has no rows. The index still rejects any frame
+    // that refers to process bytes beyond that length.
+    let proc_len = match fs::metadata(path.with_extension("proc")) {
+        Ok(meta) => meta.len(),
+        Err(e) if e.kind() == io::ErrorKind::NotFound => 0,
+        Err(e) => return Err(e),
+    };
+    idx.scan(&bytes, proc_len, None);
     drop(primary);
     if idx.valid != len || idx.limited || idx.frames.is_empty() {
         return Err(invalid());

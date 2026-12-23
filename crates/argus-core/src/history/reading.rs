@@ -233,6 +233,9 @@ impl DayRead {
                 let plen =
                     usize::try_from(b.offset.checked_add(b.len as u64)?.checked_sub(a.offset)?)
                         .ok()?;
+                if plen == 0 {
+                    return Some((a.offset, Vec::new()));
+                }
                 Some((a.offset, read_slice(&side, a.offset, plen)?))
             });
             if let Some((pbase, pbytes)) = slice {
