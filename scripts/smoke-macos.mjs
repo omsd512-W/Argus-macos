@@ -72,12 +72,14 @@ async function checkLayouts() {
     const expected = JSON.parse(readFileSync(resolve(locales, language, "processes.json"), "utf8")).featured.title;
     for (const [fontSize, theme] of [[13, "light"], [20, "dark"]]) {
       const label = language + "-" + fontSize;
-      await inspect({ page: "processes", language, theme, fontSize, pointerOutside: true, query: "" });
+      await inspect({ page: "processes", view: "list", language, theme, fontSize, pointerOutside: true, query: "" });
       assert.equal((await inspect({ dialog: "featured" })).dialog.title, expected, label);
       await audit(label + "-featured");
       const { dialog, height } = await inspect({ passive: true });
       assert.ok(dialog.height > 0 && dialog.top >= 0 && dialog.top + dialog.height <= height + 1, label);
       await inspect({ dismiss: true });
+      await inspect({ view: "treemap", treemapMode: "sideBySide" });
+      await audit(label + "-treemap");
       await inspect({ page: "about" });
       await audit(label + "-about");
     }
@@ -87,15 +89,64 @@ async function checkLayouts() {
 try {
   const processes = ["Contoso", "Contoso Helper", "Worker", "Finder"].map((name, i) => ({
     name, pid: i + 20, createTime: 100 + i, cpu: 6 - i, path: `/Applications/${name}.app/Contents/MacOS/${name}`,
+    netReceived: 2048, netSent: 1024, privateWs: (4 - i) * 1024 ** 3,
   }));
+  processes[0].appId = "20:100";
+  processes[1].appId = "20:100";
+  processes[0].listedApp = true;
+  processes[2].commandLine = "Worker sync.js --port 4200";
   await inspect({ page: "processes", view: "list", motion: "off", uiMotion: "off", details: "closed" });
   await inspect({ sample: { set: { "/processes": processes, "/system/processCount": processes.length } } });
   const ids = async (query, preference) => (await inspect({ query, preference })).visibility.pids;
+  assert.deepEqual(await ids("SYNC.JS"), [22]);
+  assert.deepEqual(await ids("4200"), []);
+  // Column totals include filtered rows and use the selected rate units.
+  const processColumns = { selected: ["name", "net", "netReceived", "netSent"], autoWidth: true, fullWidth: false };
+  for (const [netUnit, expected] of [
+    ["bytes", ["12 KB/s", "8 KB/s", "4 KB/s"]],
+    ["bits", ["98.3 Kbps", "65.5 Kbps", "32.8 Kbps"]],
+  ]) {
+    await ids("worker", { processColumns, netUnit });
+    send({ inspectColumns: netUnit });
+    const { totals } = (await waitFor("ui-process-columns", netUnit)).state;
+    // macOS selects the decimal separator independently of the UI language.
+    const rates = [totals.net, totals.netReceived, totals.netSent].map(value => value.replace(/[,٫]/, "."));
+    assert.deepEqual(rates, expected);
+  }
+  await inspect({ preference: { netUnit: "bytes", processColumns: null } });
   assert.deepEqual(await ids("worker|finder"), [22, 23]);
   assert.deepEqual(await ids(" | | "), [20, 21, 22, 23]);
   assert.deepEqual(await ids("", { "processes.featured": ["contoso"], "processes.featuredOnly": true }), [20, 21]);
   assert.deepEqual(await ids("helper|finder"), [21]);
   assert.deepEqual(await ids("finder", { "processes.featuredOnly": false }), [23]);
+  await inspect({ query: "", view: "apps", pointerOutside: true });
+  const picked = await inspect({ keys: ["cmd-a"] });
+  assert.equal(picked.pickedRows.length, 3);
+  await inspect({ view: "treemap", treemapMode: "sideBySide" });
+  await audit("treemap-side");
+  const distribution = await inspect({ passive: true });
+  assert.deepEqual(distribution.pickedRows, []);
+  assert.equal(distribution.selectedRow, picked.selectedRow);
+  assert.deepEqual((await inspect({ keys: ["cmd-a", "shift-down"] })).pickedRows, []);
+  const { panel, blocks } = distribution.treemap;
+  assert.ok(panel[0] > 0 && panel[1] > 0);
+  assert.equal(blocks.cpu[0].title, "Contoso");
+  assert.equal(blocks.cpu[0].members, 2);
+  assert.equal(blocks.cpu[0].value, "11%");
+  assert.equal(blocks.memory[0].title, "Contoso");
+  assert.equal(blocks.memory[0].members, 2);
+  await inspect({ hoverAnchor: "treemap-tile:cpu:0" });
+  await audit("treemap-hover");
+  assert.equal((await inspect({ passive: true })).treemap.card, "Contoso");
+  assert.equal((await inspect({ clickAnchor: "treemap-tile:cpu:0" })).selectedRow, "Contoso");
+  await inspect({ treemapMode: "stacked", query: "sync.js" });
+  await audit("treemap-stacked");
+  const stacked = await inspect({ passive: true });
+  assert.ok(stacked.treemap.panel[0] > panel[0] && stacked.treemap.panel[1] < panel[1]);
+  assert.equal(stacked.treemap.blocks.cpu[0].title, "Worker");
+  assert.equal((await inspect({ treemapMode: "cpu" })).treemap.blocks.memory, undefined);
+  assert.equal((await inspect({ treemapMode: "memory" })).treemap.blocks.cpu, undefined);
+  await inspect({ view: "list", query: "finder" });
   const selected = await inspect({ selectRow: 0 });
   assert.ok(selected.selectedRow);
   assert.deepEqual(selected.details, { mode: "closed", shown: false });
