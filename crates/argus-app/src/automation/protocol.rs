@@ -5,13 +5,14 @@
 //! different versions meet after an update the instance has not restarted
 //! for, or when a portable copy and an installed one share an identifier.
 //! `PROTOCOL` changes whenever a query or an answer changes shape (at most
-//! once between releases), and an instance refuses a request of another
-//! protocol before reading it, so that neither side misreads the other.
+//! once between releases). An instance refuses unknown protocols before
+//! reading the query. A bridge still running after a Mac app update may
+//! also send the previous, keys-only request format.
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-pub const PROTOCOL: u32 = 1;
+pub const PROTOCOL: u32 = 2;
 /// The longest request the instance reads.
 pub const MAX_REQUEST: usize = 64 * 1024;
 /// The longest reply the bridge reads.
@@ -51,7 +52,7 @@ pub enum Query {
         to: i64,
     },
     HistorySeries {
-        keys: Vec<String>,
+        metrics: SeriesMetrics,
         from: i64,
         to: i64,
         points: usize,
@@ -78,6 +79,26 @@ pub enum Query {
         limit: usize,
     },
     Startup,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum SeriesMetrics {
+    Keys(Vec<String>),
+    Adapter(String),
+}
+
+impl SeriesMetrics {
+    // Both the bridge and the instance validate the selection before reading history.
+    pub(super) fn validate(&self) -> Result<(), &'static str> {
+        match self {
+            Self::Keys(keys) if !(1..=8).contains(&keys.len()) => {
+                Err("Ask for one to eight metric keys.")
+            }
+            Self::Adapter(name) if name.trim().is_empty() => Err("Provide an adapter name."),
+            _ => Ok(()),
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -120,13 +141,30 @@ impl Reply {
     }
 }
 
-/// Reads a request, refusing one of another protocol before its query: a
+/// Reads a request, refusing an unknown protocol before its query: a
 /// newer bridge may ask what this instance cannot parse.
 pub fn read_request(bytes: &[u8]) -> Result<Request, Reply> {
-    let value: Value = serde_json::from_slice(bytes)
+    let mut value: Value = serde_json::from_slice(bytes)
         .map_err(|_| Reply::refused(Refusal::Invalid, "The request is not JSON."))?;
     match value.get("protocol").and_then(Value::as_u64) {
         Some(protocol) if protocol == u64::from(PROTOCOL) => {}
+        Some(1) if cfg!(target_os = "macos") => {
+            // The only changed request in v2 nests `keys` under `metrics`.
+            // Keep the same strict field validation after translation.
+            if let Some(query) = value.get_mut("query").and_then(Value::as_object_mut)
+                && query.get("kind").and_then(Value::as_str) == Some("historySeries")
+            {
+                if query.contains_key("metrics") {
+                    return Err(Reply::refused(
+                        Refusal::Invalid,
+                        "Expected v1 history keys.",
+                    ));
+                }
+                if let Some(keys) = query.remove("keys") {
+                    query.insert("metrics".into(), serde_json::json!({"keys": keys}));
+                }
+            }
+        }
         _ => {
             return Err(Reply::refused(
                 Refusal::Protocol,
@@ -210,6 +248,34 @@ mod tests {
             panic!("accepted");
         };
         assert_eq!(reason, Refusal::Protocol);
+    }
+
+    #[test]
+    #[cfg(target_os = "macos")]
+    fn a_running_v1_bridge_can_still_read_metrics_after_an_update() {
+        let mut request = json!({"protocol": 1, "query": {
+            "kind": "historySeries", "keys": ["cpu"], "from": 0, "to": 10000, "points": 2
+        }});
+        let read = |value: &Value| read_request(&serde_json::to_vec(value).unwrap());
+        assert_eq!(
+            read(&request).unwrap().query,
+            Query::HistorySeries {
+                metrics: SeriesMetrics::Keys(vec!["cpu".into()]),
+                from: 0,
+                to: 10000,
+                points: 2,
+            }
+        );
+        request["query"]["metrics"] = json!({"adapter": "Wi-Fi"});
+        assert!(matches!(
+            read(&request),
+            Err(Reply::Refused {
+                reason: Refusal::Invalid,
+                ..
+            })
+        ));
+        request["query"] = json!({"kind": "overview"});
+        assert_eq!(read(&request).unwrap().query, Query::Overview);
     }
 
     #[test]

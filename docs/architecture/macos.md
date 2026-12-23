@@ -370,6 +370,8 @@ Windows 把移动的曲线交给系统合成器，画面更新时只处理变化
 
 AI 访问与 Windows 共用 `automation.rs`，管道换成数据目录中的 Unix 域套接字 `ai-access.sock`（`src-gpui/src/user_socket.rs`），权限为 0600，仅在开启期间存在。套接字的路径最长 103 字节，数据文件夹的路径过长时，改放在系统为用户准备的临时文件夹中。
 
+AI 客户端通过 `get_history_series` 查询历史读数时，可用 `adapter` 指定网卡的完整显示名称，同时读取接收和发送速率。多张网卡同名时用 `list_history_metrics` 中的键区分。新版桥接程序使用第 2 版协议，升级后仍可接收第 1 版桥接程序按键查询的请求。
+
 两端都用 `getpeereid` 核对对方是同一用户，客户端名称由 `LOCAL_PEERPID` 得到的进程查出。路径中的用户文件夹写作 `~`；窗口标题、句柄数量与 GPU 专用内存在 macOS 上不提供，回答为 `null`。
 
 关于页的仓库、“下载”与“问题反馈”指向 Mac 版自己的仓库（`updater::SOURCE_REPO`），反馈使用其中的 `01-macos.yml` 表单；其余表单来自上游，内容针对 Windows。官网没有 Mac 版，标注为上游官网，只保留使用指南与更新日志。
