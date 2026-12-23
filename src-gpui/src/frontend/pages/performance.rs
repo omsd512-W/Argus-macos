@@ -18,6 +18,7 @@ use battery_npu::{battery_state, npu_percent};
 use charts::{ChartHeight, Line, Look, MetricFormat, Scale};
 use cpu::{CoreKind, has_die_temperature};
 pub(in crate::frontend) use cpu::{KERNEL_TIME, cpu_power, cpu_temperature};
+pub(super) use disk::disk_kind;
 use rail_view::Device;
 #[cfg(test)]
 use rail_view::{available_devices, selected_device};

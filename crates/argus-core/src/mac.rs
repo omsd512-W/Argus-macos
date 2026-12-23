@@ -1575,6 +1575,7 @@ fn drive(driver: IoObject) -> Option<Drive> {
                     "Apple Fabric" | "PCI" | "NVMe" => "nvme",
                     "USB" => "usb",
                     "SATA" => "sata",
+                    name if name.eq_ignore_ascii_case("iSCSI") => "iscsi",
                     _ => "other",
                 };
             }

@@ -1,4 +1,5 @@
 //! The process details pane: the selected row looked up in the snapshot, or this computer's parts.
+use super::performance::disk_kind;
 use super::*;
 use crate::frontend::charts::{bit_rate, byte_rate};
 use crate::frontend::units::{ByteUnit, ByteUnitExt, GIGA, link_speed};
@@ -2155,35 +2156,6 @@ pub(in crate::frontend) fn date_time(unix_ms: f64) -> String {
 /// A drive's capacity in the chosen byte units.
 fn capacity(bytes: f64) -> String {
     ByteUnit::current().capacity(bytes)
-}
-
-/// Media and bus of a disk: "SSD (NVMe)".
-fn disk_kind(info: &argus_core::hardware::DiskInfo) -> String {
-    let bus = match info.bus {
-        "nvme" => "NVMe",
-        "usb" => "USB",
-        "sata" => "SATA",
-        "ata" => "ATA",
-        "scsi" => "SCSI",
-        "sas" => "SAS",
-        "raid" => "RAID",
-        _ => "",
-    };
-    let media = match info.ssd {
-        Some(true) => "SSD".to_owned(),
-        Some(false) => "HDD".to_owned(),
-        None if info.removable => label("performance.disk.removableMedia"),
-        None => String::new(),
-    };
-    let bus = if bus.is_empty() {
-        String::new()
-    } else if theme::mac() && media.is_empty() {
-        // A drive in an enclosure does not tell its medium.
-        bus.to_owned()
-    } else {
-        format!("({bus})")
-    };
-    joined_with(" ", [media, bus])
 }
 
 #[cfg(test)]
