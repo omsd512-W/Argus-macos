@@ -47,6 +47,8 @@
     "hint@mac": "Argus kısa süreliğine kapanır ve yükleme bittiğinde aynı sayfada yeniden açılır.",
     "portable": "Taşınabilir sürüm otomatik olarak güncellenmez. Yeni sürümü sürüm sayfasından indirin.",
     "github": "GitHub'da görüntüle",
+    "website": "Tüm değişiklik günlüğünü web sitesinde görüntüle",
+    "website@mac": "Mac sürüm notlarını GitHub’da görüntüle",
     "install": "Yeniden başlat ve güncelle",
     "starting": "Başlatılıyor…",
     "download": "İndir",

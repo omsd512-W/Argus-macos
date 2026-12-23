@@ -48,6 +48,8 @@
     "hint@mac": "Argus se cierra brevemente y se vuelve a abrir en la misma página cuando finaliza la instalación.",
     "portable": "La versión portátil no se actualiza automáticamente. Descargue la nueva versión desde la página de lanzamiento.",
     "github": "Ver en GitHub",
+    "website": "Ver todos los cambios en el sitio web",
+    "website@mac": "Ver todas las novedades para Mac en GitHub",
     "install": "Reiniciar y actualizar",
     "starting": "Iniciando…",
     "download": "Descargar",

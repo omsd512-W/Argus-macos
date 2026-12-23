@@ -174,6 +174,18 @@ try {
   for (const page of ["performance", "history", "services", "startup", "network", "components", "settings", "about", "processes"]) {
     assert.equal((await inspect({ page })).page, page);
   }
+  // The fixture replaces the updater so a manual check never goes online.
+  // Draw the hidden page to place the hit targets before clicking the button.
+  await inspect({ page: "about", language: "en-US", data: { updates: { state: "idle" } } });
+  await audit("about-update-check");
+  assert.equal((await inspect({ clickAnchor: "about-check-update" })).skippedRequest?.command, "check_update");
+  const status = JSON.parse(readFileSync(resolve(root, "locales/en-US/settings.json"), "utf8")).update.status;
+  const checked = await inspect({ data: { updates: { state: "upToDate", checksEnded: 1 } } });
+  assert.ok(checked.toasts.includes(status.upToDate), JSON.stringify(checked.toasts));
+  await inspect({ data: { updates: { state: "ready", version: "9.9.9", checksEnded: 1 } } });
+  await audit("about-update-ready");
+  assert.equal((await inspect({ clickAnchor: "about-check-update" })).dialog?.kind, "update");
+  await inspect({ dismiss: true, pointerOutside: true });
   if (args.includes("--layout")) await checkLayouts();
   send({ exit: true });
   const limit = setTimeout(() => child.kill(), 15000);

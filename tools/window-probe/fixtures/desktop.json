@@ -11452,7 +11452,8 @@
     "error": null,
     "checkedAt": null,
     "source": null,
-    "portable": false
+    "portable": false,
+    "checksEnded": 0
   },
   "aiAccess": {
     "listening": false,
