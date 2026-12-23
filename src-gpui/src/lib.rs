@@ -599,6 +599,7 @@ pub fn shutdown_all(host: &native_runtime::HostServices) {
     automation::shutdown();
     flush_settings(host);
     host.app().sampler.shutdown();
+    host.app().signatures.shutdown();
     shell::shutdown(host);
     // Last: until here another instance must not take over the records.
     #[cfg(windows)]

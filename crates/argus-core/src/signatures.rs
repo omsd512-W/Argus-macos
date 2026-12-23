@@ -177,10 +177,11 @@ struct Files {
     enabled: bool,
     running: bool,
     closed: bool,
+    /// Checks already reading a file, including requests from the details pane.
+    in_flight: usize,
     /// `known` has results the cache file does not.
     unsaved: bool,
-    /// Counts `forget`: a look begun before one tells whoever asked, and is
-    /// not kept.
+    /// Invalidates outstanding checks on history deletion or shutdown timeout.
     era: u64,
 }
 
@@ -249,34 +250,38 @@ impl SignatureStore {
     /// Has the programs processes run checked in the background, or no
     /// longer: what is known stays, and `check` still answers.
     pub fn set_enabled(&self, enabled: bool) {
-        let start = {
-            let mut files = self.shared.lock();
-            if files.enabled == enabled {
-                return;
-            }
-            files.enabled = enabled;
-            if !enabled {
-                files.waiting.clear();
-                files.quick.clear();
-                files.whole.clear();
-            }
-            enabled && !std::mem::replace(&mut files.running, true)
-        };
-        if start {
-            let shared = self.shared.clone();
-            let started = std::thread::Builder::new()
-                .name("argus-signatures".into())
-                .spawn(move || shared.work());
-            if let Err(error) = started {
-                self.shared.lock().running = false;
-                crate::diagnostics::warn(
-                    "signature worker creation",
-                    crate::diagnostics::io(&error),
-                );
-            }
+        let mut files = self.shared.lock();
+        if files.closed || files.enabled == enabled {
+            return;
+        }
+        files.enabled = enabled;
+        if enabled {
+            self.start_worker(&mut files);
+        } else {
+            files.waiting.clear();
+            files.quick.clear();
+            files.whole.clear();
         }
         // Those waiting for an answer ask again.
         self.shared.told.fetch_add(1, Ordering::Release);
+    }
+
+    /// The worker also saves on-demand results when background checks are off.
+    fn start_worker(&self, files: &mut Files) {
+        if files.running || files.closed {
+            return;
+        }
+        let shared = self.shared.clone();
+        match std::thread::Builder::new()
+            .name("argus-signatures".into())
+            .spawn(move || shared.work())
+        {
+            Ok(_) => files.running = true,
+            Err(error) => crate::diagnostics::warn(
+                "signature worker creation",
+                crate::diagnostics::io(&error),
+            ),
+        }
     }
 
     /// Reuse the sampler's readings, including when the UI is hidden.
@@ -310,9 +315,41 @@ impl SignatureStore {
     /// large one that is not known.
     pub fn check(&self, path: &str) -> Arc<Signature> {
         self.shared.load();
-        self.shared
-            .look(path, true, false)
-            .expect("a whole read tells what the file is")
+        let Some(signature) = self.shared.look(path, true, false) else {
+            return Arc::new(Signature::unnamed(State::Unknown));
+        };
+        if self.shared.cache.is_some() {
+            let mut files = self.shared.lock();
+            if files.unsaved {
+                self.start_worker(&mut files);
+                self.shared.wake.notify_one();
+            }
+        }
+        signature
+    }
+
+    /// Stop accepting work and publish the last results before the host releases
+    /// its instance lock. A slow system signature check must not hold up quit
+    /// indefinitely. The disk lock in `save` serializes the final write with
+    /// a periodic save or a request to clear history.
+    pub fn shutdown(&self) {
+        let mut files = self.shared.lock();
+        files.closed = true;
+        files.enabled = false;
+        self.shared.wake.notify_all();
+        let (mut files, _) = self
+            .shared
+            .wake
+            .wait_timeout_while(files, Duration::from_secs(2), |files| {
+                files.running || files.in_flight != 0
+            })
+            .unwrap_or_else(|e| e.into_inner());
+        // Results that arrive after the final snapshot must not repopulate it.
+        if files.in_flight != 0 {
+            files.era = files.era.wrapping_add(1);
+        }
+        drop(files);
+        self.shared.save();
     }
 
     /// Forgets the programs seen, in the cache file as well: what is being
@@ -355,8 +392,9 @@ impl SignatureStore {
 
 impl Drop for SignatureStore {
     fn drop(&mut self) {
-        self.shared.lock().closed = true;
-        self.shared.wake.notify_all();
+        if !self.shared.lock().closed {
+            self.shutdown();
+        }
     }
 }
 
@@ -397,12 +435,13 @@ impl Shared {
         let key: Box<str> = path_key(path).into();
         let now = unix_ms();
         let (held, era) = {
-            let files = self.lock();
+            let mut files = self.lock();
             // A job can leave the queue just as history is cleared or a
             // details request finishes verifying the same file.
-            if queued && !files.waiting.contains(&key) {
+            if files.closed || (queued && !files.waiting.contains(&key)) {
                 return None;
             }
+            files.in_flight += 1;
             let held = files
                 .known
                 .get(&key)
@@ -413,6 +452,10 @@ impl Shared {
         let started = Instant::now();
         let told = (self.looks)(path, held.as_ref().map(|(stamp, _)| *stamp), whole);
         let mut files = self.lock();
+        files.in_flight -= 1;
+        if files.closed {
+            self.wake.notify_all();
+        }
         // Forgotten meanwhile (`forget`): what was asked for then is not kept.
         let forgotten = files.era != era;
         let (stamp, signature) = match told {
@@ -477,6 +520,7 @@ impl Shared {
             files.entries()
         };
         if let Err(error) = saved::write(path, entries) {
+            self.lock().unsaved = true;
             crate::diagnostics::file_failure("write signature cache", path, &error);
         }
     }
@@ -487,6 +531,8 @@ impl Shared {
         let mut files = self.lock();
         loop {
             if files.closed {
+                files.running = false;
+                self.wake.notify_all();
                 return Job::Close;
             }
             if let Some(path) = files.quick.pop_front() {
@@ -550,10 +596,7 @@ impl Shared {
                     self.save();
                     save_from = Instant::now() + SAVE_EVERY;
                 }
-                Job::Close => {
-                    self.save();
-                    return;
-                }
+                Job::Close => return,
             }
         }
     }
@@ -735,7 +778,7 @@ mod tests {
         let store = disk.store(Some(cache.clone()));
         store.check("app.exe");
         store.check("own.exe");
-        store.shared.save();
+        store.shutdown();
 
         let next = disk.store(Some(cache.clone()));
         assert_eq!(next.check("app.exe").state, State::Embedded);
@@ -748,6 +791,7 @@ mod tests {
         assert!(!cache.exists());
         next.check("app.exe");
         assert_eq!(disk.reads.load(Ordering::Relaxed), 4);
+        next.shutdown();
         std::fs::remove_dir_all(dir).unwrap();
     }
 
@@ -757,6 +801,71 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         dir
+    }
+
+    #[test]
+    fn details_and_background_results_survive_quit_between_saves() {
+        let dir = scratch("quit");
+        let cache = dir.join("signatures.json");
+        let disk = Arc::new(Disk::default());
+        disk.put("details", 20, State::Embedded);
+        disk.put("background", 10, State::Unsigned);
+        let store = disk.store(Some(cache.clone()));
+        // The details pane can be the only caller, with all marks hidden.
+        assert_eq!(store.check("details").state, State::Embedded);
+        let deadline = Instant::now() + PATIENT;
+        while !cache.is_file() {
+            assert!(Instant::now() < deadline, "the first check was not saved");
+            std::thread::sleep(Duration::from_millis(2));
+        }
+        assert!(!store.shared.lock().enabled);
+        store.set_enabled(true);
+        assert_eq!(told(&store, "background", Instant::now()), State::Unsigned);
+        assert_eq!(saved::read(&cache, unix_ms()).len(), 1);
+        store.shutdown();
+        store.shutdown();
+        assert!(!store.shared.lock().running);
+        assert_eq!(saved::read(&cache, unix_ms()).len(), 2);
+        assert!(!saved::staged(&cache).exists());
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn quit_waits_for_the_current_check_but_does_not_drain_the_queue() {
+        let dir = scratch("quit-race");
+        let cache = dir.join("signatures.json");
+        let (entered, looking) = std::sync::mpsc::channel();
+        let (finish, finishing) = std::sync::mpsc::channel();
+        let finishing = Mutex::new(finishing);
+        let store = SignatureStore::with(
+            Box::new(move |path, _, _| {
+                assert_eq!(path, "current");
+                entered.send(()).unwrap();
+                finishing.lock().unwrap().recv_timeout(PATIENT).unwrap();
+                Look::Checked(Stamp::default(), Signature::unnamed(State::Unsigned))
+            }),
+            false,
+            Some(cache.clone()),
+        );
+        store.set_enabled(true);
+        store.get_or_request("current", Instant::now());
+        looking.recv_timeout(PATIENT).unwrap();
+        store.get_or_request("queued", Instant::now());
+        std::thread::scope(|scope| {
+            scope.spawn(|| store.shutdown());
+            let (files, _) = store
+                .shared
+                .wake
+                .wait_timeout_while(store.shared.lock(), PATIENT, |files| !files.closed)
+                .unwrap();
+            assert!(files.closed);
+            drop(files);
+            finish.send(()).unwrap();
+        });
+        let entries = saved::read(&cache, unix_ms());
+        assert_eq!(entries.len(), 1);
+        assert_eq!(&*entries[0].path, "current");
+        std::fs::remove_dir_all(dir).unwrap();
     }
 
     #[test]
