@@ -488,11 +488,25 @@ fn the_idle_sweep_reclaims_decoded_system_minutes() {
     assert_eq!(s_v5_cold.ts, s_v5_warm.ts);
     assert_eq!(s_v5_cold.series["cpu"].mean, s_v5_warm.series["cpu"].mean);
 
+    // Both forget() and the idle sweep skip physical eviction while a different
+    // query holds the index lock. A cold v6 query must start with no v5 bytes.
+    let sweep = || {
+        let idle = std::time::Instant::now() + index::INDEX_IDLE_TTL + Duration::from_secs(1);
+        let give_up = std::time::Instant::now() + Duration::from_secs(15);
+        while Index::cached_decoded_sys_bytes_for_dir(&dir) > 0
+            && std::time::Instant::now() < give_up
+        {
+            index::sweep_index_cache_in_at(&dir, idle);
+            std::thread::yield_now();
+        }
+    };
+
     // Merged to `v6`: the cold query keeps the decoded minutes, the warm one gives the same
     // series, and the idle sweep reclaims them. Queries repeat while tests running alongside
     // hold the cache (a `forget` generation bump or a failed `try_lock`).
     minute::merge(&dir, DAY + 2, 20).unwrap();
     forget(&dir);
+    sweep();
     assert_eq!(Index::cached_decoded_sys_bytes_for_dir(&dir), 0);
     let mut s_v6_cold = series(&dir, base, base + 2 * MINUTE_MS, 10_000, base, &keys);
     let mut after_cold = Index::cached_decoded_sys_bytes_for_dir(&dir);
@@ -511,13 +525,7 @@ fn the_idle_sweep_reclaims_decoded_system_minutes() {
     assert_eq!(s_v6_cold.ts, s_v6_warm.ts);
     assert_eq!(s_v6_cold.series["cpu"].mean, s_v6_warm.series["cpu"].mean);
 
-    let idle =
-        std::time::Instant::now() + index::INDEX_IDLE_TTL + std::time::Duration::from_secs(1);
-    let give_up = std::time::Instant::now() + std::time::Duration::from_secs(15);
-    while Index::cached_decoded_sys_bytes_for_dir(&dir) > 0 && std::time::Instant::now() < give_up {
-        index::sweep_index_cache_in_at(&dir, idle);
-        std::thread::yield_now();
-    }
+    sweep();
     assert_eq!(
         Index::cached_decoded_sys_bytes_for_dir(&dir),
         0,
