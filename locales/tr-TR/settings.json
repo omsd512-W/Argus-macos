@@ -79,9 +79,11 @@
       "default": "Varsayılan sayfayı aç"
     },
     "closeToTray": {
-      "title": "Kapatıldığında sistem tepsisinde tut",
-      "title@mac": "Kapatıldığında menü çubuğunda tut",
-      "desc": "Gizliyken geçmiş ve kurallar çalışmaya devam eder.",
+      "title": "Pencere kapatıldığında arka planda çalışmaya devam et",
+      "desc": "Pencere kapatıldığında Argus arka planda kalır; görev çubuğu izleyicisi, masaüstü izleyicisi, geçmiş ve kurallar çalışmaya devam eder.",
+      "desc@mac": "Pencere kapanınca Argus menü çubuğunda kalır. Masaüstü izleyicisi, geçmiş ve kurallar çalışmaya devam eder.",
+      "off": "Pencere kapatıldığında Argus kapanır; görev çubuğu izleyicisi, masaüstü izleyicisi, geçmiş ve kurallar da durur.",
+      "off@mac": "Pencereyi kapatmak Argus’u kapatır. Masaüstü izleyicisi, geçmiş ve kurallar da durur.",
       "error": "Ayar kaydedilemedi: {error}"
     },
     "hideDockIcon": {
@@ -341,7 +343,7 @@
       "title": "Sistem tepsisindeyken yenileme hızı",
       "title@mac": "Menü çubuğundayken yenileme hızı",
       "desc": "Uzun aralıklar arka planda daha az maliyetlidir; ancak kuralların yeni başlatılan programlara uygulanması bir aralık kadar sürebilir ve 5 saniyenin üzerinde geçmiş daha seyrek kaydedilir. Masaüstü veya görev çubuğu izleyicisi gösterilirken örnekleme yenileme hızını izler.",
-      "desc@mac": "Uzun aralıklar arka planda daha az maliyetlidir; ancak kuralların yeni başlatılan programlara uygulanması bir aralık kadar sürebilir ve 5 saniyenin üzerinde geçmiş daha seyrek kaydedilir. Masaüstü izleyicisi gösterilirken örnekleme yenileme hızını izler."
+      "desc@mac": "Pencere kapatılıp Argus arka planda çalışırken veya pencere menü çubuğunda gizlendiğinde geçerlidir. Dock’a küçültülen pencere için ayrı bir aralık kullanılır. Uzun aralıklar arka planda daha az maliyetlidir; ancak kuralların yeni başlatılan programlara uygulanması bir aralık kadar sürebilir ve 5 saniyenin üzerinde geçmiş daha seyrek kaydedilir. Masaüstü izleyicisi gösterilirken örnekleme yenileme hızını izler."
     },
     "background": {
       "error": "Yenileme hızı kaydedilemedi: {error}",

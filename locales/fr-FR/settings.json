@@ -79,9 +79,11 @@
       "default": "Ouvrir la page par défaut"
     },
     "closeToTray": {
-      "title": "Conserver dans la zone de notification à la fermeture",
-      "title@mac": "Conserver dans la barre des menus à la fermeture",
-      "desc": "Lorsqu’il est masqué, Argus continue d’enregistrer l’historique et d’appliquer les règles.",
+      "title": "Continuer en arrière-plan après la fermeture",
+      "desc": "À la fermeture de la fenêtre, Argus reste en arrière-plan ; le moniteur de barre des tâches, le moniteur de bureau, l’historique et les règles continuent de fonctionner.",
+      "desc@mac": "À la fermeture de la fenêtre, Argus reste dans la barre des menus. Le moniteur de bureau, l’historique et les règles restent actifs.",
+      "off": "La fermeture de la fenêtre quitte Argus ; le moniteur de barre des tâches, le moniteur de bureau, l’historique et les règles s’arrêtent avec lui.",
+      "off@mac": "Fermer la fenêtre quitte Argus et arrête le moniteur de bureau, l’historique et les règles.",
       "error": "Impossible d’enregistrer le paramètre : {error}"
     },
     "hideDockIcon": {
@@ -341,7 +343,7 @@
       "title": "Actualisation dans la zone de notification",
       "title@mac": "Actualisation dans la barre des menus",
       "desc": "Un intervalle plus long réduit la consommation en arrière-plan, mais peut retarder l’application des règles aux nouveaux programmes d’un intervalle au maximum. Au-delà de 5 secondes, l’historique est aussi enregistré moins souvent. Tant que le moniteur de bureau ou de barre des tâches est affiché, l’échantillonnage suit la fréquence d’actualisation.",
-      "desc@mac": "Un intervalle plus long réduit la consommation en arrière-plan, mais peut retarder l’application des règles aux nouveaux programmes d’un intervalle au maximum. Au-delà de 5 secondes, l’historique est aussi enregistré moins souvent. Tant que le moniteur de bureau est affiché, l’échantillonnage suit la fréquence d’actualisation."
+      "desc@mac": "S’applique quand la fenêtre est fermée ou masquée dans la barre des menus. Un autre intervalle s’applique aux fenêtres réduites dans le Dock. Un intervalle plus long réduit la consommation en arrière-plan, mais peut retarder l’application des règles aux nouveaux programmes d’un intervalle au maximum. Au-delà de 5 secondes, l’historique est aussi enregistré moins souvent. Tant que le moniteur de bureau est affiché, l’échantillonnage suit la fréquence d’actualisation."
     },
     "background": {
       "error": "Impossible d’enregistrer le taux de rafraîchissement : {error}",

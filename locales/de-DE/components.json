@@ -74,6 +74,17 @@
       },
       "later": "Das Symbol lässt sich jederzeit auf der Seite „Komponenten“ wieder einblenden.",
       "confirm": "Symbol ausblenden"
+    },
+    "closeQuit": {
+      "title": "Argus beenden?",
+      "body": {
+        "both": "Die Taskleistenanzeige und die Desktopanzeige werden mit Argus geschlossen. „Weiterlaufen“ schaltet „Nach dem Schließen im Hintergrund weiterlaufen“ ein.",
+        "taskbar": "Die Taskleistenanzeige wird mit Argus geschlossen. „Weiterlaufen“ schaltet „Nach dem Schließen im Hintergrund weiterlaufen“ ein.",
+        "desktop": "Die Desktopanzeige wird mit Argus geschlossen. „Weiterlaufen“ schaltet „Nach dem Schließen im Hintergrund weiterlaufen“ ein."
+      },
+      "keep": "Weiterlaufen",
+      "quit": "Trotzdem beenden",
+      "dontAsk": "Nicht mehr fragen"
     }
   },
   "metrics": {

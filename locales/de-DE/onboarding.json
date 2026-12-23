@@ -40,7 +40,7 @@
     "autostartHint": "Startet ohne Fenster im Infobereich.",
     "autostartHint@mac": "Startet ohne Fenster in der Menüleiste.",
     "closeToTray": "Beim Schließen im Infobereich behalten",
-    "closeToTray@mac": "Beim Schließen in der Menüleiste behalten",
+    "closeToTray@mac": "Nach dem Schließen im Hintergrund weiterlaufen",
     "closeToTrayHint": "Wenn deaktiviert, wird Argus beim Schließen des Fensters beendet.",
     "hotkey": "Mit {hotkey} lässt sich Argus jederzeit ein- oder ausblenden. Die Tastenkombination kann in den Einstellungen geändert werden.",
     "hotkeyOff": "Die Tastenkombination zum Ein- und Ausblenden von Argus ist deaktiviert. Sie kann in den Einstellungen wieder aktiviert werden.",

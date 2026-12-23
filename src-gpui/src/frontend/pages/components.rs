@@ -275,7 +275,7 @@ impl Desktop {
     /// fold away.
     fn tray_cards(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Vec<SectionCard> {
         let settings = &self.held.settings;
-        let (visible, look, menu, card, close) = (
+        let (visible, look, menu, card, resident) = (
             settings.tray_visible,
             settings.tray_icon,
             settings.tray_menu,
@@ -371,7 +371,7 @@ impl Desktop {
         let close = self.setting_toggle(
             "closeToTray",
             "settings.startup.closeToTray.title",
-            close,
+            resident,
             |enabled| crate::app_command::AppCommand::SetCloseToTray { enabled },
             window,
             cx,
@@ -439,7 +439,11 @@ impl Desktop {
                 "closeToTray",
                 "CloseIcon",
                 "settings.startup.closeToTray.title",
-                "settings.startup.closeToTray.desc",
+                if resident {
+                    "settings.startup.closeToTray.desc"
+                } else {
+                    "settings.startup.closeToTray.off"
+                },
                 vec![close],
             ),
         ];

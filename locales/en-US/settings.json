@@ -79,9 +79,11 @@
       "default": "Open default page"
     },
     "closeToTray": {
-      "title": "Keep in the system tray when closed",
-      "title@mac": "Keep in the menu bar when closed",
-      "desc": "While hidden, history and rules keep working.",
+      "title": "Keep running in the background when closed",
+      "desc": "Closing the window leaves Argus in the background; the taskbar monitor, desktop monitor, history and rules keep working.",
+      "desc@mac": "Closing the window keeps Argus in the menu bar. The desktop monitor, history and rules stay active.",
+      "off": "Closing the window exits Argus; the taskbar monitor, desktop monitor, history and rules stop with it.",
+      "off@mac": "Closing the window quits Argus and stops the desktop monitor, history and rules.",
       "error": "Couldn't save the setting: {error}"
     },
     "hideDockIcon": {
@@ -341,7 +343,7 @@
       "title": "Refresh rate in the tray",
       "title@mac": "Refresh rate in the menu bar",
       "desc": "Longer intervals cost less in the background, but rules can take up to one interval to apply to newly started programs, and above 5 seconds history is recorded more sparsely. While the desktop or taskbar monitor is shown, sampling follows the refresh rate.",
-      "desc@mac": "Longer intervals cost less in the background, but rules can take up to one interval to apply to newly started programs, and above 5 seconds history is recorded more sparsely. While the desktop monitor is shown, sampling follows the refresh rate."
+      "desc@mac": "Applies when the window is closed to the background or hidden in the menu bar. Windows minimized to the Dock use a separate interval. Longer intervals cost less in the background, but rules can take up to one interval to apply to newly started programs, and above 5 seconds history is recorded more sparsely. While the desktop monitor is shown, sampling follows the refresh rate."
     },
     "background": {
       "error": "Couldn't save the refresh rate: {error}",

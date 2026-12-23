@@ -40,7 +40,7 @@
     "autostartHint": "Pencere açmadan, sistem tepsisinde sessizce başlar.",
     "autostartHint@mac": "Pencere açmadan, menü çubuğunda sessizce başlar.",
     "closeToTray": "Kapatıldığında sistem tepsisinde tut",
-    "closeToTray@mac": "Kapatıldığında menü çubuğunda tut",
+    "closeToTray@mac": "Pencere kapatıldığında arka planda çalışmaya devam et",
     "closeToTrayHint": "Bu kapalıyken pencereyi kapatmak Argus'tan çıkar.",
     "hotkey": "Argus'u göstermek veya gizlemek için istediğiniz zaman {hotkey} tuşlarına basın; bu, Ayarlar'dan değiştirilebilir.",
     "hotkeyOff": "Argus'u gösterme veya gizleme kısayolu kapalı. Ayarlar'dan yeniden açılabilir.",

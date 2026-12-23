@@ -40,7 +40,7 @@
     "autostartHint": "Inicia silenciosamente na bandeja do sistema, sem abrir janela.",
     "autostartHint@mac": "Inicia silenciosamente na barra de menus, sem abrir janela.",
     "closeToTray": "Manter na bandeja do sistema ao fechar",
-    "closeToTray@mac": "Manter na barra de menus ao fechar",
+    "closeToTray@mac": "Continuar em segundo plano ao fechar a janela",
     "closeToTrayHint": "Quando desativada, fechar a janela encerra o Argus.",
     "hotkey": "Pressione {hotkey} a qualquer momento para exibir ou ocultar o Argus; o atalho pode ser alterado em Configurações.",
     "hotkeyOff": "O atalho global para exibir ou ocultar o Argus está desativado. Ele pode ser reativado em Configurações.",

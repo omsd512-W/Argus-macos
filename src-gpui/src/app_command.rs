@@ -322,6 +322,9 @@ pub struct RequestMeta {
     /// The startup entry a `set_startup_enabled` or `delete_startup_item`
     /// request names is a scheduled task, as its ID said when it was sent.
     pub scheduled_task: bool,
+    /// Turns on running in the background after the window closes, asked
+    /// as the window closed: the window goes once the change is made.
+    pub keep_running: bool,
     pub generation: Option<u64>,
     pub inspector_opening: Option<u64>,
     pub history_tip: Option<(i64, i64)>,
@@ -381,6 +384,7 @@ impl RequestMeta {
             connection: end("localAddress", "localPort").zip(end("remoteAddress", "remotePort")),
             // Read from a startup request's ID (`startup`), not its arguments.
             scheduled_task: false,
+            keep_running: false,
             generation: args.get("generation").and_then(Value::as_u64),
             inspector_opening: args.get("inspectorOpening").and_then(Value::as_u64),
             history_tip: args

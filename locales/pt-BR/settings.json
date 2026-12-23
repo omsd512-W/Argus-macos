@@ -79,9 +79,11 @@
       "default": "Abrir a página padrão"
     },
     "closeToTray": {
-      "title": "Manter na bandeja do sistema ao fechar",
-      "title@mac": "Manter na barra de menus ao fechar",
-      "desc": "Enquanto oculto, o histórico e as regras continuam funcionando.",
+      "title": "Continuar em segundo plano ao fechar a janela",
+      "desc": "Ao fechar a janela, o Argus continua em segundo plano; o monitor da barra de tarefas, o monitor da área de trabalho, o histórico e as regras continuam funcionando.",
+      "desc@mac": "Ao fechar a janela, o Argus permanece na barra de menus. O monitor da área de trabalho, o histórico e as regras continuam ativos.",
+      "off": "Fechar a janela encerra o Argus; o monitor da barra de tarefas, o monitor da área de trabalho, o histórico e as regras param junto.",
+      "off@mac": "Fechar a janela encerra o Argus e interrompe o monitor da área de trabalho, o histórico e as regras.",
       "error": "Não foi possível salvar a configuração: {error}"
     },
     "hideDockIcon": {
@@ -341,7 +343,7 @@
       "title": "Taxa de atualização na bandeja do sistema",
       "title@mac": "Taxa de atualização na barra de menus",
       "desc": "Intervalos mais longos reduzem o consumo em segundo plano, mas as regras podem levar até um intervalo para entrar em vigor em programas recém-iniciados; acima de 5 segundos, o histórico também fica mais esparso. Enquanto o monitor da área de trabalho ou o monitor da barra de tarefas estiver visível, a amostragem segue a taxa de atualização.",
-      "desc@mac": "Intervalos mais longos reduzem o consumo em segundo plano, mas as regras podem levar até um intervalo para entrar em vigor em programas recém-iniciados; acima de 5 segundos, o histórico também fica mais esparso. Enquanto o monitor da área de trabalho estiver visível, a amostragem segue a taxa de atualização."
+      "desc@mac": "Aplica-se quando a janela é fechada para segundo plano ou ocultada na barra de menus. Janelas minimizadas no Dock usam outro intervalo. Intervalos mais longos reduzem o consumo em segundo plano, mas as regras podem levar até um intervalo para entrar em vigor em programas recém-iniciados; acima de 5 segundos, o histórico também fica mais esparso. Enquanto o monitor da área de trabalho estiver visível, a amostragem segue a taxa de atualização."
     },
     "background": {
       "error": "Não foi possível salvar a taxa de atualização: {error}",

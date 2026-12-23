@@ -40,7 +40,7 @@
     "autostartHint": "Se inicia en la bandeja del sistema sin abrir una ventana.",
     "autostartHint@mac": "Se inicia en la barra de menús sin abrir una ventana.",
     "closeToTray": "Mantener en la bandeja al cerrar",
-    "closeToTray@mac": "Mantener en la barra de menús al cerrar",
+    "closeToTray@mac": "Seguir en segundo plano al cerrar la ventana",
     "closeToTrayHint": "Si está desactivado, cerrar la ventana también cierra Argus.",
     "hotkey": "Pulse {hotkey} para mostrar u ocultar Argus. Puede cambiar el atajo en Configuración.",
     "hotkeyOff": "El atajo para mostrar u ocultar Argus está desactivado. Puede volver a activarlo en Configuración.",

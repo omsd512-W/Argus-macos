@@ -79,9 +79,11 @@
       "default": "Standardseite öffnen"
     },
     "closeToTray": {
-      "title": "Beim Schließen im Infobereich behalten",
-      "title@mac": "Beim Schließen in der Menüleiste behalten",
-      "desc": "Im ausgeblendeten Zustand bleiben Verlauf und Regeln aktiv.",
+      "title": "Nach dem Schließen im Hintergrund weiterlaufen",
+      "desc": "Nach dem Schließen des Fensters bleibt Argus im Hintergrund; Taskleistenanzeige, Desktopanzeige, Verlauf und Regeln bleiben aktiv.",
+      "desc@mac": "Beim Schließen bleibt Argus in der Menüleiste. Desktopanzeige, Verlauf und Regeln bleiben aktiv.",
+      "off": "Das Schließen des Fensters beendet Argus; Taskleistenanzeige, Desktopanzeige, Verlauf und Regeln stoppen damit ebenfalls.",
+      "off@mac": "Das Schließen des Fensters beendet Argus. Desktopanzeige, Verlauf und Regeln werden gestoppt.",
       "error": "Die Einstellung konnte nicht gespeichert werden: {error}"
     },
     "hideDockIcon": {
@@ -341,7 +343,7 @@
       "title": "Intervall im Infobereich",
       "title@mac": "Intervall in der Menüleiste",
       "desc": "Längere Intervalle verringern den Hintergrundaufwand, verzögern die Anwendung von Regeln auf neue Programme aber um bis zu ein Intervall. Über 5 Sekunden wird auch der Verlauf seltener aufgezeichnet. Solange die Desktop- oder Taskleistenanzeige zu sehen ist, gilt das Aktualisierungsintervall.",
-      "desc@mac": "Längere Intervalle verringern den Hintergrundaufwand, verzögern die Anwendung von Regeln auf neue Programme aber um bis zu ein Intervall. Über 5 Sekunden wird auch der Verlauf seltener aufgezeichnet. Solange die Desktopanzeige zu sehen ist, gilt das Aktualisierungsintervall."
+      "desc@mac": "Gilt, wenn das Fenster geschlossen oder in der Menüleiste ausgeblendet ist. Für im Dock minimierte Fenster gilt ein eigenes Intervall. Längere Intervalle verringern den Hintergrundaufwand, verzögern die Anwendung von Regeln auf neue Programme aber um bis zu ein Intervall. Über 5 Sekunden wird auch der Verlauf seltener aufgezeichnet. Solange die Desktopanzeige zu sehen ist, gilt das Aktualisierungsintervall."
     },
     "background": {
       "error": "Das Aktualisierungsintervall konnte nicht gespeichert werden: {error}",

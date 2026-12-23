@@ -40,7 +40,7 @@
     "autostartHint": "창을 표시하지 않고 시스템 트레이에서 시작합니다.",
     "autostartHint@mac": "창을 표시하지 않고 메뉴 막대에서 시작합니다.",
     "closeToTray": "창을 닫아도 시스템 트레이에 유지",
-    "closeToTray@mac": "창을 닫아도 메뉴 막대에 유지",
+    "closeToTray@mac": "창을 닫아도 백그라운드에서 계속 실행",
     "closeToTrayHint": "이 옵션을 끄면 창을 닫을 때 Argus가 종료됩니다.",
     "hotkey": "언제든 {hotkey} 키를 눌러 Argus를 표시하거나 숨길 수 있습니다. 바로 가기 키는 설정에서 변경할 수 있습니다.",
     "hotkeyOff": "Argus를 표시하거나 숨기는 전역 바로 가기 키가 꺼져 있습니다. 설정에서 다시 켤 수 있습니다.",

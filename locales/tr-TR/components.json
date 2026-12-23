@@ -74,6 +74,17 @@
       },
       "later": "Sistem tepsisi simgesi Bileşenler sayfasından istediğiniz zaman yeniden gösterilebilir.",
       "confirm": "Simgeyi gizle"
+    },
+    "closeQuit": {
+      "title": "Argus'tan çıkılsın mı?",
+      "body": {
+        "both": "Görev çubuğu izleyicisi ve masaüstü izleyicisi Argus ile birlikte kapanır. “Çalışmaya devam et”, “Pencere kapatıldığında arka planda çalışmaya devam et” ayarını açar.",
+        "taskbar": "Görev çubuğu izleyicisi Argus ile birlikte kapanır. “Çalışmaya devam et”, “Pencere kapatıldığında arka planda çalışmaya devam et” ayarını açar.",
+        "desktop": "Masaüstü izleyicisi Argus ile birlikte kapanır. “Çalışmaya devam et”, “Pencere kapatıldığında arka planda çalışmaya devam et” ayarını açar."
+      },
+      "keep": "Çalışmaya devam et",
+      "quit": "Yine de çık",
+      "dontAsk": "Bir daha sorma"
     }
   },
   "metrics": {

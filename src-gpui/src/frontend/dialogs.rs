@@ -6,6 +6,7 @@ const NOTICES: &str = include_str!("../../../THIRD-PARTY-NOTICES-macOS.txt");
 #[cfg(not(target_os = "macos"))]
 const NOTICES: &str = include_str!("../../../THIRD-PARTY-NOTICES.txt");
 
+mod close_quit;
 mod file_lock;
 mod frame;
 mod hide_tray;
@@ -409,6 +410,11 @@ impl Desktop {
                 label("components.tray.hide.intro"),
                 Some((label("components.tray.hide.confirm"), false)),
             ),
+            "closeQuit" => (
+                label("components.tray.closeQuit.title"),
+                label(close_quit::body_key(&args)),
+                Some((label("components.tray.closeQuit.keep"), false)),
+            ),
             "onboarding" => (
                 label("settings.about.onboarding.title"),
                 String::new(),
@@ -724,6 +730,11 @@ impl Desktop {
             ModalKind::SignOut => {
                 self.close_overlay(window, cx);
                 self.sign_out_user(args.clone(), window, cx);
+                return;
+            }
+            ModalKind::CloseQuit => {
+                self.close_overlay(window, cx);
+                self.keep_running(window, cx);
                 return;
             }
             ModalKind::HideTray => {

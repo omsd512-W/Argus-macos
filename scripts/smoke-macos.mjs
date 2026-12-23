@@ -58,7 +58,8 @@ async function audit(label) {
     assert.ok(main?.texts > 0, id);
     if (pass === "check") {
       const problems = main.findings.filter(f => f.kind !== "truncated" ||
-        f.key?.startsWith("processes.featured.") || f.key === "settings.about.links.website.title");
+        f.key?.startsWith("processes.featured.") || f.key?.startsWith("components.tray.closeQuit.") ||
+        f.key === "settings.about.links.website.title");
       assert.deepEqual(problems, [], id + " " + JSON.stringify(problems));
     }
   }
@@ -116,6 +117,9 @@ async function checkLayouts() {
       await audit(label + "-treemap");
       await inspect({ page: "about" });
       await audit(label + "-about");
+      await inspect({ dialog: "closeQuit", args: { desktop: true } });
+      await audit(label + "-close-quit");
+      await inspect({ dismiss: true });
     }
   }
 }
@@ -223,6 +227,17 @@ try {
   await audit("about-update-ready");
   assert.equal((await inspect({ clickAnchor: "about-check-update" })).dialog?.kind, "update");
   await inspect({ dismiss: true, pointerOutside: true });
+  // Exercise the desktop-monitor prompt without actually exiting or saving.
+  const closeQuit = { dialog: "closeQuit", args: { desktop: true } };
+  assert.equal((await inspect(closeQuit)).dialog?.kind, "closeQuit");
+  await audit("close-quit-keep");
+  const keep = await inspect({ keys: ["enter"] });
+  assert.equal(keep.dialog, null);
+  assert.equal(keep.skippedRequest?.command, "set_close_to_tray");
+  assert.equal(keep.skippedRequest?.args.enabled, true);
+  await inspect(closeQuit);
+  await audit("close-quit-exit");
+  assert.equal((await inspect({ clickAnchor: "close-quit-exit" })).skippedRequest?.command, "quit");
   if (args.includes("--layout")) await checkLayouts();
   send({ exit: true });
   const limit = setTimeout(() => child.kill(), 15000);

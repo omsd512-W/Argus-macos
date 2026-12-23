@@ -40,7 +40,7 @@
     "autostartHint": "Starts silently in the system tray, without a window.",
     "autostartHint@mac": "Starts silently in the menu bar, without a window.",
     "closeToTray": "Keep in the system tray when closed",
-    "closeToTray@mac": "Keep in the menu bar when closed",
+    "closeToTray@mac": "Keep running in the background when closed",
     "closeToTrayHint": "When this is off, closing the window exits Argus.",
     "hotkey": "Press {hotkey} anytime to show or hide Argus; it can be changed in Settings.",
     "hotkeyOff": "The shortcut for showing or hiding Argus is turned off. It can be turned back on in Settings.",

@@ -74,6 +74,17 @@
       },
       "later": "El icono de la bandeja puede volver a mostrarse en cualquier momento desde la página Componentes.",
       "confirm": "Ocultar icono"
+    },
+    "closeQuit": {
+      "title": "¿Salir de Argus?",
+      "body": {
+        "both": "El monitor en la barra de tareas y el monitor de escritorio se cerrarán con Argus. «Seguir ejecutando» activa «Seguir en segundo plano al cerrar la ventana».",
+        "taskbar": "El monitor en la barra de tareas se cerrará con Argus. «Seguir ejecutando» activa «Seguir en segundo plano al cerrar la ventana».",
+        "desktop": "El monitor de escritorio se cerrará con Argus. «Seguir ejecutando» activa «Seguir en segundo plano al cerrar la ventana»."
+      },
+      "keep": "Seguir ejecutando",
+      "quit": "Salir de todos modos",
+      "dontAsk": "No volver a preguntar"
     }
   },
   "metrics": {

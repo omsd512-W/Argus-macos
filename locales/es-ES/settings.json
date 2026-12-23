@@ -79,9 +79,11 @@
       "default": "Abrir página predeterminada"
     },
     "closeToTray": {
-      "title": "Mantener en la bandeja al cerrar",
-      "title@mac": "Mantener en la barra de menús al cerrar",
-      "desc": "Mientras está oculto, sigue registrando el historial y aplicando las reglas.",
+      "title": "Seguir en segundo plano al cerrar la ventana",
+      "desc": "Al cerrar la ventana, Argus sigue en segundo plano; el monitor en la barra de tareas, el monitor de escritorio, el historial y las reglas siguen funcionando.",
+      "desc@mac": "Al cerrar la ventana, Argus permanece en la barra de menús. El monitor de escritorio, el historial y las reglas siguen activos.",
+      "off": "Al cerrar la ventana, Argus se cierra; el monitor en la barra de tareas, el monitor de escritorio, el historial y las reglas se detienen con él.",
+      "off@mac": "Al cerrar la ventana se cierra Argus y se detienen el monitor de escritorio, el historial y las reglas.",
       "error": "No se pudo guardar la configuración: {error}"
     },
     "hideDockIcon": {
@@ -341,7 +343,7 @@
       "title": "Actualización en la bandeja",
       "title@mac": "Actualización en la barra de menús",
       "desc": "Un intervalo mayor reduce el consumo en segundo plano, pero puede retrasar hasta un intervalo la aplicación de reglas a programas nuevos. Si supera los 5 segundos, los registros del historial quedan más espaciados. Mientras se muestra el monitor de escritorio o el de la barra de tareas, el muestreo sigue la frecuencia de actualización.",
-      "desc@mac": "Un intervalo mayor reduce el consumo en segundo plano, pero puede retrasar hasta un intervalo la aplicación de reglas a programas nuevos. Si supera los 5 segundos, los registros del historial quedan más espaciados. Mientras se muestra el monitor de escritorio, el muestreo sigue la frecuencia de actualización."
+      "desc@mac": "Se aplica al cerrar la ventana y dejar Argus en segundo plano o al ocultarla en la barra de menús. Las ventanas minimizadas en el Dock usan otro intervalo. Un intervalo mayor reduce el consumo en segundo plano, pero puede retrasar hasta un intervalo la aplicación de reglas a programas nuevos. Si supera los 5 segundos, los registros del historial quedan más espaciados. Mientras se muestra el monitor de escritorio, el muestreo sigue la frecuencia de actualización."
     },
     "background": {
       "error": "No se pudo guardar la frecuencia de actualización: {error}",

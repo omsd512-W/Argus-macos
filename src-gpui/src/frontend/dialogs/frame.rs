@@ -46,6 +46,7 @@ pub(in crate::frontend) enum ModalKind {
     WhatsNew,
     Fonts,
     HideTray,
+    CloseQuit,
 }
 
 impl ModalKind {
@@ -80,6 +81,7 @@ impl ModalKind {
             "whatsnew" => Some(Self::WhatsNew),
             "fonts" => Some(Self::Fonts),
             "hideTray" => Some(Self::HideTray),
+            "closeQuit" => Some(Self::CloseQuit),
             _ => None,
         }
     }
@@ -115,6 +117,7 @@ impl ModalKind {
             Self::WhatsNew => "whatsnew",
             Self::Fonts => "fonts",
             Self::HideTray => "hideTray",
+            Self::CloseQuit => "closeQuit",
         }
     }
 
@@ -132,6 +135,9 @@ impl ModalKind {
                 | Self::DeleteStartup
                 | Self::Priority
                 | Self::TaskDanger
+                // Closing the window asks over whatever was in progress,
+                // which cancelling returns to.
+                | Self::CloseQuit
         )
     }
 }
@@ -984,6 +990,10 @@ impl Desktop {
             ModalKind::HideTray => {
                 let dialog = self.surface(dialog, id, 480., 16., window, cx);
                 self.hide_tray_dialog(dialog, &modal, cx)
+            }
+            ModalKind::CloseQuit => {
+                let dialog = self.surface(dialog, id, 480., 16., window, cx);
+                self.close_quit_dialog(dialog, &modal, cx)
             }
             _ => {
                 let dialog = self.surface(dialog, id, 420., 16., window, cx);

@@ -115,15 +115,19 @@ pub(crate) fn attach_window(host: &Host, options: &Options, window: &mut Window,
     }
 }
 
-/// A close button, Cmd+W and Cmd+Q: hides the window when the settings ask
-/// for it, and leaves Argus otherwise.
+/// The close button and Cmd+W follow the background setting. Explicit Quit
+/// commands such as Cmd+Q go straight to `Host::exit`.
 fn close_main(host: &Host) {
-    if host.settings().get().close_to_tray {
+    let settings = host.settings().get();
+    let takes = settings.closing_takes();
+    if settings.close_to_tray {
         if let Some(window) = host.get_window("main") {
             crate::shell::hide_main(&window);
         } else {
             host.exit(0);
         }
+    } else if takes.any() {
+        host.emit(HostEvent::CloseQuits(takes));
     } else {
         host.exit(0);
     }

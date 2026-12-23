@@ -295,10 +295,8 @@ impl Desktop {
             return None;
         }
         // As `sync_monitors` and `shell::apply_taskbar_monitor` decide.
-        let desktop =
-            settings.desktop_monitor.enabled && !settings.desktop_monitor.metrics.is_empty();
-        let taskbar = cfg!(windows) && settings.taskbar_monitor.enabled;
-        (desktop || taskbar).then_some((desktop, taskbar))
+        let shown = settings.shown_monitors();
+        shown.any().then_some((shown.desktop, shown.taskbar))
     }
 
     /// Which monitors keep the refresh interval, and how often that samples.

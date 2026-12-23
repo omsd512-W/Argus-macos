@@ -40,7 +40,7 @@
     "autostartHint": "Démarre dans la zone de notification sans ouvrir de fenêtre.",
     "autostartHint@mac": "Démarre dans la barre des menus sans ouvrir de fenêtre.",
     "closeToTray": "Conserver dans la zone de notification à la fermeture",
-    "closeToTray@mac": "Conserver dans la barre des menus à la fermeture",
+    "closeToTray@mac": "Continuer en arrière-plan après la fermeture",
     "closeToTrayHint": "Si cette option est désactivée, fermer la fenêtre quitte Argus.",
     "hotkey": "Appuyez sur {hotkey} pour afficher ou masquer Argus. Ce raccourci peut être modifié dans les paramètres.",
     "hotkeyOff": "Le raccourci permettant d’afficher ou de masquer Argus est désactivé. Vous pouvez le réactiver dans les paramètres.",

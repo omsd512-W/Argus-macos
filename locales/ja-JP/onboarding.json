@@ -40,7 +40,7 @@
     "autostartHint": "ウィンドウを表示せず、通知領域で起動します。",
     "autostartHint@mac": "ウィンドウを表示せず、メニューバーで起動します。",
     "closeToTray": "閉じたときに通知領域に常駐",
-    "closeToTray@mac": "閉じたときにメニューバーに常駐",
+    "closeToTray@mac": "ウィンドウを閉じてもバックグラウンドで実行",
     "closeToTrayHint": "無効にすると、ウィンドウを閉じたときに Argus を終了します。",
     "hotkey": "{hotkey} で Argus を表示または非表示にできます。ショートカットは設定で変更できます。",
     "hotkeyOff": "Argus を表示または非表示にするショートカットは無効です。設定で有効にできます。",

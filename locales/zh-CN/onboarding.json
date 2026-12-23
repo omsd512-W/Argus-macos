@@ -40,7 +40,7 @@
     "autostartHint": "在托盘中静默启动，不显示窗口。",
     "autostartHint@mac": "在菜单栏中静默启动，不显示窗口。",
     "closeToTray": "关闭窗口时保留在托盘",
-    "closeToTray@mac": "关闭窗口时保留在菜单栏",
+    "closeToTray@mac": "关闭窗口后继续在后台运行",
     "closeToTrayHint": "关闭此项后，关闭窗口即退出 Argus。",
     "hotkey": "按 {hotkey} 可随时显示或隐藏 Argus，可在设置中更改。",
     "hotkeyOff": "显示或隐藏 Argus 的全局快捷键已停用，可在设置中重新开启。",

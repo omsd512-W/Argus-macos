@@ -74,6 +74,17 @@
       },
       "later": "L’icône peut être réaffichée à tout moment depuis la page Composants.",
       "confirm": "Masquer l’icône"
+    },
+    "closeQuit": {
+      "title": "Quitter Argus ?",
+      "body": {
+        "both": "Le moniteur de barre des tâches et le moniteur de bureau se fermeront avec Argus. « Continuer » active « Continuer en arrière-plan après la fermeture ».",
+        "taskbar": "Le moniteur de barre des tâches se fermera avec Argus. « Continuer » active « Continuer en arrière-plan après la fermeture ».",
+        "desktop": "Le moniteur de bureau se fermera avec Argus. « Continuer » active « Continuer en arrière-plan après la fermeture »."
+      },
+      "keep": "Continuer",
+      "quit": "Quitter quand même",
+      "dontAsk": "Ne plus demander"
     }
   },
   "metrics": {
