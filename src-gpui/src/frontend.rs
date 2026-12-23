@@ -553,6 +553,7 @@ impl Desktop {
             process: state::ProcessPageState {
                 view,
                 treemap_mode,
+                treemap: Default::default(),
                 treemap_area: Rc::default(),
                 treemap_hovered: Rc::default(),
                 sorts,

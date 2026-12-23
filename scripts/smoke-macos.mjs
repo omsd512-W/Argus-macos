@@ -147,6 +147,48 @@ async function checkSignatures() {
   }
 }
 
+async function checkTreemapTargets(original) {
+  // Use impossible PIDs in addition to the fixture's process-action guard.
+  const processes = [
+    { name: "Editor", cpu: 30, appId: "editor", listedApp: true },
+    { name: "Editor Helper", cpu: 4, appId: "editor" },
+    { name: "Worker", cpu: 3 },
+    { name: "Tiny", cpu: 0.01 },
+    { name: "IdleApp", cpu: 0, privateWs: 1024 ** 3 },
+  ].map((process, index) => ({ pid: 3000000100 + index, createTime: 100 + index, ...process }));
+  const replace = rows => inspect({ sample: { set: { "/processes": rows, "/system/processCount": rows.length } } });
+  await inspect({
+    view: "treemap", treemapMode: "cpu", query: "", details: "auto", pointerOutside: true,
+    preference: { processSort: { key: "cpu", desc: true }, confirmEndProcess: true },
+  });
+  await replace(processes);
+  await audit("treemap-targets");
+  // End and the arrows skip the idle process and the one grouped in Other.
+  assert.equal((await inspect({ keys: ["end"] })).selectedRow, "Worker");
+  assert.equal((await inspect({ keys: ["shift-down"] })).selectedRow, "Worker");
+  assert.equal((await inspect({ keys: ["cmd-backspace"] })).dialog.kind, "end");
+  await inspect({ keys: ["escape"] });
+  const vanished = await inspect({ sample: { set: { "/processes/2/cpu": 0 } } });
+  assert.equal(vanished.selectedRow, null);
+  assert.equal(vanished.details.shown, false);
+  assert.equal((await inspect({ keys: ["cmd-backspace"] })).dialog, null);
+  // A row visible on either panel is selectable until that panel is removed.
+  await inspect({ treemapMode: "sideBySide" });
+  assert.equal((await inspect({ keys: ["end"] })).selectedRow, "IdleApp");
+  assert.equal((await inspect({ treemapMode: "cpu" })).selectedRow, null);
+  await inspect({ query: "helper" });
+  assert.equal((await inspect({ keys: ["end"] })).selectedRow, "Editor");
+  await inspect({ query: "tiny" });
+  assert.equal((await inspect({ keys: ["home", "down"] })).selectedRow, null);
+  assert.equal((await inspect({ selectRow: 0 })).selectedRow, null);
+  assert.equal((await inspect({ keys: ["cmd-backspace"] })).dialog, null);
+  const revealed = await inspect({ preference: { revealProcess: { pid: processes[3].pid } } });
+  assert.equal(revealed.processTree.view, "list");
+  assert.equal(revealed.selectedRow, "Tiny");
+  await inspect({ query: "", view: "list", details: "closed" });
+  await replace(original);
+}
+
 async function checkLayouts() {
   const locales = resolve(root, "locales");
   const languages = readdirSync(locales).filter(tag => /^[a-z]{2}-[A-Z]{2}$/.test(tag));
@@ -272,6 +314,7 @@ try {
   for (const page of ["performance", "history", "services", "startup", "network", "components", "settings", "about", "processes"]) {
     assert.equal((await inspect({ page })).page, page);
   }
+  await checkTreemapTargets(processes);
   await checkMouseExit();
   // The fixture replaces the updater so a manual check never goes online.
   // Draw the hidden page to place the hit targets before clicking the button.

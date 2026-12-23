@@ -37,6 +37,8 @@ pub(in crate::frontend) struct ProcessPageState {
     pub view: ProcessView,
     /// What the distribution view shows when that view is chosen.
     pub treemap_mode: TreemapMode,
+    /// The same blocks drive drawing, navigation and actions until the next sample.
+    pub treemap: argus_view_logic::treemap::tiles::Panels,
     /// The distribution view's box, as last laid out.
     pub treemap_area: Rc<Cell<Size<Pixels>>>,
     /// The block under the pointer, by its panel and key: kept by the block's

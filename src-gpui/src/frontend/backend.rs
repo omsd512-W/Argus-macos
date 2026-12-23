@@ -16,11 +16,20 @@ use settings_edit::{Quit, SettingsEdit};
 
 fn navigation_row<'a>(
     rows: &'a [Row],
+    visible: Option<&[usize]>,
     key: &str,
     selected: Option<usize>,
     page: impl FnOnce() -> usize,
 ) -> Option<&'a Row> {
-    let last = rows.len().checked_sub(1)?;
+    // The map draws only the programs with a block in a visible panel.
+    let (count, selected) = match visible {
+        Some(indices) => (
+            indices.len(),
+            selected.and_then(|i| indices.binary_search(&i).ok()),
+        ),
+        None => (rows.len(), selected),
+    };
+    let last = count.checked_sub(1)?;
     let index = match (key, selected) {
         ("up", Some(i)) => i.saturating_sub(1),
         ("down", Some(i)) => (i + 1).min(last),
@@ -29,6 +38,9 @@ fn navigation_row<'a>(
         ("end", _) => last,
         _ => 0,
     };
+    if let Some(indices) = visible {
+        return rows.get(indices[index]);
+    }
     // Step past category headings in the direction of travel.
     let index = if matches!(key, "down" | "pagedown" | "home") {
         (index..rows.len()).find(|&i| rows[i].section.is_none())
@@ -1406,6 +1418,7 @@ impl Desktop {
                 self.process.treemap_hovered.take();
                 self.process.treemap_mode = mode;
                 self.prefs.set("treemapMode", mode);
+                self.refresh_treemap(cx);
                 cx.notify();
             }
             FrontendAction::ConnectionView(view) => {
@@ -1416,6 +1429,10 @@ impl Desktop {
                 }
             }
             FrontendAction::Select(key) => {
+                // A click can arrive after its block vanished on the next sample.
+                if self.shows_treemap() && !key.is_empty() && !self.treemap_has_key(&key) {
+                    return;
+                }
                 // Only an actual row click toggles selection (see row_click).
                 if self.nav.page == Page::Processes {
                     self.process.details_hold = None;
@@ -1775,6 +1792,9 @@ impl Desktop {
         if section_searching {
             return;
         }
+        let map_rows = self
+            .shows_treemap()
+            .then(|| self.process.treemap.visible_rows());
         if searching {
             // ↓ leaves the search box for the list, selecting the first row if none is.
             if key == "down" && !self.process.rows.is_empty() {
@@ -1784,8 +1804,13 @@ impl Desktop {
                     .get(&self.nav.page)
                     .is_some_and(|key| self.process.rows.iter().any(|row| &row.key == key))
                 {
-                    let first = self.process.rows[0].key.clone();
-                    self.act(FrontendAction::Select(first), window, cx);
+                    let first = match map_rows {
+                        Some(indices) => indices.first().map(|&i| &self.process.rows[i]),
+                        None => self.process.rows.first(),
+                    };
+                    if let Some(first) = first {
+                        self.act(FrontendAction::Select(first.key.clone()), window, cx);
+                    }
                 }
                 self.nav.focus.focus(window, cx);
                 cx.stop_propagation();
@@ -1801,9 +1826,18 @@ impl Desktop {
             .selected
             .get(&self.nav.page)
             .and_then(|key| self.process.rows.iter().position(|r| &r.key == key));
+        // The map has no headings or branches for Left/Right to fold.
+        let key = match (map_rows.is_some(), key) {
+            (true, "left") => "up",
+            (true, "right") => "down",
+            _ => key,
+        };
         if list_page && matches!(key, "up" | "down" | "home" | "end" | "pageup" | "pagedown") {
             // A page is the rows that fit, less one.
             let page = || {
+                if let Some(indices) = map_rows {
+                    return indices.len();
+                }
                 self.table_chrome
                     .table
                     .as_ref()
@@ -1823,7 +1857,7 @@ impl Desktop {
                     .max(1)
             };
             let glide = matches!(key, "home" | "end" | "pageup" | "pagedown");
-            if let Some(row) = navigation_row(&self.process.rows, key, selected, page) {
+            if let Some(row) = navigation_row(&self.process.rows, map_rows, key, selected, page) {
                 let key = row.key.clone();
                 // Keyboard moves select; they never toggle the selection off.
                 // With Shift they take the rows from the anchor on the process
@@ -1841,7 +1875,9 @@ impl Desktop {
                 self.act(action, window, cx);
                 // As little as shows the row, as the table's own keys scroll;
                 // a page or an end away it glides there.
-                self.bring_into_view(key, ScrollStrategy::Nearest, glide, cx);
+                if !self.shows_treemap() {
+                    self.bring_into_view(key, ScrollStrategy::Nearest, glide, cx);
+                }
             }
             cx.stop_propagation();
             return;
@@ -2352,7 +2388,10 @@ mod navigation_tests {
     #[test]
     fn all_six_navigation_keys_leave_an_empty_list_unselected() {
         for key in ["up", "pageup", "end", "down", "pagedown", "home"] {
-            assert!(navigation_row(&[], key, None, || 10).is_none(), "{key}");
+            assert!(
+                navigation_row(&[], None, key, None, || 10).is_none(),
+                "{key}"
+            );
         }
     }
 }

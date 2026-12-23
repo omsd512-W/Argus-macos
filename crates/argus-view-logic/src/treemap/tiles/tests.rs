@@ -6,7 +6,7 @@ use std::sync::Arc;
 use argus_core::sessions::LogonSession;
 use argus_core::{ProcessBirthMs, ProcessRow, Snapshot, SystemStats};
 
-use super::{Block, Metric, Share, blocks};
+use super::{Block, Metric, Panels, Share, blocks};
 use crate::columns::ProcessColumn;
 use crate::model::{ProcessOptions, Row, UserGroups, identity, process_rows, scoped_key};
 use crate::views::ProcessView;
@@ -274,6 +274,36 @@ fn folded_headings_take_nothing_off_the_map() {
     let (programs, neutral) = drawn(&machine, Metric::Cpu, &view);
     assert_eq!(programs.len(), 2);
     assert_eq!(weight(&neutral, Share::Filtered), None);
+}
+
+#[test]
+fn navigation_only_visits_individual_program_blocks_once_across_panels() {
+    let machine = snapshot(vec![
+        editor_member(10, "Editor", 4., 70),
+        editor_member(11, "Helper", 10., 90),
+        process(20, 1, "IdleApp", 0., 150),
+        process(21, 1, "Tiny", 0.01, 1),
+        process(22, 1, "Worker", 2., 0),
+    ]);
+    let shown = |query, metrics: &[Metric]| {
+        let view = View {
+            query,
+            ..Default::default()
+        };
+        let rows = listed(&machine, ProcessView::Treemap, &view);
+        let panels = Panels::new(&rows, &machine, metrics);
+        panels
+            .visible_rows()
+            .iter()
+            .map(|&index| rows[index].title.clone())
+            .collect::<Vec<_>>()
+    };
+    let both = [Metric::Cpu, Metric::Memory];
+    assert_eq!(shown("", &[Metric::Cpu]), ["Editor", "Worker"]);
+    assert_eq!(shown("", &[Metric::Memory]), ["Editor", "IdleApp"]);
+    assert_eq!(shown("", &both), ["Editor", "IdleApp", "Worker"]);
+    assert_eq!(shown("helper", &both), ["Editor"]);
+    assert!(shown("tiny", &both).is_empty());
 }
 
 #[test]

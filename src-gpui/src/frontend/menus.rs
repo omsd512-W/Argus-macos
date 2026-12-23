@@ -1453,6 +1453,9 @@ impl Desktop {
         let Some(row) = self.process.rows.get(index).cloned() else {
             return;
         };
+        if self.shows_treemap() && !self.treemap_has_key(&row.key) {
+            return;
+        }
         // The table outlines the row it was pressed on until told otherwise:
         // the selection shows it instead, and a heading shows nothing.
         if let Some(table) = &self.table_chrome.table {

@@ -53,6 +53,7 @@ impl Desktop {
             .process
             .selected
             .get(&self.nav.page)
+            .filter(|key| !self.shows_treemap() || self.treemap_has_key(key))
             .and_then(|key| self.process.rows.iter().find(|r| &r.key == key))
             // A window row stands for no process.
             .filter(|r| r.section.is_none() && r.member_count() > 0)

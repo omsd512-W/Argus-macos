@@ -847,15 +847,22 @@ impl Desktop {
         self.rebuild_rows(false, cx);
         // The distribution view has a block for the program, none for one of
         // its processes.
-        if self.shows_treemap()
-            && let Some(row) = self.process.rows.iter().find(|row| {
-                row.section.is_none() && row.members().any(|p| model::identity(p) == identity)
-            })
-        {
-            let key = row.key.clone();
-            self.reveal_details(&key);
-            self.act(FrontendAction::Select(key), window, cx);
-            return;
+        if self.shows_treemap() {
+            if let Some(row) = self
+                .process
+                .treemap
+                .visible_rows()
+                .iter()
+                .map(|&index| &self.process.rows[index])
+                .find(|row| row.members().any(|p| model::identity(p) == identity))
+            {
+                let key = row.key.clone();
+                self.reveal_details(&key);
+                self.act(FrontendAction::Select(key), window, cx);
+                return;
+            }
+            // An explicit reveal must still show a process that has no block.
+            self.act(FrontendAction::View(ProcessView::List), window, cx);
         }
         self.reveal_details(&identity);
         self.act(FrontendAction::Select(identity.clone()), window, cx);

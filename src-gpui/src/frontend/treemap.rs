@@ -55,6 +55,36 @@ impl Desktop {
         self.nav.page == Page::Processes && self.process.view == ProcessView::Treemap
     }
 
+    /// Rebuild with the rows or the choice of panels. A sampled value can
+    /// reach zero or join Other even when its process is still running.
+    pub(super) fn refresh_treemap(&mut self, cx: &mut Context<Self>) {
+        let Some(snapshot) = self.snapshot.as_deref().filter(|_| self.shows_treemap()) else {
+            self.process.treemap = Default::default();
+            return;
+        };
+        let (metrics, _) = self.treemap_panels();
+        self.process.treemap = tiles::Panels::new(&self.process.rows, snapshot, metrics);
+        if self
+            .process_focus()
+            .is_some_and(|key| !self.treemap_has_key(key))
+        {
+            self.process.selected.remove(&Page::Processes);
+            self.process.details_peek = None;
+            self.end_picks(None);
+            self.sync_extra_counters(false);
+            // Clear old actions even when the details pane would replay its last frame.
+            cx.notify();
+        }
+    }
+
+    pub(super) fn treemap_has_key(&self, key: &str) -> bool {
+        self.process
+            .treemap
+            .visible_rows()
+            .iter()
+            .any(|&index| self.process.rows[index].key == key)
+    }
+
     /// The distribution view: one measure, or both.
     pub(in crate::frontend) fn treemap_view(
         &mut self,
@@ -363,13 +393,10 @@ impl Desktop {
 
     /// The blocks a panel draws, placed.
     fn treemap_tiles(&self, metric: Metric) -> Vec<TileView> {
-        let Some(snapshot) = self.snapshot.as_deref() else {
-            return Vec::new();
-        };
         let rows = &self.process.rows;
         let selected = self.process.selected.get(&Page::Processes);
         let p = self.nav.palette;
-        let blocks = tiles::blocks(rows, snapshot, metric);
+        let blocks = self.process.treemap.blocks(metric);
         let items: Vec<layout::Item> = blocks
             .iter()
             .enumerate()

@@ -427,20 +427,25 @@ impl Desktop {
                 (body, Some(actions), duration_of("details"))
             }
             Some(picked) if picked.process.is_some() => {
-                let args = json!({
-                    "members": &picked.members,
-                    "name": picked.process.map(model::title),
-                });
+                let end_action = |kind: &'static str| {
+                    if self.shows_treemap() {
+                        // Resolve at click time: a new sample can hide this block.
+                        FrontendAction::SelectedDialog(kind)
+                    } else {
+                        FrontendAction::Dialog(
+                            kind.into(),
+                            json!({
+                                "members": &picked.members,
+                                "name": picked.process.map(model::title),
+                            }),
+                        )
+                    }
+                };
                 // A group's processes end together; no tree is ended for them.
                 let tree = (!picked.group
                     && picked.process.is_none_or(|p| model::changeable(p.pid)))
-                .then(|| FrontendAction::Dialog("endTree".into(), args.clone()));
-                let actions = self.details_actions(
-                    &picked,
-                    FrontendAction::Dialog("end".into(), args),
-                    tree,
-                    cx,
-                );
+                .then(|| end_action("endTree"));
+                let actions = self.details_actions(&picked, end_action("end"), tree, cx);
                 (
                     self.details_body(&key, &picked, window, cx),
                     Some(actions),

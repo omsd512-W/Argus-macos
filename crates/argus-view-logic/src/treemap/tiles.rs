@@ -71,6 +71,44 @@ impl Block {
     }
 }
 
+/// One sample's blocks and the row indices they expose. Both panels can
+/// show the same program. Keyboard traversal visits it once, in list order.
+#[derive(Default)]
+pub struct Panels {
+    panels: Vec<(Metric, Vec<Block>)>,
+    visible: Vec<usize>,
+}
+
+impl Panels {
+    pub fn new(rows: &[Row], snapshot: &Snapshot, metrics: &[Metric]) -> Self {
+        let mut panels = Vec::with_capacity(metrics.len());
+        let mut visible = Vec::new();
+        for &metric in metrics {
+            let panel = blocks(rows, snapshot, metric);
+            for block in &panel {
+                if let Share::Program(index) = block.share {
+                    visible.push(index);
+                }
+            }
+            panels.push((metric, panel));
+        }
+        visible.sort_unstable();
+        visible.dedup();
+        Self { panels, visible }
+    }
+
+    pub fn blocks(&self, metric: Metric) -> &[Block] {
+        self.panels
+            .iter()
+            .find(|(shown, _)| *shown == metric)
+            .map_or(&[], |(_, blocks)| blocks.as_slice())
+    }
+
+    pub fn visible_rows(&self) -> &[usize] {
+        &self.visible
+    }
+}
+
 /// The blocks of `rows` (`model::process_rows`, of the treemap) and of what
 /// is left of the machine: programs from the heaviest down, neutral ones last.
 pub fn blocks(rows: &[Row], snapshot: &Snapshot, metric: Metric) -> Vec<Block> {

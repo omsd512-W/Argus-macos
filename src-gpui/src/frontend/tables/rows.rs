@@ -190,6 +190,7 @@ impl Desktop {
                 .reset_with_uniform_height(rows.len(), px(ROW_HEIGHT));
         }
         let previous_rows = std::mem::replace(&mut self.process.rows, rows);
+        self.refresh_treemap(cx);
         // Rows picked together that no longer show drop out of the picks.
         self.follow_picks();
         self.configure_table(cx);
