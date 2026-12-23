@@ -255,7 +255,7 @@ impl Desktop {
     /// The process list's groups beside its scrollbar (`groups::Rail`), for
     /// the page to draw under the bar, where it draws the bar.
     pub(in crate::frontend) fn table_group_rail(&self) -> Option<AnyElement> {
-        if self.process.rows.is_empty() {
+        if self.process.rows.is_empty() || self.shows_treemap() {
             return None;
         }
         let table = self.table_chrome.table.as_ref()?;

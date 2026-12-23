@@ -1391,6 +1391,12 @@ impl Desktop {
                 self.release_details(cx);
                 self.process.treemap_hovered.take();
                 self.process.view = view;
+                // Rows picked together in another view drop in one that
+                // picks a row at a time: the selected row stays, alone.
+                if !view.picks_together() {
+                    let focus = self.process_focus().map(str::to_owned);
+                    self.end_picks(focus.as_deref());
+                }
                 self.prefs.set("view", view);
                 self.rebuild_rows(false, cx);
             }
@@ -1819,8 +1825,13 @@ impl Desktop {
                 let key = row.key.clone();
                 // Keyboard moves select; they never toggle the selection off.
                 // With Shift they take the rows from the anchor on the process
-                // list, with Ctrl too besides those picked.
-                let action = if m.shift && self.nav.page == Page::Processes {
+                // list, with Ctrl too besides those picked. In the
+                // distribution view, which picks a row at a time, they move
+                // as the arrow alone does.
+                let action = if m.shift
+                    && self.nav.page == Page::Processes
+                    && self.process.view.picks_together()
+                {
                     FrontendAction::Pick(picks::Pick::Range(key.clone(), chords::held(&m)))
                 } else {
                     FrontendAction::Select(key.clone())
@@ -1881,8 +1892,10 @@ impl Desktop {
             return;
         }
         // Ctrl+A picks every row the process list shows, unless text is
-        // selected, as Ctrl+C below leaves that to the window.
+        // selected, as Ctrl+C below leaves that to the window. The
+        // distribution view picks a row at a time.
         if self.nav.page == Page::Processes
+            && self.process.view.picks_together()
             && key == "a"
             && chords::held(&m)
             && !m.shift
