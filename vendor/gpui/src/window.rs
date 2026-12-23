@@ -6898,6 +6898,8 @@ impl Window {
             }
             PlatformInput::MouseExited(mouse_exited) => {
                 self.modifiers = mouse_exited.modifiers;
+                #[cfg(target_os = "macos")]
+                self.leave_macos_window(mouse_exited.position);
                 PlatformInput::MouseExited(mouse_exited)
             }
             PlatformInput::ModifiersChanged(modifiers_changed) => {

@@ -4,6 +4,22 @@
 use super::*;
 
 impl Window {
+    /// AppKit can send mouseExited: without a final mouseMoved:. Keep the
+    /// exit position for later hit tests. A covered window can receive an
+    /// exit within its own bounds, which must also clear the hover.
+    #[cfg(target_os = "macos")]
+    pub(super) fn leave_macos_window(&mut self, position: Point<Pixels>) {
+        let viewport = Bounds::new(Point::default(), self.viewport_size);
+        self.mouse_position = if viewport.contains(&position) {
+            point(px(-1.), px(-1.))
+        } else {
+            position
+        };
+        // A move normally clears hover fills in place. Without it, cached
+        // views must paint once with the updated pointer.
+        self.refresh();
+    }
+
     /// Notify position observers without invalidating unchanged local geometry.
     pub(super) fn position_changed(&mut self, cx: &mut App) {
         if self.scale_factor != self.platform_window.scale_factor()

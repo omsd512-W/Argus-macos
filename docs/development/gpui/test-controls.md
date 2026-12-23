@@ -111,7 +111,7 @@
 > [!WARNING]
 > 不要对会执行真实操作的控件使用 `mouse`：它不受模拟快照的限制，实时数据下同样会按下。
 
-`mouse` 的值为 `{ "type", "x", "y", "button"? }`。`type` 为 `down`、`up` 或 `drag`（按住移动），其他值为移动；`button` 为 `right` 时用右键。
+`mouse` 的值为 `{ "type", "x", "y", "button"? }`。`type` 为 `down`、`up`、`drag`（按住移动）或 `exit`（直接发送指针离开事件），其他值为移动。`button` 为 `right` 时用右键。`exit` 使用相对窗口的坐标，可用负数指定窗口外的位置。
 
 `passive` 与 `mouse`、`wheel`、`hoverChart`、`hoverHeader` 或 `pointerOutside` 一同发送时生效，帧跟踪由此反映真实输入触发的重绘范围。`hoverAnchor`、`pointer` 和 `touch` 总会请求重绘，不适用 `passive`。
 

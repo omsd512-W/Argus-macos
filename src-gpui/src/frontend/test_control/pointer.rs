@@ -100,7 +100,7 @@ impl Desktop {
             window.refresh();
         }
         if let Some(mouse) = control.get("mouse") {
-            // A left-button pointer step at a point (test only): {"type":"move|down|up","x":…,"y":…}.
+            // A raw pointer step (test only): {"type":"move|down|up|drag|exit","x":…,"y":…}.
             let position = point(px(number(mouse, "x") as f32), px(number(mouse, "y") as f32));
             let button = if mouse["button"].as_str() == Some("right") {
                 MouseButton::Right
@@ -108,6 +108,10 @@ impl Desktop {
                 MouseButton::Left
             };
             let input = match mouse["type"].as_str() {
+                Some("exit") => PlatformInput::MouseExited(MouseExitEvent {
+                    position,
+                    ..Default::default()
+                }),
                 Some("down") => PlatformInput::MouseDown(MouseDownEvent {
                     position,
                     button,

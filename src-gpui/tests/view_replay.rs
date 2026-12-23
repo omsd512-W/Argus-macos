@@ -402,6 +402,60 @@ fn a_hover_fill_draws_no_view_again_where_fills_change_in_place() {
     );
 }
 
+#[cfg(target_os = "macos")]
+#[test]
+fn mouse_exit_keeps_the_pointer_outside_after_repaint() {
+    use gpui_test::{MouseExitEvent, PlatformInput};
+
+    struct List(Rc<Cell<bool>>);
+    impl Render for List {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            let held = self.0.clone();
+            div()
+                .id("list")
+                .size_full()
+                .on_hover(move |inside, _, _| held.set(*inside))
+        }
+    }
+
+    let mut cx = TestAppContext::single();
+    let held = Rc::new(Cell::new(false));
+    let window = cx.add_window(|_, _| List(held.clone()));
+    cx.run_until_parked();
+    let mut visual = VisualTestContext::from_window(window.into(), &cx);
+    visual.simulate_mouse_move(point(px(20.), px(30.)), None, Modifiers::default());
+    assert!(held.get());
+
+    // AppKit may send mouseExited: without a final outside mouseMoved:.
+    // The exit itself may also have coordinates inside a covered window.
+    let outside = point(px(-12.), px(30.));
+    for position in [outside, point(px(20.), px(30.))] {
+        window
+            .update(&mut cx, |_, window, cx| {
+                window.dispatch_event(
+                    PlatformInput::MouseExited(MouseExitEvent {
+                        position,
+                        ..Default::default()
+                    }),
+                    cx,
+                );
+                assert!(!held.get());
+                cx.notify();
+            })
+            .unwrap();
+        cx.run_until_parked();
+        assert!(!held.get(), "repaint re-entered the list at the last move");
+        let current = window
+            .update(&mut cx, |_, window, _| window.mouse_position())
+            .unwrap();
+        if position == outside {
+            assert_eq!(current, outside);
+        }
+        visual.simulate_mouse_move(point(px(20.), px(30.)), None, Modifiers::default());
+        assert!(held.get());
+    }
+}
+
 /// An element with a hover fill that comes to lie under a resting pointer
 /// when its view renders, nowhere that fills change in place.
 struct Arriving {

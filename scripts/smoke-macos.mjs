@@ -99,6 +99,27 @@ async function checkHistory() {
   assert.equal((await key("end")).follow, true);
 }
 
+async function checkMouseExit() {
+  await inspect({
+    view: "list", query: "", details: "closed", pointerOutside: true,
+    preference: { processSort: { key: "cpu", desc: true }, holdOrderOnHover: true },
+  });
+  await audit("list-before-hover");
+  await inspect({ pointer: { at: "row:0", event: "hover" } });
+  const held = await inspect({ sample: { set: { "/processes/3/cpu": 10 } } });
+  assert.equal(held.processTree.heldOrder, true);
+  assert.equal(held.processTree.titles[0], "Contoso");
+
+  // AppKit reports an exit without a preceding move outside the window.
+  const released = await inspect({ mouse: { type: "exit", x: -12, y: 250 }, passive: true });
+  assert.equal(released.processTree.heldOrder, false);
+  assert.equal(released.processTree.titles[0], "Finder");
+  await audit("list-after-exit");
+  const repainted = await inspect({ sample: { set: { "/processes/3/cpu": 3 } } });
+  assert.equal(repainted.processTree.heldOrder, false);
+  assert.equal(repainted.processTree.titles[0], "Contoso");
+}
+
 async function checkLayouts() {
   const locales = resolve(root, "locales");
   const languages = readdirSync(locales).filter(tag => /^[a-z]{2}-[A-Z]{2}$/.test(tag));
@@ -215,6 +236,7 @@ try {
   for (const page of ["performance", "history", "services", "startup", "network", "components", "settings", "about", "processes"]) {
     assert.equal((await inspect({ page })).page, page);
   }
+  await checkMouseExit();
   // The fixture replaces the updater so a manual check never goes online.
   // Draw the hidden page to place the hit targets before clicking the button.
   await inspect({ page: "about", language: "en-US", data: { updates: { state: "idle" } } });
