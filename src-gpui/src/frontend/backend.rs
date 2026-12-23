@@ -2089,8 +2089,7 @@ impl Desktop {
         }
     }
 
-    /// Hands keyboard focus back to `nav.focus` when it rests on a text input
-    /// that the current page does not draw.
+    /// Return focus to the window when the focused control is no longer drawn.
     pub(in crate::frontend) fn release_hidden_input_focus(
         &self,
         window: &mut Window,
@@ -2114,7 +2113,10 @@ impl Desktop {
             .forms
             .values()
             .any(|input| input.read(cx).focus_handle(cx).is_focused(window));
-        if hidden_title_search || hidden_overlay_input || hidden_form_input {
+        let hidden_history_table = (self.nav.page != Page::History || !self.history_has_search())
+            && self.history_table_focused(window);
+        if hidden_title_search || hidden_overlay_input || hidden_form_input || hidden_history_table
+        {
             self.nav.focus.focus(window, cx);
         }
     }

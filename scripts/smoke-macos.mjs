@@ -64,6 +64,40 @@ async function audit(label) {
   }
 }
 
+async function checkHistory() {
+  // Draw the fixture so the hidden window has a hit target for the chart.
+  await inspect({ page: "history", motion: "off", uiMotion: "off", pointerOutside: true });
+  await audit("history");
+  const plot = { x: 345, y: 256 };
+  for (const type of ["move", "down", "up"]) await inspect({ mouse: { type, ...plot } });
+  await audit("history-moment");
+  const key = async stroke => (await inspect({ keys: [stroke] })).history;
+  const first = await key("down");
+  assert.ok(first.tableSelected && first.tableFocused);
+  await audit("history-selected");
+  const next = await key("down");
+  assert.ok(next.tableSelected && next.tableSelected !== first.tableSelected);
+  assert.equal((await key("up")).tableSelected, first.tableSelected);
+
+  // A full-range chart has nowhere to pan. Narrow it around the pointer first.
+  const span = ({ view }) => view[1] - view[0];
+  const live = await key("end");
+  assert.equal(live.follow, true);
+  await audit("history-live");
+  await inspect({ pinch: { ...plot, delta: 0, phase: "started" } });
+  const zoom = (await inspect({ pinch: { ...plot, delta: 0.25 } })).history;
+  await inspect({ pinch: { ...plot, delta: 0, phase: "ended" } });
+  assert.ok(!zoom.follow && span(zoom) < span(live));
+  const latest = await key("end");
+  await audit("history-zoom");
+  await inspect({ wheel: { ...plot, pixels: 0, phase: "started" } });
+  const pan = (await inspect({ wheel: { ...plot, pixelsX: 100, pixels: 4 } })).history;
+  await inspect({ wheel: { ...plot, pixels: 0, phase: "ended" } });
+  assert.ok(!pan.follow && pan.view[0] < latest.view[0]);
+  assert.equal(span(pan), span(latest));
+  assert.equal((await key("end")).follow, true);
+}
+
 async function checkLayouts() {
   const locales = resolve(root, "locales");
   const languages = readdirSync(locales).filter(tag => /^[a-z]{2}-[A-Z]{2}$/.test(tag));
@@ -87,6 +121,7 @@ async function checkLayouts() {
 }
 
 try {
+  await checkHistory();
   const processes = ["Contoso", "Contoso Helper", "Worker", "Finder"].map((name, i) => ({
     name, pid: i + 20, createTime: 100 + i, cpu: 6 - i, path: `/Applications/${name}.app/Contents/MacOS/${name}`,
     netReceived: 2048, netSent: 1024, privateWs: (4 - i) * 1024 ** 3,
@@ -95,7 +130,8 @@ try {
   processes[1].appId = "20:100";
   processes[0].listedApp = true;
   processes[2].commandLine = "Worker sync.js --port 4200";
-  await inspect({ page: "processes", view: "list", motion: "off", uiMotion: "off", details: "closed" });
+  const list = await inspect({ page: "processes", view: "list", motion: "off", uiMotion: "off", details: "closed" });
+  assert.equal(list.history.tableFocused, false);
   await inspect({ sample: { set: { "/processes": processes, "/system/processCount": processes.length } } });
   const ids = async (query, preference) => (await inspect({ query, preference })).visibility.pids;
   assert.deepEqual(await ids("SYNC.JS"), [22]);
@@ -120,6 +156,7 @@ try {
   assert.deepEqual(await ids("helper|finder"), [21]);
   assert.deepEqual(await ids("finder", { "processes.featuredOnly": false }), [23]);
   await inspect({ query: "", view: "apps", pointerOutside: true });
+  await audit("process-list");
   const picked = await inspect({ keys: ["cmd-a"] });
   assert.equal(picked.pickedRows.length, 3);
   await inspect({ view: "treemap", treemapMode: "sideBySide" });

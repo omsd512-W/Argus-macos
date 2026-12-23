@@ -728,6 +728,14 @@ impl Desktop {
         self.perf.history.source == Source::System
     }
 
+    pub(in crate::frontend) fn history_table_focused(&self, window: &Window) -> bool {
+        self.perf
+            .history
+            .table_focus
+            .as_ref()
+            .is_some_and(|focus| focus.is_focused(window))
+    }
+
     /// Whether a history input stored in `overlay.inputs` is currently drawn.
     pub(in crate::frontend) fn history_input_drawn(&self, key: &str) -> bool {
         match key {
@@ -2222,7 +2230,7 @@ impl Desktop {
             "pin": h.pin,
             "selection": h.selection.map(|(a, b)| [a, b]),
             "tableSelected": h.selected,
-            "tableFocused": h.table_focus.as_ref().is_some_and(|focus| focus.is_focused(window)),
+            "tableFocused": self.history_table_focused(window),
             "mode": if h.mode == TableMode::Range { "range" } else { "moment" },
             "lanes": h.live_lanes().map(|l| json!({"id": l.id, "reading": l.reading, "overlay": l.overlay, "weight": l.weight})).collect::<Vec<_>>(),
             "active": h.active,
