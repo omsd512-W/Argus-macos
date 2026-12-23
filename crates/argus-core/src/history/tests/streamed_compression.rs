@@ -149,13 +149,23 @@ fn a_process_blob_write_failing_part_way_is_cut_back_and_replayed() {
 /// seal's process blob fails part-way. The recorder is returned still open.
 fn across_a_quarter(tag: &str, fail: bool) -> (PathBuf, HistoryRecorder) {
     let dir = temp_dir(tag);
-    if fail {
+    let gate = fail.then(|| {
         writer::fail_test_proc_writes(day_path(&dir, SEG_DAY).with_extension("proc"), 1);
-    }
+        let gate = writer::set_test_bg_gate(day_path(&dir, SEG_DAY), writer::GatePoint::Seal);
+        let watchdog = gate.watchdog(WATCHDOG);
+        (gate, watchdog)
+    });
     let mut rec = HistoryRecorder::new(dir.clone());
     let quarter_end = SEG_BASE - SEG_BASE.rem_euclid(ROLL_MS) + ROLL_MS;
     let n = (quarter_end - SEG_BASE) / FRAME_MS + 6;
+    // Only frames committed to the tail before the failure can be replayed.
+    // Hold the seal until both runs have committed the same frames.
     record_each(&mut rec, SEG_BASE, n, |ts| two_processes(ts, 3000));
+    if let Some((gate, watchdog)) = gate {
+        gate.wait_entered(1);
+        gate.open();
+        assert!(!watchdog.fired(), "the sampler waited for the seal");
+    }
     rec.wait_background_idle_for_test();
     (dir, rec)
 }
