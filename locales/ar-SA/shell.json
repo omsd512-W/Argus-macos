@@ -101,6 +101,9 @@
     },
     "list": {
       "label": "القائمة"
+    },
+    "treemap": {
+      "label": "توزيع"
     }
   },
   "status": {

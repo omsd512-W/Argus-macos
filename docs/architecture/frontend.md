@@ -92,6 +92,8 @@ System Informer 使用 Windows 签名，未启用签名查询时按 Microsoft �
 | `services.filter` | 服务按状态的筛选条件 |
 | `connections.filter` | 连接按状态的筛选条件 |
 | `connections.protocolFilter` | 连接按协议的筛选条件 |
+| `view` | 进程页的视图：`apps`、`tree`、`list` 或 `treemap` |
+| `treemapMode` | 分布视图的度量：`cpu`、`memory`、`sideBySide` 或 `stacked` |
 | `connectionView` | 连接页的视图：`list`，或按应用分组的 `apps` |
 | `openedConnectionApps` | 按应用视图中展开的分组 |
 | `cpuKernelTime` | 性能页的 CPU 图表是否叠加内核时间，默认开启 |

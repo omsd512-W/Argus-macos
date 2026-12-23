@@ -96,6 +96,9 @@
     },
     "list": {
       "label": "一覧"
+    },
+    "treemap": {
+      "label": "分布"
     }
   },
   "status": {
