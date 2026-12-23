@@ -6,6 +6,7 @@ use super::facts::Facts;
 #[cfg(windows)]
 use super::rates::{Rates, Totals};
 use crate::identity::ProcessBirthMs;
+use crate::signatures::Signature;
 use crate::webview::WebViewInfo;
 
 fn clone_arc_opt<T: ?Sized>(dst: &mut Option<Arc<T>>, src: &Option<Arc<T>>) {
@@ -87,6 +88,9 @@ pub struct ProcessRow {
     pub company: Option<Arc<str>>,
     /// File version from the executable's version resource.
     pub version: Option<Arc<str>>,
+    /// The executable's digital signature; none until it has been checked.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub signature: Option<Arc<Signature>>,
     #[serde(flatten)]
     pub facts: Facts,
     pub icon: Option<u32>,
@@ -239,6 +243,7 @@ impl Clone for ProcessRow {
             description: self.description.clone(),
             company: self.company.clone(),
             version: self.version.clone(),
+            signature: self.signature.clone(),
             facts: self.facts.clone(),
             icon: self.icon,
             web_view: self.web_view.clone(),
@@ -304,6 +309,7 @@ impl Clone for ProcessRow {
             description,
             company,
             version,
+            signature,
             facts:
                 Facts {
                     command_line,
@@ -368,6 +374,7 @@ impl Clone for ProcessRow {
         clone_arc_opt(&mut self.description, description);
         clone_arc_opt(&mut self.company, company);
         clone_arc_opt(&mut self.version, version);
+        clone_arc_opt(&mut self.signature, signature);
         clone_arc_opt(&mut self.facts.command_line, command_line);
         self.facts.browser_role = *browser_role;
         self.facts.architecture = *architecture;
@@ -438,6 +445,7 @@ struct ProcessRowWire {
     description: Option<Arc<str>>,
     company: Option<Arc<str>>,
     version: Option<Arc<str>>,
+    signature: Option<Arc<Signature>>,
     #[serde(flatten)]
     facts: Facts,
     icon: Option<u32>,
@@ -598,6 +606,7 @@ impl<'de> Deserialize<'de> for ProcessRow {
             description: w.description,
             company: w.company,
             version: w.version,
+            signature: w.signature,
             facts: w.facts,
             icon: w.icon,
             web_view: w.web_view,
@@ -862,6 +871,10 @@ mod tests {
             description: Some("Contoso".into()),
             company: Some("Contoso Ltd.".into()),
             version: Some("1.2.3".into()),
+            signature: Some(Arc::new(crate::signatures::Signature {
+                state: crate::signatures::State::Embedded,
+                signer: Some("Contoso Ltd.".into()),
+            })),
             facts: Facts {
                 command_line: Some("contoso.exe --quiet".into()),
                 browser_role: Some(crate::WebViewRole::Renderer),

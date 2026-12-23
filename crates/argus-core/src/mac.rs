@@ -1812,8 +1812,17 @@ impl Collector {
     /// Creates the collector and takes a priming sample, so the first
     /// snapshot already has meaningful rates.
     pub fn new(meta: Arc<MetaStore>) -> Self {
+        Self::with_signatures(meta, None)
+    }
+
+    /// The app supplies a store. Standalone collectors do not read executables.
+    pub fn with_signatures(
+        meta: Arc<MetaStore>,
+        store: Option<Arc<crate::SignatureStore>>,
+    ) -> Self {
         let system = MacSystem::new();
         let mut processes = MacProcesses::new(meta, system.uids.clone());
+        processes.signatures = store;
         processes.prefetch(system.logical_cpus());
         processes.sample(system.logical_cpus(), None);
         let hardware = MacHardware::new();

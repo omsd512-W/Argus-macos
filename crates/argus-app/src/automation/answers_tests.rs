@@ -483,6 +483,30 @@ fn a_process_names_its_parent_and_children() {
     assert_eq!(gone.0, Refusal::Unavailable);
 }
 
+#[test]
+fn only_a_verified_signature_identifies_a_signer() {
+    use argus_core::signatures::{Signature, State};
+    let mut fake = machine();
+    for state in [
+        State::AdHoc,
+        State::Modified,
+        State::Unknown,
+        State::Embedded,
+    ] {
+        let snapshot = Arc::get_mut(fake.snapshot.as_mut().unwrap()).unwrap();
+        snapshot.processes[1].signature = Some(Arc::new(Signature {
+            state,
+            signer: Some("Contoso".into()),
+        }));
+        let reply = ask(&fake, Query::Process { pid: 100 }).unwrap();
+        assert_eq!(reply["signature"], state.as_str());
+        assert_eq!(
+            reply["signer"].as_str(),
+            state.verified().then_some("Contoso")
+        );
+    }
+}
+
 // macOS does not tell the titles.
 #[cfg(not(target_os = "macos"))]
 #[test]

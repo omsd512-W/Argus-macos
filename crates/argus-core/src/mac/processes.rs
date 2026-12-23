@@ -337,6 +337,11 @@ struct Named {
     /// What is known of the program, once it was read. Held while the
     /// instance runs, so that the store keeps it.
     meta: Option<Arc<FileMeta>>,
+    /// A newly started program must not inherit a signature from a previous
+    /// installation at the same path. Replacing this Named on exec resets it.
+    first_seen: Instant,
+    signature: Option<Arc<crate::Signature>>,
+    signature_asked: Option<u64>,
     /// The application it works for.
     application: Option<Application>,
     /// What it was started with, of this account's processes.
@@ -346,6 +351,7 @@ struct Named {
 
 pub struct MacProcesses {
     meta: Arc<MetaStore>,
+    pub(super) signatures: Option<Arc<crate::SignatureStore>>,
     logical_cpus: u32,
     timebase: Timebase,
     known: HashMap<u32, Known>,
@@ -372,6 +378,7 @@ impl MacProcesses {
     pub(super) fn new(meta: Arc<MetaStore>, accounts: Arc<Mutex<HashSet<u32>>>) -> Self {
         Self {
             meta,
+            signatures: None,
             logical_cpus: 1,
             timebase: Timebase::new(),
             known: HashMap::new(),
@@ -444,7 +451,18 @@ impl MacProcesses {
         let (pid, birth_ms) = (process.pid, process.birth_ms);
         let (name, path, meta) = self.names(process);
         let meta = meta.as_deref();
-        let named = self.named.get(&pid);
+        let mut named = self.named.get_mut(&pid);
+        if let Some(named) = named.as_deref_mut()
+            && named.signature.is_none()
+            && let Some((store, path)) = self.signatures.as_ref().zip(named.path.as_ref())
+        {
+            let told = store.told();
+            if named.signature_asked != Some(told) {
+                named.signature = store.get_or_request(path, named.first_seen);
+                named.signature_asked = Some(told);
+            }
+        }
+        let named = named.as_deref();
         let application = named.and_then(|named| named.application.as_ref());
         // What the system runs for an application goes with it: hiding one
         // leaves no half of the other.
@@ -470,6 +488,7 @@ impl MacProcesses {
             description: meta.and_then(|meta| meta.description.clone()),
             company: meta.and_then(|meta| meta.company.clone()),
             version: meta.and_then(|meta| meta.version.clone()),
+            signature: named.and_then(|named| named.signature.clone()),
             icon: meta.and_then(|meta| meta.icon),
             facts: Facts {
                 // Only Apple silicon is supported: what is not translated
@@ -588,7 +607,13 @@ impl MacProcesses {
         let started = crate::mac_proc::own_account(process)
             .then(|| process_started(process.pid))
             .flatten();
-        let path: Option<Arc<str>> = process_path(process.pid)
+        let executable = process_path(process.pid);
+        // A command-line fallback can name another file, especially after
+        // an app update. Neither the sampler nor details may verify that.
+        let signature = executable
+            .is_none()
+            .then(|| Arc::new(crate::Signature::unnamed(crate::signatures::State::Unknown)));
+        let path: Option<Arc<str>> = executable
             .or_else(|| former_path(process, started.as_ref()?.program.as_str()))
             .map(Into::into);
         let name: Arc<str> = path
@@ -620,6 +645,9 @@ impl MacProcesses {
                 name: name.clone(),
                 path: path.clone(),
                 meta: meta.clone(),
+                first_seen: self.began.map_or_else(Instant::now, |(at, _)| at),
+                signature,
+                signature_asked: None,
                 application: path
                     .as_deref()
                     .and_then(|path| application_of(process.pid, process.birth_ms, path)),
