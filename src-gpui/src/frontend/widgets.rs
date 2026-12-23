@@ -424,12 +424,59 @@ pub(in crate::frontend) enum Field {
     Bare,
 }
 
-/// A text box's placeholder (`::placeholder`): `--ink-3` in the interface
-/// face at the 13 px base size, whatever the box's own font. The library's
-/// placeholder takes the input's font and `--ink-2`, so boxes leave theirs
-/// empty and draw this one under the text, where the caret stays visible. It
-/// takes the input's line height, so it sits on the line the text will.
-/// `left` and `right` are the box's padding, where its text starts and ends.
+/// How much of the accent tints a selected row of a list on a page or in a
+/// dialog (`selection_mark`); the component tables' `table_active` too.
+pub(in crate::frontend) const SELECTED_TINT: f32 = 0.15;
+
+/// The mark at the start of a selected row, option or current item: a 3 by
+/// 16 px bar in `color` (the accent), centred on the row, as Fluent's list
+/// selection indicator. The mark is what sets the selection apart, at over
+/// 3:1 against the row and the surface in either theme; a tint or a raised
+/// face alone stays near 1:1 on the light theme's near-white surfaces. The row
+/// must be `relative`; callers may move the mark (`left`).
+pub(in crate::frontend) fn selection_mark(color: Hsla) -> Div {
+    div()
+        .absolute()
+        .left_0()
+        .top_0()
+        .bottom_0()
+        .flex()
+        .items_center()
+        .child(div().w(px(3.)).h(px(16.)).rounded(px(2.)).bg(color))
+}
+
+/// The chosen option of a segmented control whose options do not slide (the
+/// tray monitor's tabs), drawn as `Desktop::segments` draws its pill: the
+/// raised face inside a 1 px `Palette::stroke` ring, with the light theme's
+/// shadow, so that it stands out of the track as that pill does rather than
+/// by a face all but as light as the track. Laid first in the option, which
+/// must be `relative` with 4 px corners; it leaves the option's size alone.
+pub(in crate::frontend) fn segment_face(p: Palette) -> Div {
+    div()
+        .absolute()
+        .inset_0()
+        .rounded(px(4.))
+        .border_1()
+        .border_color(p.stroke)
+        .child(div().size_full().rounded(px(3.)).bg(p.control_checked))
+        .when(p.control_checked.a >= 1., |face| {
+            face.shadow(vec![BoxShadow {
+                color: hsla(0., 0., 0., 0.08),
+                offset: point(px(0.), px(1.)),
+                blur_radius: px(2.),
+                spread_radius: px(0.),
+                inset: false,
+            }])
+        })
+}
+
+/// A text box's placeholder: `Palette::faint` in the interface face at the
+/// 13 px base size, whatever the box's own font. The library's built-in
+/// placeholder takes the input's font and `Palette::muted`, so boxes leave
+/// theirs empty and draw this one under the text, where the caret stays
+/// visible. It takes the input's line height, so it sits on the line the text
+/// will. `left` and `right` are the box's padding, where its text starts and
+/// ends.
 pub(in crate::frontend) fn placeholder(
     text: SharedString,
     left: Pixels,
@@ -1814,18 +1861,9 @@ impl Desktop {
                     .whitespace_nowrap()
                     .when(index == open.active, |d| d.bg(p.hover))
                     .active(move |s| s.bg(p.press))
-                    .when(selected, |d| {
-                        d.child(
-                            div()
-                                .absolute()
-                                .left_0()
-                                .top(px((ITEM - 16.) / 2.))
-                                .w(px(3.))
-                                .h(px(16.))
-                                .rounded(px(2.))
-                                .bg(p.accent),
-                        )
-                    })
+                    // A drop-down's fill follows the pointer and the keys; the
+                    // option chosen keeps the mark alone.
+                    .when(selected, |d| d.child(selection_mark(p.accent)))
                     .child(option.clone())
                     .on_mouse_move(cx.listener(move |this, _: &MouseMoveEvent, window, cx| {
                         if let Some(open) = &mut this.overlay.select

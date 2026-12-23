@@ -109,16 +109,20 @@ impl Desktop {
         let content = f32::from(window.viewport_size().width) - side_width - 24. - scrollbar::SIZE;
         let narrow = px(content) < theme::font(420.);
         let p = self.nav.palette;
+        let stretch = bounce::Stretch::inside();
+        let scroll = self.nav.about_scroll.clone();
         div()
             .size_full()
             .min_h_0()
             .px(px(12.))
-            .child(
+            .child(bounce::bouncing(
+                "about-bounce",
+                &scroll,
                 div()
                     .id("about-content")
                     .size_full()
                     .overflow_y_scroll()
-                    .track_scroll(&self.nav.about_scroll)
+                    .track_scroll(&scroll)
                     .flex()
                     .items_start()
                     .justify_center()
@@ -133,12 +137,12 @@ impl Desktop {
                             .pb(px(32.))
                             .child(self.about_overview(narrow, cx)),
                     )
-                    .child(scrollbar::scrollbar(
-                        "about-scrollbar",
-                        &self.nav.about_scroll,
-                        p.dark,
-                    )),
-            )
+                    .child(
+                        scrollbar::scrollbar("about-scrollbar", &scroll, p.dark)
+                            .stretch(stretch.clone()),
+                    ),
+                &stretch,
+            ))
             .into_any_element()
     }
 
