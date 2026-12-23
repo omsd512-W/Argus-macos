@@ -18,6 +18,7 @@ mod data;
 mod fonts;
 mod hotkey;
 mod language;
+mod name_marks;
 mod privilege;
 mod results;
 mod rules;
@@ -366,6 +367,7 @@ impl Desktop {
                     vec![confirm_end],
                 ));
                 cards.push(self.leak_setting(window, cx));
+                cards.push(self.name_marks_setting(window, cx));
             }
             "startup" => {
                 let autostart = self.setting_toggle(

@@ -389,6 +389,10 @@
       "label": "Tür",
       "title": "Görev Yöneticisi'ndeki sınıf: uygulama, arka plan işlemi veya Windows işlemi.",
       "title@mac": "Satırları uygulama, arka plan işlemi veya macOS işlemi olarak sınıflandırır."
+    },
+    "signature": {
+      "label": "Dijital imza",
+      "title": "Program dosyasını imzalayan; dosya imzasızsa veya imza doğrulanamadıysa bunu belirtir."
     }
   },
   "noMatch": "“{query}” ile eşleşen işlem yok",
@@ -632,5 +636,36 @@
     "addProcess": "Öne çıkanlara ekle",
     "removeProcess": "Öne çıkanlardan kaldır",
     "none": "Öne çıkan işlemlerin hiçbiri çalışmıyor."
+  },
+  "marks": {
+    "x86": "32 bit",
+    "x86@mac": "Rosetta",
+    "x86Hint": "32 bit program",
+    "x86Hint@mac": "Rosetta ile çalışıyor",
+    "x86Count": {
+      "one": "{count} adet 32 bit işlem",
+      "other": "{count} adet 32 bit işlem"
+    },
+    "x86Count@mac": "Rosetta · {count}",
+    "elevated": "Yönetici olarak çalışıyor",
+    "elevated@mac": "root olarak çalışıyor",
+    "elevatedCount": {
+      "one": "Yönetici olarak çalışan {count} işlem",
+      "other": "Yönetici olarak çalışan {count} işlem"
+    },
+    "elevatedCount@mac": "root · {count}",
+    "invalid": "Geçersiz imza",
+    "invalidHint": "Dijital imza doğrulanamadı",
+    "invalidReason": "Dijital imza doğrulanamadı: {reason}",
+    "invalidCount": {
+      "one": "Dijital imzası doğrulanamayan {count} işlem",
+      "other": "Dijital imzası doğrulanamayan {count} işlem"
+    },
+    "unsigned": "İmzasız",
+    "unsignedHint": "Program dosyasının dijital imzası yok, bu nedenle yayımcısı doğrulanamıyor",
+    "unsignedCount": {
+      "one": "Program dosyasında dijital imza olmayan {count} işlem",
+      "other": "Program dosyasında dijital imza olmayan {count} işlem"
+    }
   }
 }

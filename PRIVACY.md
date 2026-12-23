@@ -6,6 +6,8 @@
 
 Argus 在本机处理进程、硬件、网络连接与资源占用数据，设置、历史记录（默认保留 30 天）和诊断日志保存在本机。Argus 不内置使用行为遥测、广告追踪或自动崩溃上报，也不会自动上传进程列表、命令行、账户名、文件内容或历史记录。
 
+Mac 版在本机离线校验可执行文件的数字签名。文件路径、文件标识、时间、大小、校验结果及已验证的签名者可在本机缓存 30 天。历史页在本机记住程序名及上次看到的标识。清除历史记录会删除这些数据。开启 AI 访问后，`get_process` 也会返回已有的签名状态及已验证的签名者。
+
 ### 联网功能与控制
 
 | 功能 | 何时联网、访问对象与发送内容 | 控制方式 |
@@ -30,6 +32,8 @@ AI 访问默认关闭。开启后，本机同一 Windows 用户的 AI 客户端�
 ## English
 
 Argus processes information about processes, hardware, network connections, and resource usage locally. Settings, history (kept for 30 days by default), and diagnostic logs stay on the device. Argus includes no usage telemetry, advertising trackers, or automatic crash reporting, and does not automatically upload process lists, command lines, account names, file contents, or history.
+
+Argus for Mac checks executable signatures offline. It can cache file paths, file identifiers, timestamps, sizes, results and verified signers locally for 30 days. History also remembers program names and their last observed marks on this Mac. Clearing history deletes these records. When AI access is on, `get_process` also returns the available signature status and verified signer.
 
 ### Network features and controls
 

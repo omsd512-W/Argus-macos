@@ -391,6 +391,10 @@
       "label": "Tipo",
       "title": "Clasificación del Administrador de tareas: aplicación, proceso en segundo plano o proceso de Windows.",
       "title@mac": "Clasifica cada fila como aplicación, proceso en segundo plano o proceso de macOS."
+    },
+    "signature": {
+      "label": "Firma digital",
+      "title": "Quién firmó el archivo del programa, o si no tiene firma o la firma no ha superado la comprobación."
     }
   },
   "noMatch": "Ningún proceso coincide con “{query}”",
@@ -641,5 +645,40 @@
     "addProcess": "Añadir a destacados",
     "removeProcess": "Quitar de destacados",
     "none": "Ninguno de los procesos destacados está en ejecución."
+  },
+  "marks": {
+    "x86": "32 bits",
+    "x86@mac": "Rosetta",
+    "x86Hint": "Programa de 32 bits",
+    "x86Hint@mac": "En ejecución con Rosetta",
+    "x86Count": {
+      "one": "{count} proceso de 32 bits",
+      "many": "{count} procesos de 32 bits",
+      "other": "{count} procesos de 32 bits"
+    },
+    "x86Count@mac": "Rosetta · {count}",
+    "elevated": "Se ejecuta como administrador",
+    "elevated@mac": "En ejecución como root",
+    "elevatedCount": {
+      "one": "{count} proceso ejecutado como administrador",
+      "many": "{count} procesos ejecutados como administrador",
+      "other": "{count} procesos ejecutados como administrador"
+    },
+    "elevatedCount@mac": "root · {count}",
+    "invalid": "Firma no válida",
+    "invalidHint": "La firma digital no ha superado la comprobación",
+    "invalidReason": "La firma digital no ha superado la comprobación: {reason}",
+    "invalidCount": {
+      "one": "{count} proceso cuya firma digital no ha superado la comprobación",
+      "many": "{count} procesos cuya firma digital no ha superado la comprobación",
+      "other": "{count} procesos cuya firma digital no ha superado la comprobación"
+    },
+    "unsigned": "Sin firma",
+    "unsignedHint": "El archivo del programa no tiene firma digital, por lo que no se puede confirmar el editor",
+    "unsignedCount": {
+      "one": "{count} proceso cuyo archivo de programa no tiene firma digital",
+      "many": "{count} procesos cuyos archivos de programa no tienen firma digital",
+      "other": "{count} procesos cuyos archivos de programa no tienen firma digital"
+    }
   }
 }

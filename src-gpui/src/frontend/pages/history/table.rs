@@ -3,10 +3,12 @@
 //! columns chosen for each mode, a search, and a trend over the window that
 //! follows the topmost lane's reading. A row's menu lays its curve over the
 //! lanes, goes to the live process or copies its name and PIDs.
+use super::marks::{MarkHints, mark_elements};
 use super::state::{Section, TableMode};
 use super::*;
 use argus_core::features::FEATURES;
 use argus_core::history::{FrameProcess, GpuAdapterUse, HistoryFrame, HistoryTable, TableProcess};
+use argus_view_logic::name_marks;
 use widgets::Tone;
 
 /// Points in each process's trend.
@@ -393,6 +395,7 @@ enum PreparedRow {
         publisher: Option<SharedString>,
         count_badge: Option<SharedString>,
         single_pid_badge: Option<SharedString>,
+        marks: MarkHints,
         single_pid: String,
         pids: Rc<[String]>,
         target: Option<Value>,
@@ -474,6 +477,8 @@ struct TableCacheKey {
     folded: Vec<String>,
     expanded: Vec<String>,
     kinds_version: u64,
+    /// The marks shown after the names.
+    marks: name_marks::Shown,
 }
 
 impl PartialEq for TableCacheKey {
@@ -510,6 +515,7 @@ impl PartialEq for TableCacheKey {
             && self.folded == other.folded
             && self.expanded == other.expanded
             && self.kinds_version == other.kinds_version
+            && self.marks == other.marks
     }
 }
 
@@ -735,6 +741,7 @@ impl Desktop {
             folded: folded_vec,
             expanded: expanded_vec,
             kinds_version: self.perf.history.kinds.version,
+            marks: name_marks::Shown::load(&self.prefs),
         };
         let prepared = if let Some(cached) = self
             .perf
@@ -1013,6 +1020,19 @@ impl Desktop {
                         });
                         let count_badge = expandable
                             .then(|| SharedString::from(format!("×{}", group.instances.len())));
+                        // The instances running now, or the name as last seen.
+                        let marks = if live {
+                            let running = group.instances.iter().filter_map(|p| match p {
+                                ProcRef::Live(p) => Some(&**p),
+                                ProcRef::Recorded(_) => None,
+                            });
+                            MarkHints::live(running, cache_key.marks)
+                        } else {
+                            MarkHints::last_seen(
+                                self.perf.history.kinds.marked(&group.name),
+                                cache_key.marks,
+                            )
+                        };
                         let pids: Rc<[String]> = group
                             .instances
                             .iter()
@@ -1028,6 +1048,7 @@ impl Desktop {
                             publisher,
                             count_badge,
                             single_pid_badge,
+                            marks,
                             single_pid,
                             pids,
                             target,
@@ -1324,6 +1345,7 @@ impl Desktop {
                                 publisher,
                                 count_badge,
                                 single_pid_badge,
+                                marks,
                                 pids,
                                 target,
                                 trend,
@@ -1460,7 +1482,8 @@ impl Desktop {
                                                         .text_color(p.faint)
                                                         .child(publisher),
                                                 )
-                                            }),
+                                            })
+                                            .children(mark_elements(marks, name, p)),
                                     );
                                 if has_trend {
                                     line = line.child(sparkline(trend.clone(), trend_color));

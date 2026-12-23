@@ -861,5 +861,18 @@
   "confirmEnd": {
     "title": "Confirm before ending a task",
     "desc": "When off, ending a task or process tree takes effect at once without asking."
+  },
+  "nameMarks": {
+    "title": "Marks beside names",
+    "desc": "Marks the state of a program and what it is after its name on the Processes and History pages.",
+    "x86": "32-bit programs",
+    "x86@mac": "Running under Rosetta",
+    "elevated": "Running as administrator",
+    "elevated@mac": "Running as root",
+    "elevatedDesc": "Only processes in a user's session that are not system processes.",
+    "elevatedDesc@mac": "Only non-system processes are marked.",
+    "signature": "Digital signature",
+    "signatureDesc": "Marks programs that are unsigned or whose signature is invalid. When this is off, signatures are checked only while the Digital signature column is shown or details are open.",
+    "summary": "{on} of {total} on"
   }
 }

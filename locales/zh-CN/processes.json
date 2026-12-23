@@ -383,6 +383,10 @@
       "label": "类型",
       "title": "系统任务管理器的分类：应用、后台进程或 Windows 进程。",
       "title@mac": "进程分类，包括应用、后台进程和 macOS 进程。"
+    },
+    "signature": {
+      "label": "数字签名",
+      "title": "程序文件的签名者；未签名或签名未通过验证时标明。"
     }
   },
   "noMatch": "没有与“{query}”匹配的进程",
@@ -605,5 +609,24 @@
     "addProcess": "添加到关注",
     "removeProcess": "取消关注",
     "none": "关注的进程均未运行。"
+  },
+  "marks": {
+    "x86": "32 位",
+    "x86@mac": "Rosetta",
+    "x86Hint": "32 位程序",
+    "x86Hint@mac": "通过 Rosetta 转译运行",
+    "x86Count": "{count} 个进程为 32 位程序",
+    "x86Count@mac": "Rosetta · {count}",
+    "elevated": "以管理员身份运行",
+    "elevated@mac": "以 root 身份运行",
+    "elevatedCount": "{count} 个进程以管理员身份运行",
+    "elevatedCount@mac": "root · {count}",
+    "invalid": "签名无效",
+    "invalidHint": "数字签名未通过验证",
+    "invalidReason": "数字签名未通过验证：{reason}",
+    "invalidCount": "{count} 个进程的数字签名未通过验证",
+    "unsigned": "未签名",
+    "unsignedHint": "程序文件没有数字签名，无法确认发布者",
+    "unsignedCount": "{count} 个进程的程序文件没有数字签名"
   }
 }

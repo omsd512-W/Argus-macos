@@ -54,7 +54,7 @@
     "totals": "累计",
     "location": "文件位置",
     "commandLine": "命令行",
-    "version": "文件版本"
+    "version": "版本与签名"
   },
   "parent": "父进程",
   "parentLink": "{name}（{pid}）",
@@ -160,5 +160,26 @@
       "halted": "停在安全点",
       "unknown": "未知"
     }
+  },
+  "signature": {
+    "verified": "已验证",
+    "signed": "已验证 · {signer}",
+    "catalog": "（Windows 系统目录签名）",
+    "package": "应用包",
+    "packageOf": "应用包 · {signer}",
+    "installed": "（由 Windows 安装时验证）",
+    "offline": "签名与文件内容相符，证书受此计算机信任。校验在本机进行，不联网查询证书是否已被吊销。",
+    "offline@mac": "可执行文件的签名有效，证书链由 Apple 签发。仅在本机校验，未联网查询吊销状态。",
+    "invalid": "签名无效：{reason}",
+    "modified": "文件在签名后被修改",
+    "untrusted": "证书不受此计算机信任",
+    "expired": "证书已过期",
+    "damaged": "签名数据或证书不符合要求",
+    "unconfirmed": "无法确认",
+    "unconfirmedHint": "文件带有数字签名，但此计算机缺少确认其证书所需的上级证书，Argus 不会联网获取。",
+    "unconfirmedHint@mac": "离线校验无法确认此签名的 Apple 证书链。",
+    "checking": "正在校验…",
+    "adHoc": "临时签名",
+    "adHocHint": "可执行文件通过完整性校验。临时签名没有证书，无法确认签名者。"
   }
 }

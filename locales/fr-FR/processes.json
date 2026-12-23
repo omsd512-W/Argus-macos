@@ -391,6 +391,10 @@
       "label": "Type",
       "title": "Classement du Gestionnaire des tâches : application, processus en arrière-plan ou processus Windows.",
       "title@mac": "Distingue les apps, les processus en arrière-plan et les processus de macOS."
+    },
+    "signature": {
+      "label": "Signature numérique",
+      "title": "Signataire du fichier du programme, ou mention d’un fichier non signé ou d’une signature non valide."
     }
   },
   "noMatch": "Aucun processus ne correspond à « {query} »",
@@ -641,5 +645,40 @@
     "addProcess": "Ajouter aux suivis",
     "removeProcess": "Retirer des suivis",
     "none": "Aucun des processus suivis n’est en cours d’exécution."
+  },
+  "marks": {
+    "x86": "32 bits",
+    "x86@mac": "Rosetta",
+    "x86Hint": "Programme 32 bits",
+    "x86Hint@mac": "Exécution avec Rosetta",
+    "x86Count": {
+      "one": "{count} processus 32 bits",
+      "many": "{count} processus 32 bits",
+      "other": "{count} processus 32 bits"
+    },
+    "x86Count@mac": "Rosetta · {count}",
+    "elevated": "S’exécute en tant qu’administrateur",
+    "elevated@mac": "Exécution en tant que root",
+    "elevatedCount": {
+      "one": "{count} processus exécuté en tant qu’administrateur",
+      "many": "{count} processus exécutés en tant qu’administrateur",
+      "other": "{count} processus exécutés en tant qu’administrateur"
+    },
+    "elevatedCount@mac": "root · {count}",
+    "invalid": "Signature non valide",
+    "invalidHint": "La signature numérique n’a pas passé la vérification",
+    "invalidReason": "La signature numérique n’a pas passé la vérification : {reason}",
+    "invalidCount": {
+      "one": "{count} processus dont la signature numérique n’a pas passé la vérification",
+      "many": "{count} processus dont la signature numérique n’a pas passé la vérification",
+      "other": "{count} processus dont la signature numérique n’a pas passé la vérification"
+    },
+    "unsigned": "Non signé",
+    "unsignedHint": "Le fichier du programme n’a pas de signature numérique : l’éditeur ne peut pas être confirmé",
+    "unsignedCount": {
+      "one": "{count} processus dont le fichier du programme n’a pas de signature numérique",
+      "many": "{count} processus dont le fichier du programme n’a pas de signature numérique",
+      "other": "{count} processus dont le fichier du programme n’a pas de signature numérique"
+    }
   }
 }

@@ -66,7 +66,7 @@
     "totals": "Cumuls",
     "location": "Emplacement du fichier",
     "commandLine": "Ligne de commande",
-    "version": "Version du fichier"
+    "version": "Version et signature"
   },
   "parent": "Processus parent",
   "parentLink": "{name} ({pid})",
@@ -172,5 +172,26 @@
       "halted": "Arrêté en point sûr",
       "unknown": "Inconnu"
     }
+  },
+  "signature": {
+    "verified": "Vérifiée",
+    "signed": "Vérifiée · {signer}",
+    "catalog": " (signature de catalogue Windows)",
+    "package": "Package d’application",
+    "packageOf": "Package d’application · {signer}",
+    "installed": " (vérifié par Windows à l’installation)",
+    "offline": "La signature correspond au fichier et cet ordinateur approuve le certificat. La vérification se fait sur cet ordinateur, sans rechercher en ligne si le certificat a été révoqué.",
+    "offline@mac": "La signature de l’exécutable est valide avec une chaîne de certificats Apple. Le contrôle local ne consulte pas les révocations en ligne.",
+    "invalid": "Non valide : {reason}",
+    "modified": "le fichier a été modifié après la signature",
+    "untrusted": "cet ordinateur n’approuve pas le certificat",
+    "expired": "le certificat a expiré",
+    "damaged": "les données de signature ou le certificat ne sont pas conformes",
+    "unconfirmed": "Impossible à confirmer",
+    "unconfirmedHint": "Le fichier porte une signature numérique, mais il manque sur cet ordinateur les certificats émetteurs nécessaires pour la confirmer. Argus ne les récupère pas en ligne.",
+    "unconfirmedHint@mac": "La vérification hors ligne n’a pas pu confirmer la chaîne de certificats Apple de cette signature.",
+    "checking": "Vérification…",
+    "adHoc": "Signature ad hoc",
+    "adHocHint": "L’intégrité de l’exécutable a été vérifiée. Une signature ad hoc ne fournit aucun certificat permettant d’identifier le signataire."
   }
 }

@@ -389,6 +389,10 @@
       "label": "Type",
       "title": "Task Manager's classification: app, background process or Windows process.",
       "title@mac": "Classifies each row as an app, a background process or a macOS process."
+    },
+    "signature": {
+      "label": "Digital signature",
+      "title": "Who signed the program file, or that it is unsigned or its signature failed verification."
     }
   },
   "noMatch": "No processes match “{query}”",
@@ -632,5 +636,36 @@
     "addProcess": "Add to featured",
     "removeProcess": "Remove from featured",
     "none": "None of the featured processes is running."
+  },
+  "marks": {
+    "x86": "32-bit",
+    "x86@mac": "Rosetta",
+    "x86Hint": "32-bit program",
+    "x86Hint@mac": "Running under Rosetta",
+    "x86Count": {
+      "one": "{count} 32-bit process",
+      "other": "{count} 32-bit processes"
+    },
+    "x86Count@mac": "Rosetta · {count}",
+    "elevated": "Running as administrator",
+    "elevated@mac": "Running as root",
+    "elevatedCount": {
+      "one": "{count} process running as administrator",
+      "other": "{count} processes running as administrator"
+    },
+    "elevatedCount@mac": "root · {count}",
+    "invalid": "Invalid signature",
+    "invalidHint": "The digital signature failed verification",
+    "invalidReason": "The digital signature failed verification: {reason}",
+    "invalidCount": {
+      "one": "{count} process whose digital signature failed verification",
+      "other": "{count} processes whose digital signature failed verification"
+    },
+    "unsigned": "Unsigned",
+    "unsignedHint": "The program file has no digital signature, so its publisher can’t be confirmed",
+    "unsignedCount": {
+      "one": "{count} process whose program file has no digital signature",
+      "other": "{count} processes whose program files have no digital signature"
+    }
   }
 }

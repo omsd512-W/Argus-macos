@@ -89,7 +89,7 @@ include!(concat!(env!("OUT_DIR"), "/taskmgr-assets.rs"));
 
 #[cfg(any(windows, target_os = "macos"))]
 use argus_core::Collector;
-use argus_core::{MetaStore, Snapshot, services::ServiceCatalog};
+use argus_core::{MetaStore, SignatureStore, Snapshot, services::ServiceCatalog};
 use argus_service::RuleRunner;
 use native_runtime::{Channel, Host, HostEvent};
 use sampler::{Control, Sampler};
@@ -131,6 +131,10 @@ pub struct AppState {
     elevated: bool,
     task_manager_start: bool,
     meta: Arc<MetaStore>,
+    signatures: Arc<SignatureStore>,
+    /// Whether signatures may be checked in the background: not in a test
+    /// instance, which would read the desktop's programs beside every check.
+    signature_checks: bool,
     services: ServiceCatalog,
     rules: Arc<RuleRunner>,
 }
@@ -350,6 +354,15 @@ pub fn run() -> anyhow::Result<()> {
     let metrics = argus_core::diagnostics::startup_phase("host.metadata", MetaStore::new);
     #[cfg(not(any(windows, target_os = "macos")))]
     let metrics = argus_core::diagnostics::startup_phase("host.metadata", MetaStore::inactive);
+    let local_data = paths.app_local_data_dir()?;
+    // A fixture's programs are made up: there is nothing to check.
+    let signatures = if options.fixture.is_some() {
+        SignatureStore::inactive()
+    } else {
+        SignatureStore::new(Some(local_data.join("signatures.json")))
+    };
+    let signature_checks =
+        !options.test || std::env::var_os("ARGUS_TEST_SIGNATURES").is_some_and(|v| v == "1");
     let rules = Arc::new(RuleRunner::spawn(elevated));
     let sampler = if options.fixture.is_some() {
         log::info!(target: "argus_startup", "phase=host.sampler; fixture=true; native_collection=false");
@@ -383,9 +396,10 @@ pub fn run() -> anyhow::Result<()> {
             Sampler::spawn(
                 {
                     let meta = metrics.clone();
+                    let signatures = signatures.clone();
                     move || {
                         argus_core::diagnostics::startup_phase("collector.construct", || {
-                            Collector::new(meta)
+                            Collector::with_signatures(meta, Some(signatures))
                         })
                     }
                 },
@@ -409,10 +423,11 @@ pub fn run() -> anyhow::Result<()> {
         elevated,
         task_manager_start,
         meta: metrics,
+        signatures,
+        signature_checks,
         services: ServiceCatalog::default(),
         rules,
     };
-    let local_data = paths.app_local_data_dir()?;
     let saved = settings.get();
     let default = local_data.join("history");
     let configured = saved.history_dir.as_deref().unwrap_or(&default);
@@ -490,6 +505,7 @@ pub fn run() -> anyhow::Result<()> {
         let failures_heard = AtomicU64::new(argus_core::history::write_failures_begun());
         let failure_changes_heard = AtomicU64::new(argus_core::history::write_failures_changed());
         move |snapshot: Snapshot| {
+            host.app().signatures.set_cpu_load(snapshot.system.cpu);
             diagnostics::log_hardware_once(&snapshot);
             if !test || shell::test_tray_delay().is_some() {
                 let mem = snapshot.system.mem_used as f64 / snapshot.system.mem_total.max(1) as f64

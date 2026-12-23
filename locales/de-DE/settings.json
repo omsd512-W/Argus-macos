@@ -861,5 +861,18 @@
   "confirmEnd": {
     "title": "Vor dem Beenden eines Tasks bestätigen",
     "desc": "Wenn deaktiviert, werden Tasks und Prozessstrukturen ohne Rückfrage sofort beendet."
+  },
+  "nameMarks": {
+    "title": "Kennzeichen neben Namen",
+    "desc": "Kennzeichnet auf den Seiten „Prozesse“ und „Verlauf“ hinter dem Namen, in welchem Zustand und was für ein Programm es ist.",
+    "x86": "32-Bit-Programme",
+    "x86@mac": "Ausführung mit Rosetta",
+    "elevated": "Als Administrator ausgeführt",
+    "elevated@mac": "Ausführung als root",
+    "elevatedDesc": "Nur Prozesse in Benutzersitzungen, die keine Systemprozesse sind.",
+    "elevatedDesc@mac": "Systemprozesse werden ausgenommen.",
+    "signature": "Digitale Signatur",
+    "signatureDesc": "Kennzeichnet Programme ohne oder mit ungültiger Signatur. Ist dies ausgeschaltet, werden Signaturen nur geprüft, solange die Spalte „Digitale Signatur“ angezeigt wird oder Details geöffnet sind.",
+    "summary": "{on} von {total} ein"
   }
 }

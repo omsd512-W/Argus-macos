@@ -825,5 +825,18 @@
   "confirmEnd": {
     "title": "结束进程前确认",
     "desc": "关闭后，结束进程或进程树时不再询问，立即执行。"
+  },
+  "nameMarks": {
+    "title": "名称旁的标识",
+    "desc": "在进程页与历史页的名称后标出程序的状态与特征。",
+    "x86": "32 位程序",
+    "x86@mac": "通过 Rosetta 转译运行",
+    "elevated": "以管理员身份运行",
+    "elevated@mac": "以 root 身份运行",
+    "elevatedDesc": "只标出用户会话中的非系统进程。",
+    "elevatedDesc@mac": "只标出非系统进程。",
+    "signature": "数字签名",
+    "signatureDesc": "标出未签名或签名无效的程序。关闭后，只在显示“数字签名”列或查看详细信息时校验。",
+    "summary": "已开启 {on}/{total} 项"
   }
 }

@@ -391,6 +391,10 @@
       "label": "Tipo",
       "title": "Classificação do Gerenciador de Tarefas: aplicativo, processo em segundo plano ou processo do Windows.",
       "title@mac": "Classifica cada item como app, processo em segundo plano ou processo do macOS."
+    },
+    "signature": {
+      "label": "Assinatura digital",
+      "title": "Quem assinou o arquivo do programa, ou se ele não está assinado ou a assinatura é inválida."
     }
   },
   "noMatch": "Nenhum processo corresponde a “{query}”",
@@ -641,5 +645,40 @@
     "addProcess": "Adicionar aos destaques",
     "removeProcess": "Remover dos destaques",
     "none": "Nenhum dos processos em destaque está em execução."
+  },
+  "marks": {
+    "x86": "32 bits",
+    "x86@mac": "Rosetta",
+    "x86Hint": "Programa de 32 bits",
+    "x86Hint@mac": "Em execução com o Rosetta",
+    "x86Count": {
+      "one": "{count} processo de 32 bits",
+      "many": "{count} processos de 32 bits",
+      "other": "{count} processos de 32 bits"
+    },
+    "x86Count@mac": "Rosetta · {count}",
+    "elevated": "Executado como administrador",
+    "elevated@mac": "Em execução como root",
+    "elevatedCount": {
+      "one": "{count} processo executado como administrador",
+      "many": "{count} processos executados como administrador",
+      "other": "{count} processos executados como administrador"
+    },
+    "elevatedCount@mac": "root · {count}",
+    "invalid": "Assinatura inválida",
+    "invalidHint": "A assinatura digital não passou na verificação",
+    "invalidReason": "A assinatura digital não passou na verificação: {reason}",
+    "invalidCount": {
+      "one": "{count} processo cuja assinatura digital não passou na verificação",
+      "many": "{count} processos cuja assinatura digital não passou na verificação",
+      "other": "{count} processos cuja assinatura digital não passou na verificação"
+    },
+    "unsigned": "Não assinado",
+    "unsignedHint": "O arquivo do programa não tem assinatura digital, então não é possível confirmar o editor",
+    "unsignedCount": {
+      "one": "{count} processo cujo arquivo de programa não tem assinatura digital",
+      "many": "{count} processos cujos arquivos de programa não têm assinatura digital",
+      "other": "{count} processos cujos arquivos de programa não têm assinatura digital"
+    }
   }
 }

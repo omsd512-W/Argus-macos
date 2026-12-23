@@ -861,5 +861,18 @@
   "confirmEnd": {
     "title": "Görevi sonlandırmadan önce onayla",
     "desc": "Kapalıyken bir görevi veya işlem ağacını sonlandırmak sormadan hemen uygulanır."
+  },
+  "nameMarks": {
+    "title": "Adların yanındaki işaretler",
+    "desc": "İşlemler ve Geçmiş sayfalarında adın ardından programın durumunu ve özelliklerini işaretler.",
+    "x86": "32 bit programlar",
+    "x86@mac": "Rosetta ile çalışıyor",
+    "elevated": "Yönetici olarak çalışanlar",
+    "elevated@mac": "root olarak çalışıyor",
+    "elevatedDesc": "Yalnızca kullanıcı oturumlarındaki sistem dışı işlemler.",
+    "elevatedDesc@mac": "Yalnızca sistem dışı işlemler işaretlenir.",
+    "signature": "Dijital imza",
+    "signatureDesc": "İmzasız veya imzası geçersiz programları işaretler. Kapalıyken imzalar yalnızca “Dijital imza” sütunu gösterilirken veya ayrıntılar açıkken denetlenir.",
+    "summary": "{on}/{total} açık"
   }
 }

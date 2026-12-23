@@ -387,6 +387,10 @@
       "label": "種類",
       "title": "タスク マネージャーでの分類 (アプリ、バックグラウンド プロセス、Windows プロセス)。",
       "title@mac": "アプリ、バックグラウンドプロセス、macOS プロセスのいずれかに分類します。"
+    },
+    "signature": {
+      "label": "デジタル署名",
+      "title": "プログラム ファイルの署名者です。署名がない場合や検証できなかった場合はその旨を示します。"
     }
   },
   "noMatch": "「{query}」に一致するプロセスはありません",
@@ -615,5 +619,32 @@
     "addProcess": "注目に追加",
     "removeProcess": "注目から外す",
     "none": "注目のプロセスはどれも実行されていません。"
+  },
+  "marks": {
+    "x86": "32 ビット",
+    "x86@mac": "Rosetta",
+    "x86Hint": "32 ビット プログラム",
+    "x86Hint@mac": "Rosetta で実行中",
+    "x86Count": {
+      "other": "{count} 件のプロセスが 32 ビット プログラム"
+    },
+    "x86Count@mac": "Rosetta · {count}",
+    "elevated": "管理者として実行中",
+    "elevated@mac": "root として実行中",
+    "elevatedCount": {
+      "other": "{count} 件のプロセスが管理者として実行中"
+    },
+    "elevatedCount@mac": "root · {count}",
+    "invalid": "署名が無効",
+    "invalidHint": "デジタル署名を検証できませんでした",
+    "invalidReason": "デジタル署名を検証できませんでした: {reason}",
+    "invalidCount": {
+      "other": "{count} 件のプロセスのデジタル署名を検証できませんでした"
+    },
+    "unsigned": "署名なし",
+    "unsignedHint": "プログラム ファイルにデジタル署名がなく、発行元を確認できません",
+    "unsignedCount": {
+      "other": "{count} 件のプロセスのプログラム ファイルにデジタル署名がありません"
+    }
   }
 }

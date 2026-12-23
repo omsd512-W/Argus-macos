@@ -63,7 +63,7 @@
     "totals": "Totals",
     "location": "File location",
     "commandLine": "Command line",
-    "version": "File version"
+    "version": "Version and signature"
   },
   "parent": "Parent process",
   "parentLink": "{name} ({pid})",
@@ -169,5 +169,26 @@
       "halted": "Halted",
       "unknown": "Unknown"
     }
+  },
+  "signature": {
+    "verified": "Verified",
+    "signed": "Verified · {signer}",
+    "catalog": " (Windows catalog signature)",
+    "package": "App package",
+    "packageOf": "App package · {signer}",
+    "installed": " (verified by Windows on installation)",
+    "offline": "The signature matches the file, and this computer trusts the certificate. The check runs on this computer and does not look up online whether the certificate was revoked.",
+    "offline@mac": "The executable has a valid signature with an Apple certificate chain. The offline check does not query certificate revocation online.",
+    "invalid": "Invalid: {reason}",
+    "modified": "the file was changed after signing",
+    "untrusted": "this computer does not trust the certificate",
+    "expired": "the certificate has expired",
+    "damaged": "the signature data or certificate is not acceptable",
+    "unconfirmed": "Can’t be confirmed",
+    "unconfirmedHint": "The file has a digital signature, but this computer lacks the issuing certificates needed to confirm it. Argus does not fetch them online.",
+    "unconfirmedHint@mac": "The offline check could not confirm an Apple certificate chain for this signature.",
+    "checking": "Checking…",
+    "adHoc": "Ad hoc",
+    "adHocHint": "The executable passed its integrity check. An ad hoc signature has no certificate to identify the signer."
   }
 }

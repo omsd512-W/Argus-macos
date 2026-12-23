@@ -66,7 +66,7 @@
     "totals": "Totais",
     "location": "Local do arquivo",
     "commandLine": "Linha de comando",
-    "version": "Versão do arquivo"
+    "version": "Versão e assinatura"
   },
   "parent": "Processo pai",
   "parentLink": "{name} ({pid})",
@@ -172,5 +172,26 @@
       "halted": "Parada em ponto seguro",
       "unknown": "Desconhecido"
     }
+  },
+  "signature": {
+    "verified": "Verificada",
+    "signed": "Verificada · {signer}",
+    "catalog": " (assinatura de catálogo do Windows)",
+    "package": "Pacote de aplicativo",
+    "packageOf": "Pacote de aplicativo · {signer}",
+    "installed": " (verificado pelo Windows na instalação)",
+    "offline": "A assinatura corresponde ao arquivo e este computador confia no certificado. A verificação é feita neste computador e não consulta online se o certificado foi revogado.",
+    "offline@mac": "A assinatura do executável é válida com uma cadeia de certificados da Apple. A verificação local não consulta revogações online.",
+    "invalid": "Inválida: {reason}",
+    "modified": "o arquivo foi alterado após a assinatura",
+    "untrusted": "este computador não confia no certificado",
+    "expired": "o certificado expirou",
+    "damaged": "os dados da assinatura ou o certificado não atendem aos requisitos",
+    "unconfirmed": "Não é possível confirmar",
+    "unconfirmedHint": "O arquivo tem assinatura digital, mas faltam neste computador os certificados emissores necessários para confirmá-la. O Argus não os obtém online.",
+    "unconfirmedHint@mac": "A verificação offline não pôde confirmar uma cadeia de certificados da Apple para esta assinatura.",
+    "checking": "Verificando…",
+    "adHoc": "Assinatura ad hoc",
+    "adHocHint": "A integridade do executável foi verificada. A assinatura ad hoc não tem certificado para identificar o signatário."
   }
 }

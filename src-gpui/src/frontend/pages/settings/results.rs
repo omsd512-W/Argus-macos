@@ -106,6 +106,7 @@ impl Desktop {
                 self.overlay.busy.remove("clearHistory");
                 // What the programs seen were goes with the records.
                 self.history_forget_kinds();
+                self.held.signatures.clear();
                 self.perf.watch_generation = Some(self.perf.watch_generation.unwrap_or(0) + 1);
                 self.held.process_watch = crate::frontend::held::Heard::Nothing;
                 self.perf.watch_error = None;
@@ -209,6 +210,9 @@ impl Desktop {
                     self.overlay.import_prefs_backup = None;
                     return;
                 };
+                // What the history page learned of the programs run here stays.
+                let prefs =
+                    argus_app::settings::transfer::merge_preferences(&prefs, self.prefs.values());
                 let prefs_write = self.prefs.replace(prefs);
                 self.request(
                     AppCommand::FinishConfigImport {

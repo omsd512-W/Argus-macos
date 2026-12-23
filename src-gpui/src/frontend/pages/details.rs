@@ -73,6 +73,15 @@ struct Picked<'a> {
     group: bool,
 }
 
+/// The key of a process row survives exec on macOS. A late answer for the
+/// previous executable must never identify the new one.
+fn signature_key(key: &str, process: &argus_core::ProcessRow) -> String {
+    match process.sampled.program {
+        Some(program) => format!("{key}:{program}"),
+        None => key.to_owned(),
+    }
+}
+
 impl<'a> Picked<'a> {
     /// A row the list shows: its members are already there.
     fn of_row(row: &'a Row) -> Self {
@@ -295,14 +304,23 @@ impl Desktop {
         })
     }
 
-    /// Tells the sampler which process rows need the counters only some
+    /// Tells the sampler what the lists and this pane need beyond the usual
+    /// readings: the programs' signatures, and the counters only some
     /// optional columns and this pane show: every row's for such a column,
     /// else those of the processes the pane shows. With `fill`, rows that
     /// join are sampled at once; not for the pane while paused, as that
     /// would move the list held still.
     pub(in crate::frontend) fn sync_extra_counters(&self, fill: bool) {
+        let shown = columns::Preferences::load(&self.prefs);
+        // Every program is checked while the lists show what that tells; the
+        // pane has the selected one checked itself (`details_track`).
+        crate::commands::set_signature_checks(
+            self.host.app(),
+            shown.shows_signatures()
+                || argus_view_logic::name_marks::Shown::load(&self.prefs).signature,
+        );
         let on_processes = self.nav.page == Page::Processes;
-        let rows = columns::Preferences::load(&self.prefs).extra_counters(on_processes, || {
+        let rows = shown.extra_counters(on_processes, || {
             if !on_processes || !self.details_shown() {
                 return Vec::new();
             }
@@ -336,14 +354,29 @@ impl Desktop {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let target = self
-            .details_pick(key)
-            .and_then(|picked| picked.process)
-            .map(|p| (p.pid, p.create_time.0, p.path.as_deref().map(str::to_owned)));
-        if let Some((pid, create_time, path)) = target {
+        if let Some(picked) = self.details_pick(key)
+            && let Some(process) = picked.process
+        {
+            let pid = process.pid;
+            let create_time = process.create_time.0;
+            let path = process.path.as_deref().map(str::to_owned);
+            let unchecked =
+                (!picked.group && process.signature.is_none()).then(|| signature_key(key, process));
             // Past the latest few, only this row's details stay.
-            if self.held.details.len() > 8 {
+            if self.held.details.len() > 8 || self.held.signatures.len() > 8 {
                 self.held.details.retain(|held, _| held == key);
+                self.held
+                    .signatures
+                    .retain(|held, _| Some(held) == unchecked.as_ref());
+            }
+            if let (Some(signature), Some(path)) = (unchecked, &path) {
+                self.request(
+                    crate::app_command::AppCommand::CheckSignature { path: path.clone() },
+                    Some(Answer::Signature(signature)),
+                    crate::app_command::RequestMeta::default(),
+                    window,
+                    cx,
+                );
             }
             self.request(
                 crate::app_command::AppCommand::ProcessDetails {
@@ -757,7 +790,7 @@ impl Desktop {
                 .child(self.details_services(&hosted, cx));
         }
 
-        let sheet = self.details_sheet(picked, info);
+        let sheet = self.details_sheet(key, picked, info);
         // One name width for every section, so the readings line up.
         let names = self.fact_name_width(
             [
@@ -899,6 +932,7 @@ impl Desktop {
                         .text_color(p.faint)
                         .child(fact.text)
                         .into_any_element(),
+                    Look::Alert => div().text_color(p.io).child(fact.text).into_any_element(),
                     Look::Hinted(id, tip) => div()
                         .id(SharedString::from(id))
                         .child(fact.text)
@@ -2161,6 +2195,15 @@ mod tests {
 
     const MB: f64 = 1_048_576.;
     const GB: f64 = 1_073_741_824.;
+
+    #[test]
+    fn a_signature_answer_belongs_to_one_executable() {
+        let mut process = argus_core::ProcessRow::default();
+        process.sampled.program = Some(22);
+        let first = super::signature_key("100:12345", &process);
+        process.sampled.program = Some(23);
+        assert_ne!(first, super::signature_key("100:12345", &process));
+    }
 
     #[test]
     fn closing_starts_at_once_and_a_fast_reversal_stays_in_the_padding() {

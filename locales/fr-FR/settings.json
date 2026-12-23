@@ -873,5 +873,18 @@
   "confirmEnd": {
     "title": "Confirmer avant de mettre fin à une tâche",
     "desc": "Désactivé, la fin d'une tâche ou d'une arborescence de processus s'applique immédiatement, sans confirmation."
+  },
+  "nameMarks": {
+    "title": "Indicateurs à côté des noms",
+    "desc": "Indique après le nom, sur les pages Processus et Historique, l’état et la nature du programme.",
+    "x86": "Programmes 32 bits",
+    "x86@mac": "Exécution avec Rosetta",
+    "elevated": "Exécutés en tant qu’administrateur",
+    "elevated@mac": "Exécution en tant que root",
+    "elevatedDesc": "Uniquement les processus des sessions utilisateur qui ne sont pas des processus système.",
+    "elevatedDesc@mac": "Seuls les processus hors système sont signalés.",
+    "signature": "Signature numérique",
+    "signatureDesc": "Signale les programmes non signés ou dont la signature n’est pas valide. Si cette option est désactivée, les signatures ne sont vérifiées que lorsque la colonne « Signature numérique » est affichée ou que les détails sont ouverts.",
+    "summary": "{on} sur {total} activés"
   }
 }

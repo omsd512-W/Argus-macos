@@ -63,7 +63,7 @@
     "totals": "Gesamtwerte",
     "location": "Dateispeicherort",
     "commandLine": "Befehlszeile",
-    "version": "Dateiversion"
+    "version": "Version und Signatur"
   },
   "parent": "Übergeordneter Prozess",
   "parentLink": "{name} ({pid})",
@@ -169,5 +169,26 @@
       "halted": "An sicherem Punkt angehalten",
       "unknown": "Unbekannt"
     }
+  },
+  "signature": {
+    "verified": "Verifiziert",
+    "signed": "Verifiziert · {signer}",
+    "catalog": " (Windows-Katalogsignatur)",
+    "package": "App-Paket",
+    "packageOf": "App-Paket · {signer}",
+    "installed": " (bei der Installation von Windows geprüft)",
+    "offline": "Die Signatur passt zur Datei, und dieser Computer vertraut dem Zertifikat. Geprüft wird auf diesem Computer; ob das Zertifikat gesperrt wurde, wird nicht online abgefragt.",
+    "offline@mac": "Die ausführbare Datei hat eine gültige Signatur mit einer Apple-Zertifikatskette. Bei der lokalen Prüfung wird der Widerrufsstatus nicht online abgefragt.",
+    "invalid": "Ungültig: {reason}",
+    "modified": "die Datei wurde nach dem Signieren geändert",
+    "untrusted": "dieser Computer vertraut dem Zertifikat nicht",
+    "expired": "das Zertifikat ist abgelaufen",
+    "damaged": "die Signaturdaten oder das Zertifikat erfüllen die Anforderungen nicht",
+    "unconfirmed": "Nicht bestätigbar",
+    "unconfirmedHint": "Die Datei hat eine digitale Signatur, aber auf diesem Computer fehlen die ausstellenden Zertifikate, die zur Bestätigung nötig sind. Argus ruft sie nicht online ab.",
+    "unconfirmedHint@mac": "Die Apple-Zertifikatskette für diese Signatur konnte offline nicht bestätigt werden.",
+    "checking": "Wird geprüft…",
+    "adHoc": "Ad-hoc-Signatur",
+    "adHocHint": "Die Integrität der ausführbaren Datei wurde bestätigt. Eine Ad-hoc-Signatur hat kein Zertifikat zur Identifizierung des Unterzeichners."
   }
 }

@@ -389,6 +389,10 @@
       "label": "Typ",
       "title": "Einordnung im Task-Manager: App, Hintergrundprozess oder Windows-Prozess.",
       "title@mac": "Unterscheidet Apps, Hintergrundprozesse und macOS-Prozesse."
+    },
+    "signature": {
+      "label": "Digitale Signatur",
+      "title": "Wer die Programmdatei signiert hat, oder dass sie nicht signiert ist oder die Signatur die Prüfung nicht bestanden hat."
     }
   },
   "noMatch": "Keine Prozesse stimmen mit „{query}“ überein.",
@@ -632,5 +636,36 @@
     "addProcess": "Zu gemerkten hinzufügen",
     "removeProcess": "Aus gemerkten entfernen",
     "none": "Keiner der gemerkten Prozesse läuft."
+  },
+  "marks": {
+    "x86": "32-Bit",
+    "x86@mac": "Rosetta",
+    "x86Hint": "32-Bit-Programm",
+    "x86Hint@mac": "Ausführung mit Rosetta",
+    "x86Count": {
+      "one": "{count} 32-Bit-Prozess",
+      "other": "{count} 32-Bit-Prozesse"
+    },
+    "x86Count@mac": "Rosetta · {count}",
+    "elevated": "Als Administrator ausgeführt",
+    "elevated@mac": "Ausführung als root",
+    "elevatedCount": {
+      "one": "{count} Prozess als Administrator ausgeführt",
+      "other": "{count} Prozesse als Administrator ausgeführt"
+    },
+    "elevatedCount@mac": "root · {count}",
+    "invalid": "Signatur ungültig",
+    "invalidHint": "Die digitale Signatur hat die Prüfung nicht bestanden",
+    "invalidReason": "Die digitale Signatur hat die Prüfung nicht bestanden: {reason}",
+    "invalidCount": {
+      "one": "{count} Prozess, dessen digitale Signatur die Prüfung nicht bestanden hat",
+      "other": "{count} Prozesse, deren digitale Signatur die Prüfung nicht bestanden hat"
+    },
+    "unsigned": "Nicht signiert",
+    "unsignedHint": "Die Programmdatei hat keine digitale Signatur, der Herausgeber lässt sich nicht bestätigen",
+    "unsignedCount": {
+      "one": "{count} Prozess, dessen Programmdatei keine digitale Signatur hat",
+      "other": "{count} Prozesse, deren Programmdateien keine digitale Signatur haben"
+    }
   }
 }
