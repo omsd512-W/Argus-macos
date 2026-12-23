@@ -943,7 +943,7 @@ pub fn run(host: Host, options: Options) -> anyhow::Result<()> {
             titlebar.traffic_light_position = Some(gpui_kit::gpui::point(px(17.), px(17.)));
         }
         let owner = host.clone();
-        if let Err(error) = gpui_kit::open_window(opts, cx, move |window, cx| {
+        let opened = gpui_kit::open_window(opts, cx, move |window, cx| {
             window.set_window_title(&argus_app::config::app_title());
             let mut prefs = prefs::Prefs::load(
                 host.path()
@@ -1007,18 +1007,25 @@ pub fn run(host: Host, options: Options) -> anyhow::Result<()> {
                 scrim,
                 grabbed: Default::default(),
             })
-        }) {
-            argus_core::diagnostics::warn(
-                "native window creation",
-                argus_core::diagnostics::error_chain(error.as_ref()),
-            );
-            *run_open_error.lock().unwrap_or_else(|e| e.into_inner()) = Some(error);
-            owner.exit(1);
-            cx.quit();
-            return;
-        }
+        });
+        let opening = owner.clone();
+        cx.spawn(async move |cx| {
+            if let Err(error) = opened.await {
+                argus_core::diagnostics::warn(
+                    "native window creation",
+                    argus_core::diagnostics::error_chain(error.as_ref()),
+                );
+                *run_open_error.lock().unwrap_or_else(|e| e.into_inner()) = Some(error);
+                opening.exit(1);
+                cx.update(|cx| cx.quit());
+            }
+        })
+        .detach();
+        // Register before the task completes. AppKit can quit during startup.
         cx.on_app_quit(move |_| {
-            owner.exit(0);
+            if owner.exit_code().is_none() {
+                owner.exit(0);
+            }
             // A quit and the end of the Windows session both come here.
             crate::disk_reads::finish();
             crate::window_state::flush();

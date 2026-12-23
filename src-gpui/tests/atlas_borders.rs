@@ -16,9 +16,11 @@ impl AtlasBackend for Uploads {
     fn insert(
         &mut self,
         kind: AtlasTextureKind,
+        is_image: bool,
         size: Size<DevicePixels>,
         bytes: &[u8],
     ) -> anyhow::Result<AtlasTile> {
+        assert!(is_image);
         self.0.push((size, bytes.to_vec()));
         Ok(AtlasTile {
             texture_id: AtlasTextureId { index: 0, kind },
@@ -29,6 +31,10 @@ impl AtlasBackend for Uploads {
     }
 
     fn remove(&mut self, _: AtlasTile) {}
+
+    fn texture_bytes(&self, _: AtlasTextureId) -> usize {
+        self.0.iter().map(|(_, bytes)| bytes.len()).sum()
+    }
 }
 
 #[test]

@@ -171,6 +171,8 @@ pub(in crate::frontend) struct PagePreviews {
 #[derive(Default)]
 pub(in crate::frontend) struct Monitors {
     desk: Option<Open>,
+    /// GPUI creates windows asynchronously. Only one request may be in flight.
+    desk_opening: bool,
     /// A sample came in: the desktop monitor opened as its saved settings
     /// say (`Desktop::refresh_monitors`). Only changes to them open or
     /// close it otherwise.
@@ -812,6 +814,7 @@ impl Desktop {
                     view.update(cx, |view, cx| view.set(desktop, gauges, curves, window, cx))
                 });
             }
+            None if self.monitors.desk_opening => {}
             None => self.open_desk_monitor(desktop, gauges, curves, cx),
         }
     }
@@ -852,35 +855,41 @@ impl Desktop {
             ..Default::default()
         };
         let opened = gpui_kit::open_window(options, cx, move |window, cx| {
-            cx.new(|_| DeskMonitor::new(settings, gauges, curves, window))
+            let monitor = cx.new(|_| DeskMonitor::new(settings, gauges, curves, window));
+            // The first layout happens before the opening task returns.
+            let view = monitor.read(cx);
+            let scale = crate::shell::window_scale(window);
+            crate::shell::desk::show(
+                view.hwnd,
+                &view.settings,
+                AWAY,
+                AWAY,
+                (desk::panel_width(view.settings.style) * scale).round() as i32,
+                (120. * scale).round() as i32,
+            );
+            window.bounds_changed(cx);
+            window.refresh();
+            monitor
         });
-        match opened {
-            Ok((window, view)) => {
-                // Laid out off screen first; it shows at its place once its
-                // height is known.
-                let _ = window.update(cx, |_, window, cx| {
-                    view.update(cx, |view, cx| {
-                        crate::shell::desk::show(
-                            view.hwnd,
-                            &view.settings,
-                            AWAY,
-                            AWAY,
-                            (desk::panel_width(view.settings.style)
-                                * crate::shell::window_scale(window))
-                            .round() as i32,
-                            (120. * crate::shell::window_scale(window)).round() as i32,
-                        );
-                        window.bounds_changed(cx);
-                        window.refresh();
-                    })
-                });
-                self.monitors.desk = Some(Open { window, view });
-            }
-            Err(error) => argus_core::diagnostics::warn(
-                "desktop monitor creation",
-                argus_core::diagnostics::error_chain(error.as_ref()),
-            ),
-        }
+        self.monitors.desk_opening = true;
+        cx.spawn(async move |this, cx| {
+            let opened = opened.await;
+            let _ = this.update(cx, |this, cx| {
+                this.monitors.desk_opening = false;
+                match opened {
+                    Ok((window, view)) => {
+                        this.monitors.desk = Some(Open { window, view });
+                        // Apply changes made while opening, including disabling the monitor.
+                        this.sync_desk_monitor(cx);
+                    }
+                    Err(error) => argus_core::diagnostics::warn(
+                        "desktop monitor creation",
+                        argus_core::diagnostics::error_chain(error.as_ref()),
+                    ),
+                }
+            });
+        })
+        .detach();
     }
 
     fn refresh_taskbar_monitor(&mut self) {
