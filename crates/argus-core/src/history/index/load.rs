@@ -413,7 +413,10 @@ mod tests {
     #[test]
     fn a_day_cut_back_and_regrown_between_queries_is_read_again() {
         let (hist_a, proc_a) = recorded("index-regrow-a", DAY * DAY_MS + 3_600_000, 20);
-        let (hist_b, proc_b) = recorded("index-regrow-b", DAY * DAY_MS + 7_200_000, 40);
+        // More repeated samples in one compressed chunk need not occupy more
+        // bytes. Cross a quarter boundary so the second file has another chunk.
+        let frames = ROLL_MS / FRAME_MS + 1;
+        let (hist_b, proc_b) = recorded("index-regrow-b", DAY * DAY_MS + 7_200_000, frames);
         assert!(hist_b.len() > hist_a.len());
         let dir = temp_dir("index-regrow");
         let path = day_path(&dir, DAY);
