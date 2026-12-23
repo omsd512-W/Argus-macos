@@ -45,7 +45,8 @@
   "search": "Search name, publisher or command",
   "column": {
     "publisher": "Publisher",
-    "location": "Location"
+    "location": "Location",
+    "trigger": "Trigger"
   },
   "missing": {
     "label": "File missing",
@@ -83,5 +84,13 @@
     "loginItem": "Login items",
     "agent": "Launch agents",
     "daemon": "Launch daemons"
+  },
+  "trigger": {
+    "boot": "Boot",
+    "logon": "Logon",
+    "time": "Timed",
+    "daily": "Daily",
+    "weekly": "Weekly",
+    "monthly": "Monthly"
   }
 }

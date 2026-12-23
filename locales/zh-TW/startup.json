@@ -45,7 +45,8 @@
   "search": "搜尋名稱、發行者或命令",
   "column": {
     "publisher": "發行者",
-    "location": "位置"
+    "location": "位置",
+    "trigger": "觸發程序"
   },
   "missing": {
     "label": "檔案不存在",
@@ -83,5 +84,13 @@
     "loginItem": "登入項目",
     "agent": "登入代理程式",
     "daemon": "守護程式"
+  },
+  "trigger": {
+    "boot": "開機",
+    "logon": "登入",
+    "time": "定時",
+    "daily": "每天",
+    "weekly": "每週",
+    "monthly": "每月"
   }
 }

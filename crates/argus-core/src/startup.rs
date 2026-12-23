@@ -1,7 +1,7 @@
-//! Programs that start at logon or boot: Run keys, Startup folders, packaged
-//! startup tasks and non-system scheduled tasks. Each source retains its own
-//! identity and Windows enabled/disabled state. On macOS, login items and
-//! launchd's jobs (`launchd`).
+//! Programs started automatically or on a schedule. Windows uses Run keys,
+//! Startup folders, packaged tasks and non-system scheduled tasks. macOS
+//! uses login items and launchd jobs. Each source retains its own identity
+//! and enabled/disabled state.
 
 #[cfg(target_os = "macos")]
 mod launchd;
@@ -26,6 +26,9 @@ pub struct StartupItem {
     /// Run key, Startup folder or `package`; on macOS `loginItem`, `userAgent`,
     /// `commonAgent` or `daemon`.
     pub location: &'static str,
+    /// Known trigger kinds in display order, empty for on-demand jobs
+    /// and for sources that do not report their triggers.
+    pub triggers: Vec<&'static str>,
     /// Applies to all users (needs administrator rights to change).
     pub machine: bool,
     pub enabled: bool,
@@ -60,6 +63,7 @@ struct StartupItemWire {
     command: String,
     path: Option<String>,
     location: String,
+    triggers: Vec<String>,
     machine: bool,
     enabled: bool,
     blocked: Option<String>,
@@ -83,6 +87,11 @@ impl<'de> serde::Deserialize<'de> for StartupItem {
             } else {
                 crate::serde_intern::intern(&w.location, crate::serde_intern::STARTUP_LOCATIONS)
             },
+            triggers: w
+                .triggers
+                .iter()
+                .map(|t| crate::serde_intern::intern(t, crate::serde_intern::STARTUP_TRIGGERS))
+                .collect(),
             machine: w.machine,
             enabled: w.enabled,
             blocked: w
@@ -251,6 +260,7 @@ mod native {
                     command,
                     path,
                     location: loc.id,
+                    triggers: Vec::new(),
                     machine: loc.root == HKEY_LOCAL_MACHINE,
                     enabled,
                     blocked: None,

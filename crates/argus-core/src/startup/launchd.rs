@@ -14,7 +14,9 @@ use crate::{
     actions::ActionError,
     mac_apps,
     mac_background_items::{self, Item},
-    mac_launchd::{Domain, Job, Loaded, Registered, jobs, launchctl, user_folder, valid_label},
+    mac_launchd::{
+        AgentSession, Domain, Job, Loaded, Registered, jobs, launchctl, user_folder, valid_label,
+    },
     meta::MetaStore,
 };
 
@@ -164,6 +166,7 @@ fn login_item(name: String, file: &Path) -> StartupItem {
         command: path.clone().into_owned(),
         path: Some(path.into_owned()),
         location: LOGIN_ITEM,
+        triggers: vec!["logon"],
         enabled: true,
         blocked: Some("systemSettings"),
         exists: file.exists(),
@@ -191,6 +194,20 @@ fn job_item(
             .into_owned(),
         command: job.command_line(),
         location,
+        triggers: [
+            (job.automatic && location == DAEMON, "boot"),
+            (
+                job.automatic && location != DAEMON && job.session == AgentSession::Aqua,
+                "logon",
+            ),
+            (job.schedule.timed, "time"),
+            (job.schedule.daily, "daily"),
+            (job.schedule.weekly, "weekly"),
+            (job.schedule.monthly, "monthly"),
+        ]
+        .into_iter()
+        .filter_map(|(enabled, kind)| enabled.then_some(kind))
+        .collect(),
         machine: location != USER_AGENT,
         enabled: allowed && loaded.enabled(&job.label, job.disabled),
         // Turned off in System Settings, it does not start whatever launchd
@@ -312,6 +329,22 @@ mod tests {
             allowed: true,
             daemon: false,
         }
+    }
+
+    #[test]
+    fn triggers_depend_on_the_launch_domain_and_the_schedule() {
+        let mut job = job();
+        let triggers = |location, job: &Job| {
+            job_item(location, job, Some(&item()), &Loaded::default()).triggers
+        };
+        assert!(triggers(USER_AGENT, &job).is_empty());
+        job.automatic = true;
+        job.schedule.daily = true;
+        job.schedule.weekly = true;
+        assert_eq!(triggers(COMMON_AGENT, &job), ["logon", "daily", "weekly"]);
+        assert_eq!(triggers(DAEMON, &job), ["boot", "daily", "weekly"]);
+        job.session = AgentSession::Other;
+        assert_eq!(triggers(USER_AGENT, &job), ["daily", "weekly"]);
     }
 
     #[test]

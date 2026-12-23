@@ -45,7 +45,8 @@
   "search": "名前、発行者、またはコマンドを検索します",
   "column": {
     "publisher": "発行元",
-    "location": "場所"
+    "location": "場所",
+    "trigger": "トリガー"
   },
   "missing": {
     "label": "ファイルがありません",
@@ -83,5 +84,13 @@
     "loginItem": "ログイン項目",
     "agent": "起動エージェント",
     "daemon": "起動デーモン"
+  },
+  "trigger": {
+    "boot": "起動時",
+    "logon": "ログオン時",
+    "time": "定刻",
+    "daily": "毎日",
+    "weekly": "毎週",
+    "monthly": "毎月"
   }
 }

@@ -84,6 +84,70 @@ pub(crate) enum AgentSession {
     Other,
 }
 
+/// A launchd job may run both at intervals and on several calendar schedules.
+/// Store only trigger kinds, even for large arrays of calendar entries.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub(crate) struct Schedule {
+    pub(crate) timed: bool,
+    pub(crate) daily: bool,
+    pub(crate) weekly: bool,
+    pub(crate) monthly: bool,
+}
+
+impl Schedule {
+    fn read(plist: &Dictionary) -> Self {
+        let mut schedule = Self {
+            timed: plist
+                .get("StartInterval")
+                .and_then(Value::as_unsigned_integer)
+                .is_some_and(|seconds| seconds > 0),
+            ..Self::default()
+        };
+        match plist.get("StartCalendarInterval") {
+            Some(Value::Dictionary(entry)) => schedule.add_calendar(entry),
+            Some(Value::Array(entries)) => {
+                for entry in entries.iter().filter_map(Value::as_dictionary) {
+                    schedule.add_calendar(entry);
+                }
+            }
+            _ => {}
+        }
+        schedule
+    }
+
+    fn add_calendar(&mut self, entry: &Dictionary) {
+        // Missing fields are wildcards. An invalid field is not a wildcard.
+        let valid = entry.iter().all(|(key, value)| {
+            let range = match key.as_str() {
+                "Minute" => 0..=59,
+                "Hour" => 0..=23,
+                "Day" => 1..=31,
+                "Weekday" => 0..=7,
+                "Month" => 1..=12,
+                _ => return false,
+            };
+            value
+                .as_unsigned_integer()
+                .is_some_and(|n| range.contains(&n))
+        });
+        if !valid || entry.is_empty() {
+            return;
+        }
+        if entry.contains_key("Month") {
+            // A particular month is not a monthly recurrence.
+            self.timed = true;
+        } else if entry.contains_key("Weekday") || entry.contains_key("Day") {
+            // launchd matches either condition when both are specified.
+            self.weekly |= entry.contains_key("Weekday");
+            self.monthly |= entry.contains_key("Day");
+        } else if entry.contains_key("Hour") {
+            self.daily = true;
+        } else {
+            self.timed = true;
+        }
+    }
+}
+
 /// A job as its property list defines it.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub(crate) struct Job {
@@ -95,6 +159,7 @@ pub(crate) struct Job {
     pub(crate) user: Option<String>,
     /// Started when it is loaded or kept running, rather than on demand.
     pub(crate) automatic: bool,
+    pub(crate) schedule: Schedule,
     /// Off unless turned on (`Loaded::enabled`).
     pub(crate) disabled: bool,
     pub(crate) session: AgentSession,
@@ -146,6 +211,7 @@ impl Job {
             command,
             user: text("UserName"),
             automatic: kept || flag("RunAtLoad"),
+            schedule: Schedule::read(plist),
             disabled: flag("Disabled"),
             session: if sessions.is_empty() || sessions.contains(&"Aqua") {
                 AgentSession::Aqua
@@ -475,6 +541,54 @@ mod tests {
         let text = format!("<plist version=\"1.0\"><dict>{xml}</dict></plist>");
         let value = Value::from_reader_xml(text.as_bytes()).unwrap();
         Job::of(Path::new("/x/a.plist"), value.as_dictionary().unwrap())
+    }
+
+    #[test]
+    fn a_job_can_have_several_independent_schedules() {
+        let schedule = |xml: &str| {
+            job(&format!("<key>Label</key><string>a</string>{xml}"))
+                .unwrap()
+                .schedule
+        };
+        assert_eq!(
+            schedule("<key>StartInterval</key><integer>3600</integer>"),
+            Schedule {
+                timed: true,
+                ..Schedule::default()
+            }
+        );
+        assert_eq!(
+            schedule(
+                "<key>StartCalendarInterval</key>
+            <dict><key>Hour</key><integer>0</integer></dict>"
+            ),
+            Schedule {
+                daily: true,
+                ..Schedule::default()
+            }
+        );
+        assert_eq!(
+            schedule(
+                "<key>StartCalendarInterval</key><array>
+            <dict><key>Weekday</key><integer>7</integer><key>Day</key><integer>3</integer></dict>
+            <dict><key>Day</key><integer>22</integer></dict>
+            <dict><key>Month</key><integer>5</integer></dict>
+            </array>"
+            ),
+            Schedule {
+                weekly: true,
+                monthly: true,
+                timed: true,
+                daily: false
+            }
+        );
+        assert_eq!(
+            schedule(
+                "<key>StartInterval</key><integer>0</integer>
+            <key>StartCalendarInterval</key><dict><key>Hour</key><integer>24</integer></dict>"
+            ),
+            Schedule::default()
+        );
     }
 
     #[test]

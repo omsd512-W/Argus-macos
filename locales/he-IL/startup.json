@@ -45,7 +45,8 @@
   "search": "חפש לפי שם, מפרסם או פקודה",
   "column": {
     "publisher": "מפרסם",
-    "location": "מיקום"
+    "location": "מיקום",
+    "trigger": "טריגר"
   },
   "missing": {
     "label": "הקובץ חסר",
@@ -83,5 +84,13 @@
     "loginItem": "פריטי התחברות",
     "agent": "סוכני הפעלה",
     "daemon": "תהליכי רקע להפעלה"
+  },
+  "trigger": {
+    "boot": "אתחול",
+    "logon": "התחברות",
+    "time": "מתוזמן",
+    "daily": "יומי",
+    "weekly": "שבועי",
+    "monthly": "חודשי"
   }
 }

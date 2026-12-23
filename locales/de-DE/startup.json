@@ -45,7 +45,8 @@
   "search": "Nach Name, Herausgeber oder Befehl suchen",
   "column": {
     "publisher": "Herausgeber",
-    "location": "Speicherort"
+    "location": "Speicherort",
+    "trigger": "Auslöser"
   },
   "missing": {
     "label": "Datei fehlt",
@@ -83,5 +84,13 @@
     "loginItem": "Anmeldeobjekte",
     "agent": "Launch-Agents",
     "daemon": "Launch-Daemons"
+  },
+  "trigger": {
+    "boot": "Start",
+    "logon": "Anmeldung",
+    "time": "Zeitgesteuert",
+    "daily": "Täglich",
+    "weekly": "Wöchentlich",
+    "monthly": "Monatlich"
   }
 }

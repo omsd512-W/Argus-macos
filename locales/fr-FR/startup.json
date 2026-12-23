@@ -45,7 +45,8 @@
   "search": "Rechercher un nom, un éditeur ou une commande",
   "column": {
     "publisher": "Éditeur",
-    "location": "Emplacement"
+    "location": "Emplacement",
+    "trigger": "Déclencheur"
   },
   "missing": {
     "label": "Fichier manquant",
@@ -83,5 +84,13 @@
     "loginItem": "Éléments d’ouverture",
     "agent": "Agents de lancement",
     "daemon": "Démons de lancement"
+  },
+  "trigger": {
+    "boot": "Démarrage",
+    "logon": "Connexion",
+    "time": "Planifié",
+    "daily": "Quotidien",
+    "weekly": "Hebdomadaire",
+    "monthly": "Mensuel"
   }
 }

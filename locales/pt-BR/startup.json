@@ -45,7 +45,8 @@
   "search": "Pesquisar nome, editor ou comando",
   "column": {
     "publisher": "Editor",
-    "location": "Local"
+    "location": "Local",
+    "trigger": "Gatilho"
   },
   "missing": {
     "label": "Arquivo ausente",
@@ -83,5 +84,13 @@
     "loginItem": "Itens de início",
     "agent": "Agentes de inicialização",
     "daemon": "Daemons de inicialização"
+  },
+  "trigger": {
+    "boot": "Inicialização",
+    "logon": "Logon",
+    "time": "Agendado",
+    "daily": "Diário",
+    "weekly": "Semanal",
+    "monthly": "Mensal"
   }
 }

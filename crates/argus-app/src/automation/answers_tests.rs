@@ -137,6 +137,7 @@ fn machine() -> Fake {
         command: format!(r#""{HOME}\Tool\tool.exe" --token secret"#),
         path: Some(format!(r"{HOME}\Tool\tool.exe")),
         location: "run",
+        triggers: vec!["logon", "weekly"],
         enabled: true,
         exists: true,
         ..Default::default()
@@ -312,6 +313,7 @@ fn paths_write_the_users_folders_as_variables() {
     let process = ask(&fake, Query::Process { pid: 100 }).unwrap();
     assert_eq!(process["path"], r"%LOCALAPPDATA%\Browser\browser.exe");
     let startup = ask(&fake, Query::Startup).unwrap();
+    assert_eq!(startup["items"][0]["triggers"], json!(["logon", "weekly"]));
     assert_eq!(
         startup["items"][0]["program"],
         r"%USERPROFILE%\Tool\tool.exe"
