@@ -120,6 +120,33 @@ async function checkMouseExit() {
   assert.equal(repainted.processTree.titles[0], "Contoso");
 }
 
+async function checkSignatures() {
+  const load = file => JSON.parse(readFileSync(resolve(root, "locales/en-US", file), "utf8"));
+  const { signature } = load("details.json");
+  const { column, marks } = load("processes.json");
+  const signer = "Example Inc.";
+  const cases = [
+    ["embedded", signature.verified],
+    ["adHoc", signature.adHoc],
+    ["unsigned", marks.unsigned],
+    ["modified", signature.modified],
+    ["unconfirmed", signature.unconfirmed],
+  ];
+  await inspect({ page: "processes", view: "list", details: "open", language: "en-US", query: "" });
+  for (const [index, [state, expected]] of cases.entries()) {
+    // Provide a signer even for invalid signatures. Only a verified one may be displayed.
+    const row = {
+      name: "Example" + index, path: "/Applications/Example.app/Contents/MacOS/Example",
+      pid: 130 + index, createTime: 500 + index, architecture: "x64", elevated: true, signature: { state, signer },
+    };
+    await inspect({ sample: { set: { "/processes": [row], "/system/processCount": 1 } } });
+    await inspect({ selectRow: 0 });
+    const { lastCopy } = await inspect({ keys: ["cmd-shift-c"] });
+    assert.ok(lastCopy.includes(column.signature.label) && lastCopy.includes(expected), state);
+    assert.equal(lastCopy.includes(signer), state === "embedded", state);
+  }
+}
+
 async function checkLayouts() {
   const locales = resolve(root, "locales");
   const languages = readdirSync(locales).filter(tag => /^[a-z]{2}-[A-Z]{2}$/.test(tag));
@@ -141,6 +168,13 @@ async function checkLayouts() {
       await inspect({ dialog: "closeQuit", args: { desktop: true } });
       await audit(label + "-close-quit");
       await inspect({ dismiss: true });
+      await inspect({ page: "settings", settingsSection: "language" });
+      await audit(label + "-settings");
+      await inspect({ formValues: { settingsSearch: "Rosetta" } });
+      await audit(label + "-name-marks");
+      const search = (await inspect({ passive: true })).sections.search.settings;
+      assert.deepEqual(search.sections, ["language"], label);
+      assert.equal(search.cards, 1, label);
     }
   }
 }
@@ -157,6 +191,8 @@ try {
   processes[2].commandLine = "Worker sync.js --port 4200";
   const list = await inspect({ page: "processes", view: "list", motion: "off", uiMotion: "off", details: "closed" });
   assert.equal(list.history.tableFocused, false);
+  await checkSignatures();
+  await inspect({ details: "closed" });
   await inspect({ sample: { set: { "/processes": processes, "/system/processCount": processes.length } } });
   const ids = async (query, preference) => (await inspect({ query, preference })).visibility.pids;
   assert.deepEqual(await ids("SYNC.JS"), [22]);
