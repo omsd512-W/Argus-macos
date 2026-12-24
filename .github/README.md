@@ -7,7 +7,7 @@
 **任务管理器 [Argus](https://github.com/Ray-lea/Argus) 的 macOS 移植版**
 
 [![平台](https://img.shields.io/badge/%E5%B9%B3%E5%8F%B0-macOS%2013%2B%20(Apple%20%E8%8A%AF%E7%89%87)-1f2937)](#系统要求)
-[![Mac 正式版](https://img.shields.io/badge/macOS-v0.9.1-2f80ed)](https://github.com/omsd512-W/Argus-macos/releases/latest)
+[![Mac 正式版](https://img.shields.io/badge/macOS-v0.9.2-2f80ed)](https://github.com/omsd512-W/Argus-macos/releases/latest)
 [![许可证](https://img.shields.io/badge/%E8%AE%B8%E5%8F%AF%E8%AF%81-AGPL--3.0--or--later-A42E2B?logo=gnu&logoColor=white)](../LICENSE)
 
 [功能](#功能) · [下载与安装](#下载与安装) · [从源码构建](#从源码构建) · [与 Windows 版的差别](#与-windows-版的差别) · [与上游的关系](#与上游的关系) · [English](#english)
@@ -29,8 +29,6 @@ Argus 采用 Rust 编写，界面基于 GPUI Kit。Mac 版沿用原版的界面�
 > 本仓库由社区独立维护。[下载 Mac 正式版](https://github.com/omsd512-W/Argus-macos/releases/latest)（Apple 芯片）。
 
 ## 功能
-
-以下介绍当前分支。分布视图、数字签名校验、历史图表手势等新功能需从源码构建。
 
 - **进程** 按应用、进程树或列表查看全部账户的进程。在**分布**视图中，用矩形面积比较各应用的 CPU 或内存占用，也可将两项并排显示。网络接收与发送列分别显示合计。
 - **进程标识** 离线校验程序文件的数字签名。可在进程名称旁标出未签名、签名无效、通过 Rosetta 转译运行或以 root 身份运行的非系统进程。临时签名单独显示在**数字签名**列和详细信息中。
@@ -69,9 +67,9 @@ Argus 以当前用户的权限运行，不安装以 root 运行的组件，不�
 
 ## 下载与安装
 
-1. 在[正式版发布页](https://github.com/omsd512-W/Argus-macos/releases/latest)下载 `Argus_<版本>_macos-arm64.zip` 并解压。
-2. 将 `Argus.app` 移到“应用程序”文件夹，再从那里打开。
-3. 安装包未经 Apple 公证，首次打开会被 macOS 拦截。打开**系统设置 → 隐私与安全性**，在“安全性”一栏点按**仍要打开**并确认，之后可直接打开。
+1. 从[正式版发布页](https://github.com/omsd512-W/Argus-macos/releases/latest)下载 DMG 或 ZIP。两者包含同一份应用。
+2. 打开 DMG，将 Argus 拖到“应用程序”文件夹，复制完成后推出磁盘映像。使用 ZIP 时，先解压，再将 `Argus.app` 移到“应用程序”文件夹。
+3. 从“应用程序”打开 Argus。应用采用临时签名，未经 Apple 公证。若 macOS 提示无法验证开发者，请确认下载来源后，打开**系统设置 → 隐私与安全性**，点按**仍要打开**。
 
 Argus 每天检查一次正式版，在后台下载并校验签名，确认后才会安装。预发布版之间不自动更新，正式版发布后会更新到正式版。检查更新可在**设置 → 更新**中关闭。
 
@@ -129,7 +127,7 @@ open target/release/bundle/Argus.app
 
 ## 与上游的关系
 
-本仓库从 [Ray-lea/Argus 的 `acddf326`](https://github.com/Ray-lea/Argus/commit/acddf326) 分叉。当前分支已移植[上游 v0.9.2](https://github.com/Ray-lea/Argus/releases/tag/v0.9.2) 中适用于 Mac 的功能和修复，独立维护采集、AppKit 窗口、历史计量与更新渠道。
+本仓库从 [Ray-lea/Argus 的 `acddf326`](https://github.com/Ray-lea/Argus/commit/acddf326) 分叉。Mac 版 0.9.2 移植了[上游 v0.9.2](https://github.com/Ray-lea/Argus/releases/tag/v0.9.2) 中适用于 Mac 的功能和修复，独立维护采集、AppKit 窗口、历史计量与更新渠道。
 
 - Windows 版请前往[上游仓库](https://github.com/Ray-lea/Argus)或[官网](https://argustask.com/)下载，其介绍见[上游的 README](../README.md)。
 - Mac 版的问题请提交到[本仓库的 Issues](https://github.com/omsd512-W/Argus-macos/issues/new?template=01-macos.yml)，不要提交到上游仓库。
@@ -153,9 +151,9 @@ open target/release/bundle/Argus.app
 
 Argus for Mac is a community port of [Argus](https://github.com/Ray-lea/Argus) for Apple silicon running macOS 13 or later. Star processes, inspect unified memory and GPU charts, or add fan speeds to the desktop monitor. The app also tracks CPU, disk, network, power, battery and process history. It runs without root, has no telemetry and supports 14 languages. Optional read-only MCP access is off by default.
 
-Build this branch from source to try the changes ported from upstream v0.9.2. Compare applications in a CPU and memory treemap, search command lines for your own processes, check executable signatures offline, and pinch or swipe through history charts.
+Version 0.9.2 brings a CPU and memory treemap, command line search for your own processes, offline signature checks and trackpad gestures for history charts.
 
-[Download the latest stable release](https://github.com/omsd512-W/Argus-macos/releases/latest), unzip it and move `Argus.app` to Applications. The app is signed ad hoc and has not been notarized by Apple. If macOS blocks the first launch, choose **Open Anyway** under **System Settings → Privacy & Security**. In-app updates only offer stable releases.
+[Download the latest stable release](https://github.com/omsd512-W/Argus-macos/releases/latest). Open the DMG or unzip the archive, then drag Argus into Applications. Both downloads contain the same app. The app is signed ad hoc and has not been notarized by Apple. If macOS blocks the first launch, verify the download source and choose **Open Anyway** under **System Settings → Privacy & Security**. In-app updates only offer stable releases.
 
 History compression is optional. It saves space by rounding some readings in newly created daily files and process observations. Existing files keep their format. Older versions cannot read compressed files. Back up the history folder before downgrading.
 
