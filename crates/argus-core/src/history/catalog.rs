@@ -287,11 +287,8 @@ pub(super) fn readings(catalog: &mut Catalog, s: &Snapshot, groups: RecordGroups
     }
     set("diskRead", "bytesPerSecond", "disk", "", None, dr);
     set("diskWrite", "bytesPerSecond", "disk", "", None, dw);
-    let (mut rx, mut tx) = (0., 0.);
     for n in &hw.nics {
         use std::fmt::Write;
-        rx += n.rx as f64;
-        tx += n.tx as f64;
         let id = &n.info.history_guid;
         for (metric, v) in [("receive", n.rx), ("send", n.tx)] {
             key_buf.clear();
@@ -306,6 +303,7 @@ pub(super) fn readings(catalog: &mut Catalog, s: &Snapshot, groups: RecordGroups
             );
         }
     }
+    let [rx, tx] = hw.network_rates().unwrap_or_default();
     set(
         "netReceive",
         "bytesPerSecond",
@@ -503,6 +501,42 @@ mod tests {
     use super::*;
     use crate::features::FEATURES;
     use crate::history::tests::{battery, snapshot, temp_dir};
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn guest_rates_survive_recording_without_inflating_host_totals() {
+        use crate::hardware::{NicInfo, NicStats};
+
+        let nic = |id: &str, rx, tx| NicStats {
+            info: Arc::new(NicInfo {
+                id: id.into(),
+                history_guid: id.into(),
+                name: id.into(),
+                ..Default::default()
+            }),
+            rx,
+            tx,
+        };
+        let base = 20_737 * DAY_MS;
+        let mut sample = snapshot(base, 0., Vec::new());
+        sample.hardware.nics = vec![nic("en0", 8192, 128), nic("vmenet0", 128, 8192)];
+        for compressed in [false, true] {
+            let dir = temp_dir("guest-network");
+            let mut rec = HistoryRecorder::new(dir.clone());
+            rec.set_compression(compressed);
+            for i in 0..=10 {
+                sample.timestamp = base + i * 1000;
+                rec.record(&sample);
+            }
+            drop(rec);
+            let values = frame(&dir, base + FRAME_MS).unwrap().system;
+            assert_eq!(values["netReceive"], Some(8192.));
+            assert_eq!(values["netSend"], Some(128.));
+            assert_eq!(values["nic.vmenet0.receive"], Some(128.));
+            assert_eq!(values["nic.vmenet0.send"], Some(8192.));
+            fs::remove_dir_all(dir).unwrap();
+        }
+    }
 
     #[test]
     fn neural_engine_usage_distinguishes_idle_missing_and_disabled() {

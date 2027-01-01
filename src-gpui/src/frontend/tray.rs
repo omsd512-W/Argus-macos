@@ -1634,8 +1634,7 @@ impl Desktop {
                     _ => Some(g),
                 },
             );
-        let received = hw.nics.iter().map(|n| n.rx as f64).sum::<f64>();
-        let sent = hw.nics.iter().map(|n| n.tx as f64).sum::<f64>();
+        let [received, sent] = hw.network_rates().unwrap_or_default();
         let rate = |value: f64| {
             if value < 1. {
                 theme::idle_rate(bits)
@@ -1718,8 +1717,8 @@ impl Desktop {
                 curve: network,
                 device: format!(
                     "nic:{}",
-                    hw.nics
-                        .first()
+                    hw.nics_for_total()
+                        .next()
                         .map(|n| n.info.id.as_str())
                         .unwrap_or_default()
                 ),

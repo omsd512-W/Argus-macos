@@ -35,7 +35,7 @@ const IF_TYPE_WIFI: u32 = 71;
 #[derive(Debug, Default, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct NicInfo {
-    /// Interface LUID, as a string.
+    /// Interface LUID on Windows, BSD interface name on macOS.
     pub id: String,
     #[serde(skip)]
     pub(crate) history_guid: String,
@@ -56,6 +56,36 @@ pub struct NicInfo {
     pub mac: Option<String>,
     pub ipv4: Vec<String>,
     pub ipv6: Vec<String>,
+}
+
+impl NicInfo {
+    pub(crate) fn mac_vm_interface(id: &str) -> bool {
+        cfg!(target_os = "macos")
+            && ["vmenet", "vmnet", "vboxnet"]
+                .iter()
+                .any(|prefix| id.starts_with(prefix))
+    }
+
+    /// Guest traffic can also cross a host adapter, in the opposite direction.
+    /// Keep the guest link's own counters separate from host totals. VPN
+    /// tunnels still count, so the adapter kind alone cannot decide this.
+    pub fn counts_toward_total(&self) -> bool {
+        !Self::mac_vm_interface(&self.id)
+    }
+}
+
+impl super::Hardware {
+    /// Use the full `nics` list for device selection and per-adapter readings.
+    pub fn nics_for_total(&self) -> impl Iterator<Item = &NicStats> {
+        self.nics.iter().filter(|n| n.info.counts_toward_total())
+    }
+
+    /// Host receive and send rates in bytes per second, if any adapter counts.
+    pub fn network_rates(&self) -> Option<[f64; 2]> {
+        self.nics_for_total()
+            .map(|n| [n.rx as f64, n.tx as f64])
+            .reduce(|[rx, tx], [more_rx, more_tx]| [rx + more_rx, tx + more_tx])
+    }
 }
 
 #[derive(Default, Deserialize)]

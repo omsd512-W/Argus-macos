@@ -56,8 +56,8 @@ fn used_total(used: u64, total: u64) -> String {
     crate::regional::number!("{used:.1} / {total:.digits$} {}", units.symbol(scale))
 }
 
-fn rates(snapshot: &Snapshot, bits: bool) -> (String, String) {
-    let nics = &snapshot.hardware.nics;
+fn rates(snapshot: &Snapshot, bits: bool) -> Option<(String, String)> {
+    let [rx, tx] = snapshot.hardware.network_rates()?;
     let rate = |bytes| {
         if bytes == 0. {
             theme::idle_rate(bits)
@@ -65,10 +65,7 @@ fn rates(snapshot: &Snapshot, bits: bool) -> (String, String) {
             theme::network(bytes, bits)
         }
     };
-    (
-        rate(nics.iter().map(|n| n.rx as f64).sum()),
-        rate(nics.iter().map(|n| n.tx as f64).sum()),
-    )
+    Some((rate(rx), rate(tx)))
 }
 
 impl Desktop {
@@ -216,11 +213,10 @@ impl Desktop {
                     format!("{}%", util.round()),
                 )));
             }
-            if !hw.nics.is_empty() {
-                let (rx, tx) = rates(
-                    snapshot,
-                    self.prefs.get::<String>("netUnit", "bytes".into()) == "bits",
-                );
+            if let Some((rx, tx)) = rates(
+                snapshot,
+                self.prefs.get::<String>("netUnit", "bytes".into()) == "bits",
+            ) {
                 row = row.children(add(Figure {
                     id: NETWORK,
                     title: String::new(),
@@ -376,7 +372,7 @@ impl Desktop {
                 let (rx, tx) = rates(
                     snapshot,
                     self.prefs.get::<String>("netUnit", "bytes".into()) == "bits",
-                );
+                )?;
                 vec![
                     item("performance.network.receive", rx),
                     item("performance.network.send", tx),

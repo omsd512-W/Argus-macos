@@ -628,10 +628,8 @@ impl Timeline {
         if let Some(v) = disk_rate(&hw.disks) {
             push_some(SeriesKey::TotalsDisk, v);
         }
-        push_some(
-            SeriesKey::TotalsNetwork,
-            hw.nics.iter().map(|n| (n.rx + n.tx) as f64).sum(),
-        );
+        let [rx, tx] = hw.network_rates().unwrap_or_default();
+        push_some(SeriesKey::TotalsNetwork, rx + tx);
         if let Some(v) = hw
             .gpus
             .iter()

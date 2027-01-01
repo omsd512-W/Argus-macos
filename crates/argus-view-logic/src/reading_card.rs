@@ -673,10 +673,11 @@ pub fn summary(
             }
             // Of all connections, the busiest tells its kind and speed.
             let nic = own.or_else(|| {
-                nics.iter().max_by_key(|nic| {
-                    nic.nic()
-                        .map_or(0, |sample| sample.rx.saturating_add(sample.tx))
-                })
+                nics.iter()
+                    .filter_map(|nic| Some((nic, nic.nic()?)))
+                    .filter(|(_, sample)| sample.info.counts_toward_total())
+                    .max_by_key(|(_, sample)| sample.rx.saturating_add(sample.tx))
+                    .map(|(nic, _)| nic)
             });
             let sample = nic.and_then(|nic| nic.nic());
             (

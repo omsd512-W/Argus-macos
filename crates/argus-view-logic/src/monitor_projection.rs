@@ -980,7 +980,7 @@ pub fn gauges(
     let all_disks: Vec<&argus_core::hardware::DiskStats> =
         hardware.map_or_else(Vec::new, |h| h.disks.iter().collect());
     let all_nics: Vec<&argus_core::hardware::NicStats> =
-        hardware.map_or_else(Vec::new, |h| h.nics.iter().collect());
+        hardware.map_or_else(Vec::new, |h| h.nics_for_total().collect());
     readings
         .iter()
         .map(|reading| {
@@ -2821,6 +2821,45 @@ mod tests {
             metric,
             device: Some(device.key.clone()),
         }
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn guest_readings_and_curves_are_available_independently_of_host_totals() {
+        let mut snapshot = Snapshot::default();
+        snapshot.hardware.nics = vec![
+            NicStats {
+                info: nic_info("en0", "Wi-Fi", "en0"),
+                rx: 4096,
+                tx: 128,
+            },
+            NicStats {
+                info: nic_info("vmenet0", "Guest", "vmenet0"),
+                rx: 8192,
+                tx: 4096,
+            },
+        ];
+        let nics = devices(Some(&snapshot), "network");
+        let readings = [
+            Reading::from(Metric::Network),
+            of(Metric::Network, &nics[1]),
+        ];
+        let shown = gauges(Some(&snapshot), &readings, false);
+        let mut timeline = model::Timeline::new();
+        timeline.push(&snapshot, 1000.);
+        for (gauge, rx, tx) in [(&shown[0], 4096., 128.), (&shown[1], 8192., 4096.)] {
+            let pair = gauge.pair.as_ref().unwrap();
+            for (index, value) in [rx, tx].into_iter().enumerate() {
+                assert_eq!(gauge.parts[index].value, Some(value));
+                assert_eq!(combined(&timeline, &pair[index], 1), [Some(value)]);
+            }
+            let trend = gauge.trend.as_ref().unwrap();
+            assert_eq!(combined(&timeline, trend, 1), [Some(rx + tx)]);
+        }
+        snapshot.hardware.nics.remove(0);
+        let shown = gauges(Some(&snapshot), &readings, false);
+        assert_eq!(shown[0].value, None);
+        assert_eq!(shown[1].value, Some(8192.));
     }
 
     #[test]

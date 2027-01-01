@@ -535,8 +535,7 @@ impl Desktop {
                     _ => Some(g),
                 },
             );
-        let rx = hw.nics.iter().map(|n| n.rx as f64).sum::<f64>();
-        let tx = hw.nics.iter().map(|n| n.tx as f64).sum::<f64>();
+        let [rx, tx] = hw.network_rates().unwrap_or_default();
         let bits = self.prefs.get::<String>("netUnit", "bytes".into()) == "bits";
         // Overview charts share throughput steps with device and history charts.
         let peak = |key: &model::SeriesKey| self.charts.timeline.max_value(key);
@@ -637,8 +636,8 @@ impl Desktop {
                 id: "network",
                 device: format!(
                     "nic:{}",
-                    hw.nics
-                        .first()
+                    hw.nics_for_total()
+                        .next()
                         .map(|n| n.info.id.as_str())
                         .unwrap_or_default()
                 ),

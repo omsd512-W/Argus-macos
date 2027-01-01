@@ -391,7 +391,7 @@ struct TraySample {
     gpu: Option<u8>,
     disk: Option<u8>,
     npu: Option<u8>,
-    /// Download and upload bytes a second, summed across every adapter.
+    /// Host download and upload bytes a second.
     network: Option<[f64; 2]>,
     /// Kept so threshold-level readings can be recomputed when the runner's
     /// colour choice or thresholds change between samples.
@@ -422,11 +422,7 @@ impl TraySample {
             npu: busiest_npu(hw)
                 .and_then(|npu| npu.util)
                 .and_then(|v| percent(f64::from(v))),
-            network: (!hw.nics.is_empty()).then(|| {
-                hw.nics.iter().fold([0., 0.], |[download, upload], nic| {
-                    [download + nic.rx as f64, upload + nic.tx as f64]
-                })
-            }),
+            network: hw.network_rates(),
             snapshot,
         }
     }
@@ -1020,13 +1016,12 @@ mod tests {
                 ..Default::default()
             })
             .into();
-        sample.hardware.nics = [(100, 20), (50, 5)]
-            .map(|(rx, tx)| argus_core::hardware::NicStats {
-                rx,
-                tx,
-                ..Default::default()
-            })
-            .into();
+        sample.hardware.nics = serde_json::from_value(serde_json::json!([
+            {"info":{"id":"en0","kind":"wifi"}, "rx":100, "tx":20},
+            {"info":{"id":"utun4","kind":"virtual"}, "rx":50, "tx":5},
+            {"info":{"id":"vmenet0","kind":"virtual"}, "rx":20, "tx":100}
+        ]))
+        .unwrap();
         let readings = TraySample::from_snapshot(Arc::new(sample));
         assert_eq!(readings.reading(TrayMetric::Cpu), Some(43));
         assert_eq!(readings.reading(TrayMetric::Memory), Some(88));

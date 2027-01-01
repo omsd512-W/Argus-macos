@@ -95,8 +95,7 @@ impl ResourceValues {
                 // hardware link, avoiding virtual copies of the same packets.
                 let link = snapshot
                     .hardware
-                    .nics
-                    .iter()
+                    .nics_for_total()
                     .max_by_key(|nic| {
                         (
                             nic.info.kind != "virtual",
